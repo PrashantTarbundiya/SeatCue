@@ -28,6 +28,24 @@ function isJsonSyntaxError(error: unknown): boolean {
   return record.status === 400 || record.type === 'entity.parse.failed';
 }
 
+function isPayloadTooLargeError(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) {
+    return false;
+  }
+  const record = error as {
+    status?: unknown;
+    statusCode?: unknown;
+    type?: unknown;
+    name?: unknown;
+  };
+  return (
+    record.type === 'entity.too.large' ||
+    record.name === 'PayloadTooLargeError' ||
+    record.status === 413 ||
+    record.statusCode === 413
+  );
+}
+
 /**
  * Express error handler mapping validation, domain, and unexpected errors
  * onto the JSON error contract without leaking secrets, SQL, or stack traces.
@@ -44,6 +62,16 @@ export function createErrorHandler(logger: AppLogger): ErrorRequestHandler {
         error: {
           code: 'VALIDATION_ERROR',
           message: 'Invalid JSON request body.'
+        }
+      });
+      return;
+    }
+
+    if (isPayloadTooLargeError(err)) {
+      res.status(413).json({
+        error: {
+          code: 'PAYLOAD_TOO_LARGE',
+          message: 'Request body exceeds size limit.'
         }
       });
       return;

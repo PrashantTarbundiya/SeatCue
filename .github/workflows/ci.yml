@@ -39,6 +39,8 @@ jobs:
       ADMIN_EMAIL: ci-admin@seatcue.local
       ADMIN_PASSWORD: CiAdminPassword!2026
       VITE_API_URL: http://localhost:4000/api
+      E2E_BASE_URL: http://localhost:5173
+      E2E_API_URL: http://localhost:4000/api
 
     steps:
       - name: Checkout repository
