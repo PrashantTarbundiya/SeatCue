@@ -1,10 +1,11 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from '../AuthContext.tsx';
 import { GuestOnly, RequireAdmin, RequireAuth } from '../RouteGuards.tsx';
 import { Layout } from '../../components/Layout.tsx';
+import { LoginPage } from '../../pages/LoginPage.tsx';
 import type { User } from '../../types/api.ts';
 
 function ProtectedProbe() {
@@ -179,5 +180,91 @@ describe('Auth guards, navigation visibility and 401 session expiry (U09, U12)',
     });
     expect(screen.getByRole('alert')).toHaveTextContent(/session has expired/i);
     expect(screen.getByTestId('login-cache')).toHaveTextContent('null');
+  });
+
+  it('returns to the protected deep link after signing in via GuestOnly-wrapped LoginPage and rejects unsafe redirect targets', async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          accessToken: 'tok-user',
+          expiresIn: 3600,
+          user: regularUser
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    );
+
+    function PathEcho() {
+      const loc = useLocation();
+      return <span data-testid="current-path">{`${loc.pathname}${loc.search}`}</span>;
+    }
+
+    render(
+      <MemoryRouter initialEntries={['/admin/events']}>
+        <AuthProvider fetchFn={fetchMock}>
+          <Layout>
+            <PathEcho />
+            <Routes>
+              <Route
+                path="/login"
+                element={
+                  <GuestOnly>
+                    <LoginPage />
+                  </GuestOnly>
+                }
+              />
+              <Route
+                path="/events"
+                element={
+                  <RequireAuth>
+                    <h1>Events view</h1>
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/admin/events"
+                element={
+                  <RequireAdmin>
+                    <h1>Admin catalogue</h1>
+                  </RequireAdmin>
+                }
+              />
+            </Routes>
+          </Layout>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByRole('heading', { name: /sign in to seatcue/i })).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/email address/i), 'asha@seatcue.local');
+    await user.type(screen.getByLabelText(/password/i), 'AshaSeatCue!2026');
+    await user.click(screen.getByRole('button', { name: /sign in/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('current-path')).toHaveTextContent('/admin/events');
+    });
+    expect(screen.getByRole('heading', { name: /access denied/i })).toBeInTheDocument();
+
+    // Unsafe external from state while already authenticated must fall back to /events
+    render(
+      <MemoryRouter initialEntries={[{ pathname: '/login', state: { from: 'https://evil.example/phish' } }]}>
+        <AuthProvider initialSession={{ user: regularUser, accessToken: 'tok-user' }}>
+          <Routes>
+            <Route
+              path="/login"
+              element={
+                <GuestOnly>
+                  <LoginPage />
+                </GuestOnly>
+              }
+            />
+            <Route path="/events" element={<h1>Events view</h1>} />
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByRole('heading', { name: 'Events view' })).toBeInTheDocument();
   });
 });
