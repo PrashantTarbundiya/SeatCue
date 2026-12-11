@@ -1,10 +1,14 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { ApiError, UnknownOutcomeError, createApiClient } from '../client.ts';
 
 describe('API client', () => {
   beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
   it('sends bearer token from memory only and never reads or writes web storage', async () => {
@@ -128,5 +132,38 @@ describe('API client', () => {
     });
 
     await expect(client.bookEvent('evt-1', 2)).rejects.toBeInstanceOf(UnknownOutcomeError);
+  });
+
+  it('falls back to http://localhost:4000/api when VITE_API_URL or configured baseUrl is blank', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(() =>
+      Promise.resolve(
+        new Response(JSON.stringify({ events: [] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' }
+        })
+      )
+    );
+
+    vi.stubEnv('VITE_API_URL', '');
+    await createApiClient({ fetchFn: fetchMock, getAccessToken: () => 'tok' }).listEvents();
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('http://localhost:4000/api/events');
+
+    vi.stubEnv('VITE_API_URL', '   ');
+    await createApiClient({ fetchFn: fetchMock, getAccessToken: () => 'tok' }).listEvents();
+    expect(fetchMock.mock.calls[1]?.[0]).toBe('http://localhost:4000/api/events');
+
+    await createApiClient({
+      baseUrl: '   ',
+      fetchFn: fetchMock,
+      getAccessToken: () => 'tok'
+    }).listEvents();
+    expect(fetchMock.mock.calls[2]?.[0]).toBe('http://localhost:4000/api/events');
+
+    await createApiClient({
+      baseUrl: '/api///',
+      fetchFn: fetchMock,
+      getAccessToken: () => 'tok'
+    }).listEvents();
+    expect(fetchMock.mock.calls[3]?.[0]).toBe('/api/events');
   });
 });
