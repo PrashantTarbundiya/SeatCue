@@ -110,7 +110,8 @@ export function validatePositiveWholeNumber(raw: string, label: string): ParseRe
 export function validateEventForm(
   values: EventFormValues,
   mode: 'create' | 'edit',
-  nowMs: number = Date.now()
+  nowMs: number = Date.now(),
+  preservedStartsAtIso?: string
 ): { errors: EventFormErrors; parsed?: ParsedEventPayload } {
   const errors: EventFormErrors = {};
 
@@ -133,7 +134,8 @@ export function validateEventForm(
     errors.category = 'Choose a valid event category.';
   }
 
-  const startsAtIso = parseLocalDateTimeInputToIso(values.startsAtLocal);
+  const startsAtIso =
+    preservedStartsAtIso ?? parseLocalDateTimeInputToIso(values.startsAtLocal);
   if (!startsAtIso) {
     errors.startsAtLocal = 'Enter a valid local date and time.';
   } else if (Date.parse(startsAtIso) <= nowMs) {

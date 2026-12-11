@@ -90,13 +90,22 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
   const capacityId = useId();
   const capacityErrId = useId();
 
+  const initialStartsAtLocal = initialEvent
+    ? isoToLocalDateTimeInput(initialEvent.startsAt)
+    : '';
+
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (inFlightRef.current) {
       return;
     }
 
-    const validation = validateEventForm(values, mode);
+    const preservedStartsAt =
+      mode === 'edit' && initialEvent && values.startsAtLocal === initialStartsAtLocal
+        ? initialEvent.startsAt
+        : undefined;
+
+    const validation = validateEventForm(values, mode, Date.now(), preservedStartsAt);
     if (Object.keys(validation.errors).length > 0 || !validation.parsed) {
       setFieldErrors(validation.errors);
       setFormError('Fix the highlighted fields before saving.');
