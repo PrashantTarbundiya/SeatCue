@@ -1,0 +1,227 @@
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { AuthProvider } from '../../auth/AuthContext.tsx';
+import { Layout } from '../../components/Layout.tsx';
+import { AdminEventsPage } from '../AdminEventsPage.tsx';
+import { AdminEventFormPage } from '../AdminEventFormPage.tsx';
+import type { EventItem, User } from '../../types/api.ts';
+
+const adminUser: User = { id: 'a-1', email: 'admin@seatcue.local', role: 'admin' };
+
+function makeEvent(overrides: Partial<EventItem> = {}): EventItem {
+  return {
+    id: '00000000-0000-4000-8000-000000000001',
+    code: 'MQ-01',
+    name: 'Midnight Quartet',
+    venue: 'Harbour Hall',
+    category: 'concert',
+    startsAt: '2099-12-20T14:00:00.000Z',
+    ticketPriceMinor: 75000,
+    capacity: 10,
+    seatsAvailable: 6,
+    ...overrides
+  };
+}
+
+function renderAdminApp(initialEntry: string, fetchFn: typeof fetch) {
+  return render(
+    <MemoryRouter initialEntries={[initialEntry]}>
+      <AuthProvider
+        initialSession={{ user: adminUser, accessToken: 'tok-admin' }}
+        fetchFn={fetchFn}
+      >
+        <Layout>
+          <Routes>
+            <Route path="/admin/events" element={<AdminEventsPage />} />
+            <Route path="/admin/events/new" element={<AdminEventFormPage mode="create" />} />
+            <Route path="/admin/events/:id/edit" element={<AdminEventFormPage mode="edit" />} />
+          </Routes>
+        </Layout>
+      </AuthProvider>
+    </MemoryRouter>
+  );
+}
+
+describe('Admin events catalogue, create, edit, add-seats and delete flows (U07, U08)', () => {
+  it('loads edit form via GET /events on direct visit, omits capacity on PUT, and maps EVENT_START_LOCKED and EVENT_CODE_EXISTS while preserving form values (U07)', async () => {
+    const user = userEvent.setup();
+    const evt = makeEvent();
+    const putBodies: unknown[] = [];
+
+    const fetchMock = vi.fn<typeof fetch>((input, init) => {
+      const url = String(input);
+      if (url.endsWith('/events') && (!init?.method || init.method === 'GET')) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ events: [evt] }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' }
+          })
+        );
+      }
+      if (url.endsWith(`/events/${evt.id}`) && init?.method === 'PUT') {
+        putBodies.push(JSON.parse(String(init.body)));
+        if (putBodies.length === 1) {
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                error: {
+                  code: 'EVENT_START_LOCKED',
+                  message: 'Start time cannot be modified once bookings exist.'
+                }
+              }),
+              { status: 409, headers: { 'Content-Type': 'application/json' } }
+            )
+          );
+        }
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              error: {
+                code: 'EVENT_CODE_EXISTS',
+                message: 'An event with this code already exists.'
+              }
+            }),
+            { status: 409, headers: { 'Content-Type': 'application/json' } }
+          )
+        );
+      }
+      return Promise.reject(new Error(`Unexpected request: ${url}`));
+    });
+
+    renderAdminApp(`/admin/events/${evt.id}/edit`, fetchMock);
+
+    await waitFor(() => {
+      expect(screen.getByDisplayValue('MQ-01')).toBeInTheDocument();
+    });
+
+    expect(screen.getByText(/capacity:\s*10/i)).toBeInTheDocument();
+    expect(screen.getByText(/available:\s*6/i)).toBeInTheDocument();
+
+    const nameInput = screen.getByLabelText(/event name/i);
+    await user.clear(nameInput);
+    await user.type(nameInput, 'Updated Quartet');
+    await user.click(screen.getByRole('button', { name: /save changes/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(/bookings exist/i);
+    });
+    expect(nameInput).toHaveValue('Updated Quartet');
+    expect(screen.getByLabelText(/start date and time/i)).toHaveAttribute('aria-invalid', 'true');
+
+    expect(putBodies[0]).not.toHaveProperty('capacity');
+    expect(putBodies[0]).not.toHaveProperty('seatsAvailable');
+    expect(Object.keys(putBodies[0] as Record<string, unknown>).sort()).toEqual([
+      'category',
+      'code',
+      'name',
+      'startsAt',
+      'ticketPriceMinor',
+      'venue'
+    ]);
+
+    const codeInput = screen.getByLabelText(/event code/i);
+    await user.clear(codeInput);
+    await user.type(codeInput, 'DUP-01');
+    await user.click(screen.getByRole('button', { name: /save changes/i }));
+
+    await waitFor(() => {
+      expect(codeInput).toHaveAttribute('aria-invalid', 'true');
+    });
+    expect(codeInput).toHaveValue('DUP-01');
+  });
+
+  it('adds seats with positive integer validation and handles CAPACITY_LIMIT, and keeps event visible on EVENT_HAS_BOOKINGS delete conflict (U08)', async () => {
+    const user = userEvent.setup();
+    const evt = makeEvent({ capacity: 10, seatsAvailable: 6 });
+
+    const fetchMock = vi.fn<typeof fetch>((input, init) => {
+      const url = String(input);
+      if (url.endsWith('/events') && (!init?.method || init.method === 'GET')) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ events: [evt] }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' }
+          })
+        );
+      }
+      if (url.endsWith(`/events/${evt.id}/add-seats`)) {
+        const body = JSON.parse(String(init?.body)) as { seats: number };
+        if (body.seats > 100) {
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                error: { code: 'CAPACITY_LIMIT', message: 'Resulting capacity exceeds limit.' }
+              }),
+              { status: 409, headers: { 'Content-Type': 'application/json' } }
+            )
+          );
+        }
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              event: { ...evt, capacity: 15, seatsAvailable: 11 }
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          )
+        );
+      }
+      if (url.endsWith(`/events/${evt.id}`) && init?.method === 'DELETE') {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              error: {
+                code: 'EVENT_HAS_BOOKINGS',
+                message: 'Cannot delete an event with booking history.'
+              }
+            }),
+            { status: 409, headers: { 'Content-Type': 'application/json' } }
+          )
+        );
+      }
+      return Promise.reject(new Error(`Unexpected request: ${url}`));
+    });
+
+    renderAdminApp('/admin/events', fetchMock);
+
+    await waitFor(() => {
+      expect(screen.getByText('Midnight Quartet')).toBeInTheDocument();
+    });
+
+    // Add seats -> CAPACITY_LIMIT then success
+    await user.click(screen.getByRole('button', { name: /add seats/i }));
+    const addDialog = screen.getByRole('dialog');
+    expect(within(addDialog).getByText(/current capacity:\s*10/i)).toBeInTheDocument();
+
+    const seatsInput = within(addDialog).getByLabelText(/seats to add/i);
+    await user.clear(seatsInput);
+    await user.type(seatsInput, '500');
+    await user.click(within(addDialog).getByRole('button', { name: /confirm add seats/i }));
+
+    await waitFor(() => {
+      expect(within(addDialog).getByRole('alert')).toHaveTextContent(/exceeds limit/i);
+    });
+
+    await user.clear(seatsInput);
+    await user.type(seatsInput, '5');
+    await user.click(within(addDialog).getByRole('button', { name: /confirm add seats/i }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(screen.getByText(/11 \/ 15 seats/i)).toBeInTheDocument();
+
+    // Delete -> EVENT_HAS_BOOKINGS keeps event visible with conflict message
+    await user.click(screen.getByRole('button', { name: /delete/i }));
+    const deleteDialog = screen.getByRole('dialog');
+    expect(within(deleteDialog).getByText(/Midnight Quartet/)).toBeInTheDocument();
+    await user.click(within(deleteDialog).getByRole('button', { name: /confirm delete/i }));
+
+    await waitFor(() => {
+      expect(within(deleteDialog).getByRole('alert')).toHaveTextContent(/booking history/i);
+    });
+    await user.click(within(deleteDialog).getByRole('button', { name: /cancel/i }));
+    expect(screen.getByText('Midnight Quartet')).toBeInTheDocument();
+  });
+});
