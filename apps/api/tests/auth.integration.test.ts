@@ -512,4 +512,42 @@ describe('M1 Authentication, RBAC, Rate Limits and Security (A01-A08)', () => {
     expect(serializedLogs).not.toContain('secret');
     expect(serializedLogs).not.toContain('postgresql://');
   });
+
+  it('allows normalized comma-separated CORS origins across localhost and 127.0.0.1', async () => {
+    const app = buildTestApp({
+      corsOrigin: 'http://localhost:5173/, http://127.0.0.1:5173/'
+    });
+
+    const firstAllowed = await request(app)
+      .get('/health')
+      .set('Origin', 'http://localhost:5173');
+    expect(firstAllowed.headers['access-control-allow-origin']).toBe('http://localhost:5173');
+
+    const secondAllowed = await request(app)
+      .get('/health')
+      .set('Origin', 'http://127.0.0.1:5173');
+    expect(secondAllowed.headers['access-control-allow-origin']).toBe('http://127.0.0.1:5173');
+
+    const blocked = await request(app)
+      .get('/health')
+      .set('Origin', 'https://evil.example');
+    expect(blocked.headers['access-control-allow-origin']).toBeUndefined();
+  });
+
+  it('maps malformed URI path params and text/plain POST bodies to 400 VALIDATION_ERROR', async () => {
+    const app = buildTestApp();
+
+    const malformedUri = await request(app)
+      .post('/api/events/%E0%A4%A/book')
+      .send({ tickets: 1 });
+    expect(malformedUri.status).toBe(400);
+    expect(malformedUri.body.error.code).toBe('VALIDATION_ERROR');
+
+    const textPost = await request(app)
+      .post('/api/auth/login')
+      .set('Content-Type', 'text/plain')
+      .send('email=asha@seatcue.local');
+    expect(textPost.status).toBe(400);
+    expect(textPost.body.error.code).toBe('VALIDATION_ERROR');
+  });
 });

@@ -614,6 +614,8 @@ describe('M2 Event Catalogue Management & Discovery (E01-E05, E07-E09, S01-S08)'
     // S08: Invalid dates, invalid prices, reversed or equal bounds -> 400 + fieldErrors
     const badQueries = [
       { startsFrom: '2027-01-03T10:00:00' },
+      { startsFrom: '0000-01-01T00:00:00Z' },
+      { startsBefore: '0000-01-01T00:00:00Z' },
       { startsBefore: '2027-02-30T10:00:00Z' },
       { startsFrom: '2027-01-04T05:30:00+05:30', startsBefore: '2027-01-04T00:00:00Z' },
       { startsFrom: '2027-01-05T00:00:00Z', startsBefore: '2027-01-04T00:00:00Z' },

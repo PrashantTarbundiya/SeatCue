@@ -187,6 +187,12 @@ describe('Domain validation, normalization, money math and time cutoff', () => {
     expect(parseOffsetIsoDateTime('2026-13-01T10:00:00Z')).toBeNull();
     expect(parseOffsetIsoDateTime('2026-01-01T24:00:00Z')).toBeNull();
     expect(parseOffsetIsoDateTime('2026-01-01T10:00:00+24:00')).toBeNull();
+    expect(parseOffsetIsoDateTime('0000-01-01T00:00:00Z')).toBeNull();
+    expect(parseOffsetIsoDateTime('0000-12-31T23:59:59+05:30')).toBeNull();
+    expect(parseOffsetIsoDateTime('0001-01-01T00:00:00+05:30')).toBeNull();
+    expect(parseOffsetIsoDateTime('0050-06-01T12:00:00Z')?.toISOString()).toBe(
+      '0050-06-01T12:00:00.000Z'
+    );
   });
 
   it('validates search query parameters, ranges and UUID parameters', () => {
