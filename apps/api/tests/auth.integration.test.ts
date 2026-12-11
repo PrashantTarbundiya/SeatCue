@@ -445,4 +445,36 @@ describe('M1 Authentication, RBAC, Rate Limits and Security (A01-A08)', () => {
     expect(serializedLogs).not.toContain('$argon2id$');
     expect(serializedLogs).not.toContain(token);
   });
+
+  it('rejects malformed JSON with 400 VALIDATION_ERROR and oversized JSON bodies with 413 PAYLOAD_TOO_LARGE', async () => {
+    const app = buildTestApp();
+
+    const malformed = await request(app)
+      .post('/api/auth/login')
+      .set('Content-Type', 'application/json')
+      .send('{"email":');
+    expect(malformed.status).toBe(400);
+    expect(malformed.body).toEqual({
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: 'Invalid JSON request body.'
+      }
+    });
+
+    const oversizedPayload = JSON.stringify({
+      email: 'asha@seatcue.local',
+      password: 'x'.repeat(80 * 1024)
+    });
+    const oversized = await request(app)
+      .post('/api/auth/register')
+      .set('Content-Type', 'application/json')
+      .send(oversizedPayload);
+    expect(oversized.status).toBe(413);
+    expect(oversized.body).toEqual({
+      error: {
+        code: 'PAYLOAD_TOO_LARGE',
+        message: 'Request body exceeds size limit.'
+      }
+    });
+  });
 });
