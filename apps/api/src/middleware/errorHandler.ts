@@ -46,6 +46,14 @@ function isPayloadTooLargeError(error: unknown): boolean {
   );
 }
 
+function isBadRequestStatusError(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) {
+    return false;
+  }
+  const record = error as { status?: unknown; statusCode?: unknown };
+  return record.status === 400 || record.statusCode === 400;
+}
+
 /**
  * Express error handler mapping validation, domain, and unexpected errors
  * onto the JSON error contract without leaking secrets, SQL, or stack traces.
@@ -83,6 +91,26 @@ export function createErrorHandler(logger: AppLogger): ErrorRequestHandler {
           code: err.code,
           message: err.message,
           ...(err.fieldErrors ? { fieldErrors: err.fieldErrors } : {})
+        }
+      });
+      return;
+    }
+
+    if (err instanceof URIError) {
+      res.status(400).json({
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'Invalid URL encoding in request.'
+        }
+      });
+      return;
+    }
+
+    if (isBadRequestStatusError(err)) {
+      res.status(400).json({
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'Malformed request.'
         }
       });
       return;

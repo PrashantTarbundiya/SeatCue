@@ -133,7 +133,7 @@ export function parseOffsetIsoDateTime(value: unknown): Date | null {
   const fraction = match[7] ?? '';
   const tzToken = match[8]!;
 
-  if (month < 1 || month > 12) {
+  if (year < 1 || month < 1 || month > 12) {
     return null;
   }
   if (day < 1 || day > daysInMonth(year, month)) {
@@ -155,15 +155,23 @@ export function parseOffsetIsoDateTime(value: unknown): Date | null {
   }
 
   const milliseconds = fraction ? Number(fraction.padEnd(3, '0').slice(0, 3)) : 0;
-  const epochMs =
-    Date.UTC(year, month - 1, day, hour, minute, second, milliseconds) -
-    offsetMinutes * 60_000;
+  const utcDate = new Date(Date.UTC(year, month - 1, day, hour, minute, second, milliseconds));
+  if (year < 100) {
+    // Date.UTC maps years 0..99 into 1900..1999; set the exact four-digit year explicitly.
+    utcDate.setUTCFullYear(year);
+  }
+  const epochMs = utcDate.getTime() - offsetMinutes * 60_000;
 
   if (!Number.isFinite(epochMs)) {
     return null;
   }
 
-  return new Date(epochMs);
+  const parsed = new Date(epochMs);
+  if (parsed.getUTCFullYear() < 1) {
+    return null;
+  }
+
+  return parsed;
 }
 
 /**

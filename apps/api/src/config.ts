@@ -24,15 +24,26 @@ function parsePositiveInt(raw: string | undefined, fallback: number, envName: st
   return value;
 }
 
-function parseCorsOrigin(raw: string | undefined): string | string[] {
-  const value = raw?.trim() || 'http://localhost:5173';
-  if (!value.includes(',')) {
-    return value;
+function normalizeCorsOriginEntries(entries: readonly string[]): string[] {
+  const origins = Array.from(
+    new Set(
+      entries
+        .map((item) => item.trim().replace(/\/+$/, ''))
+        .filter((item) => item.length > 0)
+    )
+  );
+  if (origins.length === 0) {
+    throw new Error('CORS_ORIGIN must include at least one non-empty origin.');
   }
-  return value
-    .split(',')
-    .map((item) => item.trim())
-    .filter((item) => item.length > 0);
+  return origins;
+}
+
+export function parseCorsOrigin(raw: string | undefined): string | string[] {
+  if (raw === undefined) {
+    return 'http://localhost:5173';
+  }
+  const origins = normalizeCorsOriginEntries(raw.split(','));
+  return origins.length === 1 ? origins[0]! : origins;
 }
 
 /**
@@ -63,7 +74,12 @@ export function loadAppConfig(overrides: Partial<AppConfig> = {}): AppConfig {
   const port =
     overrides.port ?? parsePositiveInt(process.env.PORT, 4000, 'PORT');
 
-  const corsOrigin = overrides.corsOrigin ?? parseCorsOrigin(process.env.CORS_ORIGIN);
+  const corsOrigin =
+    overrides.corsOrigin !== undefined
+      ? Array.isArray(overrides.corsOrigin)
+        ? normalizeCorsOriginEntries(overrides.corsOrigin)
+        : parseCorsOrigin(overrides.corsOrigin)
+      : parseCorsOrigin(process.env.CORS_ORIGIN);
 
   const registerRateLimitWindowMs =
     overrides.registerRateLimitWindowMs ??
