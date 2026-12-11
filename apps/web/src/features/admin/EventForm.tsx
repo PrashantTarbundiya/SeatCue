@@ -1,7 +1,7 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiError, UnknownOutcomeError } from '../../api/client.ts';
-import { AlertIcon } from '../../components/Icons.tsx';
+import { FeedbackBanner } from '../../components/FeedbackBanner.tsx';
 import { isoToLocalDateTimeInput } from '../../lib/datetime.ts';
 import { formatMinorToDecimalInput } from '../../lib/money.ts';
 import {
@@ -137,13 +137,9 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
   return (
     <form noValidate onSubmit={(e) => void handleSubmit(e)} className="space-y-5">
       {formError ? (
-        <div
-          role="alert"
-          className="flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 px-3.5 py-3 text-sm text-red-900"
-        >
-          <AlertIcon className="mt-0.5 shrink-0 text-red-700" />
+        <FeedbackBanner variant="error">
           <span>{formError}</span>
-        </div>
+        </FeedbackBanner>
       ) : null}
 
       {mode === 'edit' && initialEvent ? (

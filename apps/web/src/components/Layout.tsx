@@ -64,7 +64,7 @@ export function Layout({ children }: { children: ReactNode }) {
                     Admin events
                   </NavLink>
                 ) : null}
-                <div className="flex flex-wrap items-center gap-2 border-l border-stone-200 pl-3">
+                <div className="flex flex-wrap items-center gap-2 sm:border-l sm:border-stone-200 sm:pl-3">
                   <span className="max-w-44 truncate text-xs text-stone-600" title={user.email}>
                     {user.email}
                   </span>

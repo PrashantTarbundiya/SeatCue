@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ApiError, UnknownOutcomeError } from '../../api/client.ts';
 import { useAuth } from '../../auth/AuthContext.tsx';
 import { Dialog } from '../../components/Dialog.tsx';
-import { AlertIcon } from '../../components/Icons.tsx';
+import { FeedbackBanner } from '../../components/FeedbackBanner.tsx';
 import { formatLocalDateTime } from '../../lib/datetime.ts';
 import { formatInrFromMinor } from '../../lib/money.ts';
 import type { BookingItem, CancelBookingResponse } from '../../types/api.ts';
@@ -111,13 +111,9 @@ export function CancelBookingDialog({
           </p>
 
           {errorMsg ? (
-            <div
-              role="alert"
-              className="flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 px-3.5 py-3 text-sm text-red-900"
-            >
-              <AlertIcon className="mt-0.5 shrink-0 text-red-700" />
+            <FeedbackBanner variant="error">
               <span>{errorMsg}</span>
-            </div>
+            </FeedbackBanner>
           ) : null}
 
           <div className="flex flex-wrap items-center justify-end gap-3 pt-2">

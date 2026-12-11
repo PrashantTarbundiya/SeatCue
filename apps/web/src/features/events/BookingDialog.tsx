@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ApiError, UnknownOutcomeError } from '../../api/client.ts';
 import { useAuth } from '../../auth/AuthContext.tsx';
 import { Dialog } from '../../components/Dialog.tsx';
-import { AlertIcon, CheckCircleIcon } from '../../components/Icons.tsx';
+import { FeedbackBanner } from '../../components/FeedbackBanner.tsx';
 import { formatLocalDateTime, isEventUpcoming } from '../../lib/datetime.ts';
 import { computeTotalMinor, formatInrFromMinor } from '../../lib/money.ts';
 import { LIMITS, validatePositiveWholeNumber } from '../../lib/validation.ts';
@@ -137,13 +137,12 @@ export function BookingDialog({
     >
       {event && receipt ? (
         <div className="space-y-4">
-          <div className="flex items-start gap-2.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-sm text-emerald-900">
-            <CheckCircleIcon className="mt-0.5 shrink-0 text-emerald-700" />
+          <FeedbackBanner variant="success">
             <span>
               Reserved {receipt.booking.tickets}{' '}
               {receipt.booking.tickets === 1 ? 'ticket' : 'tickets'} for {event.name}.
             </span>
-          </div>
+          </FeedbackBanner>
 
           <dl className="grid grid-cols-2 gap-3 rounded-xl border border-stone-200 bg-stone-50 p-4 text-sm">
             <div>
@@ -207,25 +206,15 @@ export function BookingDialog({
           </div>
 
           {conflictError ? (
-            <div
-              role="alert"
-              className="flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 px-3.5 py-3 text-sm text-red-900"
-            >
-              <AlertIcon className="mt-0.5 shrink-0 text-red-700" />
+            <FeedbackBanner variant="error">
               <span>{conflictError}</span>
-            </div>
+            </FeedbackBanner>
           ) : null}
 
           {unknownOutcome ? (
-            <div
-              role="alert"
-              className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-3 text-sm text-amber-950"
-            >
-              <div className="flex items-start gap-2.5">
-                <AlertIcon className="mt-0.5 shrink-0 text-amber-800" />
-                <span>{unknownOutcome}</span>
-              </div>
-              <div>
+            <FeedbackBanner variant="warning">
+              <div className="space-y-2">
+                <p>{unknownOutcome}</p>
                 <Link
                   to="/bookings"
                   onClick={onClose}
@@ -234,7 +223,7 @@ export function BookingDialog({
                   Check My Bookings
                 </Link>
               </div>
-            </div>
+            </FeedbackBanner>
           ) : null}
 
           {hasStarted ? (

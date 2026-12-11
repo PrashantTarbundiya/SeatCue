@@ -146,7 +146,7 @@ export function EventFilters({
               onChange={(e) => setDraft((prev) => ({ ...prev, fromDate: e.target.value }))}
               aria-invalid={errors.fromDate || errors.dateRange ? 'true' : undefined}
               aria-describedby={dateError ? dateErrId : undefined}
-              className="mt-1 block w-full rounded-lg border border-stone-300 bg-white px-2.5 py-2 text-sm text-stone-900 focus:border-stone-900 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 aria-[invalid=true]:border-red-600"
+              className="mt-1 block w-full min-w-0 rounded-lg border border-stone-300 bg-white px-2.5 py-2 text-sm text-stone-900 focus:border-stone-900 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 aria-[invalid=true]:border-red-600"
             />
           </div>
 
@@ -162,7 +162,7 @@ export function EventFilters({
               onChange={(e) => setDraft((prev) => ({ ...prev, toDate: e.target.value }))}
               aria-invalid={errors.toDate || errors.dateRange ? 'true' : undefined}
               aria-describedby={dateError ? dateErrId : undefined}
-              className="mt-1 block w-full rounded-lg border border-stone-300 bg-white px-2.5 py-2 text-sm text-stone-900 focus:border-stone-900 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 aria-[invalid=true]:border-red-600"
+              className="mt-1 block w-full min-w-0 rounded-lg border border-stone-300 bg-white px-2.5 py-2 text-sm text-stone-900 focus:border-stone-900 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 aria-[invalid=true]:border-red-600"
             />
           </div>
         </div>

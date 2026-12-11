@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiError, UnknownOutcomeError } from '../api/client.ts';
 import { useAuth } from '../auth/AuthContext.tsx';
-import { AlertIcon, CalendarIcon, CheckCircleIcon, MapPinIcon } from '../components/Icons.tsx';
+import { FeedbackBanner } from '../components/FeedbackBanner.tsx';
+import { CalendarIcon, MapPinIcon } from '../components/Icons.tsx';
 import { CancelBookingDialog } from '../features/bookings/CancelBookingDialog.tsx';
 import { useNow } from '../hooks/useNow.ts';
 import { formatLocalDateTime, isEventUpcoming } from '../lib/datetime.ts';
@@ -119,13 +120,9 @@ export function BookingsPage() {
       </div>
 
       {statusNotice ? (
-        <div
-          role="status"
-          className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
-        >
-          <CheckCircleIcon className="mt-0.5 shrink-0 text-emerald-700" />
+        <FeedbackBanner variant="success">
           <span>{statusNotice}</span>
-        </div>
+        </FeedbackBanner>
       ) : null}
 
       {isLoading && bookings === null ? (
@@ -144,22 +141,20 @@ export function BookingsPage() {
       ) : null}
 
       {loadError ? (
-        <div
-          role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900"
+        <FeedbackBanner
+          variant="error"
+          action={
+            <button
+              type="button"
+              onClick={() => setRefreshNonce((n) => n + 1)}
+              className="inline-flex min-h-9 items-center justify-center rounded-lg border border-red-300 bg-white px-3 py-1.5 text-sm font-medium text-red-900 transition-colors hover:bg-red-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
+            >
+              Retry
+            </button>
+          }
         >
-          <div className="flex items-start gap-2.5">
-            <AlertIcon className="mt-0.5 shrink-0 text-red-700" />
-            <span>{loadError}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setRefreshNonce((n) => n + 1)}
-            className="inline-flex min-h-9 items-center justify-center rounded-lg border border-red-300 bg-white px-3 py-1.5 text-sm font-medium text-red-900 transition-colors hover:bg-red-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
-          >
-            Retry
-          </button>
-        </div>
+          <span>{loadError}</span>
+        </FeedbackBanner>
       ) : null}
 
       {!isLoading && !loadError && bookings !== null && bookings.length === 0 ? (

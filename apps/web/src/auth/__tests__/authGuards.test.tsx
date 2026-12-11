@@ -8,10 +8,31 @@ import { Layout } from '../../components/Layout.tsx';
 import type { User } from '../../types/api.ts';
 
 function ProtectedProbe() {
-  const { api } = useAuth();
+  const { api, cachedEvents, setCachedEvents } = useAuth();
   return (
     <div>
       <h1>Events view</h1>
+      <p data-testid="cached-count">{cachedEvents ? cachedEvents.length : 'cleared'}</p>
+      <button
+        type="button"
+        onClick={() =>
+          setCachedEvents([
+            {
+              id: 'evt-cached',
+              code: 'CC-01',
+              name: 'Cached Event',
+              venue: 'Hall',
+              category: 'concert',
+              startsAt: '2099-12-20T14:00:00.000Z',
+              ticketPriceMinor: 50000,
+              capacity: 10,
+              seatsAvailable: 5
+            }
+          ])
+        }
+      >
+        Seed cache
+      </button>
       <button type="button" onClick={() => void api.listEvents().catch(() => {})}>
         Fetch events
       </button>
@@ -20,10 +41,11 @@ function ProtectedProbe() {
 }
 
 function LoginStub() {
-  const { sessionNotice } = useAuth();
+  const { sessionNotice, cachedEvents } = useAuth();
   return (
     <div>
       <h1>Sign in</h1>
+      <p data-testid="login-cache">{cachedEvents === null ? 'null' : 'present'}</p>
       {sessionNotice ? <p role="alert">{sessionNotice}</p> : null}
     </div>
   );
@@ -147,11 +169,15 @@ describe('Auth guards, navigation visibility and 401 session expiry (U09, U12)',
       fetchFn: fetchMock
     });
 
+    await user.click(screen.getByRole('button', { name: 'Seed cache' }));
+    expect(screen.getByTestId('cached-count')).toHaveTextContent('1');
+
     await user.click(screen.getByRole('button', { name: 'Fetch events' }));
 
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
     });
     expect(screen.getByRole('alert')).toHaveTextContent(/session has expired/i);
+    expect(screen.getByTestId('login-cache')).toHaveTextContent('null');
   });
 });

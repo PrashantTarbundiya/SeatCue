@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ApiError, UnknownOutcomeError } from '../api/client.ts';
 import { useAuth } from '../auth/AuthContext.tsx';
-import { AlertIcon, CheckCircleIcon } from '../components/Icons.tsx';
+import { FeedbackBanner } from '../components/FeedbackBanner.tsx';
 import {
   getSafeReturnPath,
   LIMITS,
@@ -109,23 +109,15 @@ export function LoginPage() {
         </p>
 
         {notice && !formError ? (
-          <div
-            role="status"
-            className="mt-4 flex items-start gap-2.5 rounded-lg border border-stone-300 bg-stone-50 px-3.5 py-3 text-sm text-stone-800"
-          >
-            <CheckCircleIcon className="mt-0.5 shrink-0 text-stone-700" />
+          <FeedbackBanner variant="info" className="mt-4">
             <span>{notice}</span>
-          </div>
+          </FeedbackBanner>
         ) : null}
 
         {formError ? (
-          <div
-            role="alert"
-            className="mt-4 flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 px-3.5 py-3 text-sm text-red-900"
-          >
-            <AlertIcon className="mt-0.5 shrink-0 text-red-700" />
+          <FeedbackBanner variant="error" className="mt-4">
             <span>{formError}</span>
-          </div>
+          </FeedbackBanner>
         ) : null}
 
         <form noValidate onSubmit={(e) => void handleSubmit(e)} className="mt-6 space-y-4">

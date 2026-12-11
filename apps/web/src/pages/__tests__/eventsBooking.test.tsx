@@ -369,4 +369,112 @@ describe('Events discovery, filters, and booking flows (U02, U03, U04, U06, U12)
       '/bookings'
     );
   });
+
+  it('handles 500 unknown booking outcome with /bookings guidance and handles EVENT_STARTED conflict refresh', async () => {
+    const user = userEvent.setup();
+    const evt = makeEvent({ seatsAvailable: 5 });
+    let listCalls = 0;
+
+    const fetchMock = vi.fn<typeof fetch>((input) => {
+      const url = String(input);
+      if (url.endsWith('/events')) {
+        listCalls += 1;
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              events: listCalls === 1 ? [evt] : []
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          )
+        );
+      }
+      if (listCalls === 1) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              error: { code: 'INTERNAL_ERROR', message: 'Database timeout.' }
+            }),
+            { status: 500, headers: { 'Content-Type': 'application/json' } }
+          )
+        );
+      }
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            error: { code: 'EVENT_STARTED', message: 'Event has already started.' }
+          }),
+          { status: 409, headers: { 'Content-Type': 'application/json' } }
+        )
+      );
+    });
+
+    renderEventsPage({ fetchFn: fetchMock });
+
+    await waitFor(() => {
+      expect(screen.getByText('Midnight Quartet')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /book/i }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: /confirm booking/i }));
+
+    await waitFor(() => {
+      expect(within(dialog).getByRole('link', { name: /check my bookings/i })).toBeInTheDocument();
+    });
+
+    listCalls = 2;
+    await user.click(within(dialog).getByRole('button', { name: /confirm booking/i }));
+
+    await waitFor(() => {
+      expect(within(dialog).getByRole('alert')).toHaveTextContent(/already started/i);
+    });
+  });
+
+  it('preserves applied filters on retry and offers Clear filters when search returns empty (U02, U12)', async () => {
+    const user = userEvent.setup();
+    let searchCalls = 0;
+
+    const fetchMock = vi.fn<typeof fetch>((input) => {
+      const url = String(input);
+      if (url.includes('/events/search')) {
+        searchCalls += 1;
+        if (searchCalls === 1) {
+          return Promise.reject(new TypeError('Transient network error'));
+        }
+        return Promise.resolve(
+          new Response(JSON.stringify({ events: [] }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' }
+          })
+        );
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify({ events: [makeEvent()] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' }
+        })
+      );
+    });
+
+    renderEventsPage({ initialEntry: '/events?name=NoMatch', fetchFn: fetchMock });
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(/unable to reach/i);
+    });
+    expect(screen.getByLabelText(/event name/i)).toHaveValue('NoMatch');
+
+    await user.click(screen.getByRole('button', { name: /retry/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/no upcoming events match your filters/i)).toBeInTheDocument();
+    });
+
+    const clearButtons = screen.getAllByRole('button', { name: /clear filters/i });
+    await user.click(clearButtons[clearButtons.length - 1]!);
+
+    await waitFor(() => {
+      expect(screen.getByText('Midnight Quartet')).toBeInTheDocument();
+    });
+    expect(screen.getByTestId('location-search').textContent).toBe('');
+  });
 });

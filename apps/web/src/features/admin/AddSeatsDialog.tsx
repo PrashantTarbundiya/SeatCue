@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { ApiError, UnknownOutcomeError } from '../../api/client.ts';
 import { useAuth } from '../../auth/AuthContext.tsx';
 import { Dialog } from '../../components/Dialog.tsx';
-import { AlertIcon } from '../../components/Icons.tsx';
+import { FeedbackBanner } from '../../components/FeedbackBanner.tsx';
 import { LIMITS, validatePositiveWholeNumber } from '../../lib/validation.ts';
 import type { EventItem } from '../../types/api.ts';
 
@@ -121,13 +121,9 @@ export function AddSeatsDialog({
           </div>
 
           {serverError ? (
-            <div
-              role="alert"
-              className="flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 px-3.5 py-3 text-sm text-red-900"
-            >
-              <AlertIcon className="mt-0.5 shrink-0 text-red-700" />
+            <FeedbackBanner variant="error">
               <span>{serverError}</span>
-            </div>
+            </FeedbackBanner>
           ) : null}
 
           <div>

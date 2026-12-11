@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ApiError, UnknownOutcomeError } from '../api/client.ts';
 import { useAuth } from '../auth/AuthContext.tsx';
-import { AlertIcon } from '../components/Icons.tsx';
+import { FeedbackBanner } from '../components/FeedbackBanner.tsx';
 import { EventForm } from '../features/admin/EventForm.tsx';
 import type { ParsedEventPayload } from '../lib/validation.ts';
 import type { EventItem } from '../types/api.ts';
@@ -151,13 +151,9 @@ export function AdminEventFormPage({ mode }: { mode: 'create' | 'edit' }) {
           </p>
         ) : mode === 'edit' && unavailableError ? (
           <div className="space-y-4">
-            <div
-              role="alert"
-              className="flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 px-3.5 py-3 text-sm text-red-900"
-            >
-              <AlertIcon className="mt-0.5 shrink-0 text-red-700" />
+            <FeedbackBanner variant="error">
               <span>{unavailableError}</span>
-            </div>
+            </FeedbackBanner>
             <Link
               to="/admin/events"
               className="inline-flex min-h-10 items-center justify-center rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-stone-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
