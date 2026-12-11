@@ -1,0 +1,159 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import dotenv from 'dotenv';
+import { Pool, type PoolClient } from 'pg';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+let envLoaded = false;
+let sharedPool: Pool | null = null;
+
+/**
+ * Loads environment variables from the nearest repository `.env` file without
+ * overwriting variables already provided by the process environment (e.g. CI).
+ */
+export function loadRepoEnv(): void {
+  if (envLoaded) {
+    return;
+  }
+  envLoaded = true;
+
+  let current = __dirname;
+  for (let depth = 0; depth < 6; depth += 1) {
+    const candidate = path.join(current, '.env');
+    if (fs.existsSync(candidate)) {
+      dotenv.config({ path: candidate });
+      return;
+    }
+    const parent = path.dirname(current);
+    if (parent === current) {
+      break;
+    }
+    current = parent;
+  }
+
+  dotenv.config();
+}
+
+/**
+ * Normalizes a PostgreSQL URL to host:port/database so localhost aliases
+ * targeting the same database are detected reliably.
+ */
+export function normalizeDatabaseIdentity(connectionString: string): string {
+  const parsed = new URL(connectionString.trim());
+  const rawHost = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  const host =
+    rawHost === '127.0.0.1' || rawHost === '::1' || rawHost === 'localhost'
+      ? 'localhost'
+      : rawHost;
+  const port = parsed.port || '5432';
+  const dbName = decodeURIComponent(parsed.pathname.replace(/^\/+/, ''));
+  return `${host}:${port}/${dbName}`;
+}
+
+/**
+ * Ensures DATABASE_URL and TEST_DATABASE_URL are both configured and never
+ * target the same PostgreSQL database.
+ */
+export function assertDistinctDatabaseUrls(
+  databaseUrl: string | undefined,
+  testDatabaseUrl: string | undefined
+): { databaseUrl: string; testDatabaseUrl: string } {
+  const trimmedDev = databaseUrl?.trim() ?? '';
+  const trimmedTest = testDatabaseUrl?.trim() ?? '';
+
+  if (!trimmedDev) {
+    throw new Error('DATABASE_URL must be configured and non-empty.');
+  }
+  if (!trimmedTest) {
+    throw new Error('TEST_DATABASE_URL must be configured and non-empty.');
+  }
+
+  if (
+    trimmedDev === trimmedTest ||
+    normalizeDatabaseIdentity(trimmedDev) === normalizeDatabaseIdentity(trimmedTest)
+  ) {
+    throw new Error(
+      'TEST_DATABASE_URL must point to a separate database from DATABASE_URL.'
+    );
+  }
+
+  return { databaseUrl: trimmedDev, testDatabaseUrl: trimmedTest };
+}
+
+/**
+ * Resolves the target PostgreSQL connection string and verifies test isolation
+ * whenever both dev and test URLs are present.
+ */
+export function resolveDatabaseUrl(target: 'dev' | 'test' = 'dev'): string {
+  loadRepoEnv();
+  const devUrl = process.env.DATABASE_URL;
+  const testUrl = process.env.TEST_DATABASE_URL;
+
+  if (target === 'test') {
+    if (devUrl?.trim()) {
+      return assertDistinctDatabaseUrls(devUrl, testUrl).testDatabaseUrl;
+    }
+    const trimmedTest = testUrl?.trim() ?? '';
+    if (!trimmedTest) {
+      throw new Error('TEST_DATABASE_URL must be configured and non-empty.');
+    }
+    return trimmedTest;
+  }
+
+  const trimmedDev = devUrl?.trim() ?? '';
+  if (!trimmedDev) {
+    throw new Error('DATABASE_URL must be configured and non-empty.');
+  }
+  if (testUrl?.trim()) {
+    assertDistinctDatabaseUrls(trimmedDev, testUrl);
+  }
+  return trimmedDev;
+}
+
+export function createPool(connectionString?: string): Pool {
+  return new Pool({
+    connectionString: connectionString ?? resolveDatabaseUrl('dev')
+  });
+}
+
+export function getPool(): Pool {
+  if (!sharedPool) {
+    sharedPool = createPool();
+  }
+  return sharedPool;
+}
+
+export async function closePool(): Promise<void> {
+  if (sharedPool) {
+    const pool = sharedPool;
+    sharedPool = null;
+    await pool.end();
+  }
+}
+
+/**
+ * Executes a callback inside a single Read Committed transaction on one
+ * checked-out pg client, rolling back on error and always releasing the client.
+ */
+export async function withTransaction<T>(
+  pool: Pool,
+  fn: (client: PoolClient) => Promise<T>
+): Promise<T> {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const result = await fn(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (error) {
+    try {
+      await client.query('ROLLBACK');
+    } catch {
+      // Preserve the original failure when rollback itself fails after a broken connection.
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
+}
