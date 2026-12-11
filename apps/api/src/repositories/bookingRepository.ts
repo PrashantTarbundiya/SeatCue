@@ -173,3 +173,114 @@ export async function listUserBookings(
     })
   );
 }
+
+export async function findBookingEventIdForOwner(
+  client: PoolClient,
+  bookingId: string,
+  userId: string
+): Promise<string | null> {
+  const result = await client.query<{ event_id: string }>(
+    `SELECT event_id
+     FROM bookings
+     WHERE id = $1 AND user_id = $2`,
+    [bookingId, userId]
+  );
+  return result.rows[0]?.event_id ?? null;
+}
+
+export interface LockedBookingRecord {
+  id: string;
+  userId: string;
+  eventId: string;
+  tickets: number;
+  status: BookingStatus;
+}
+
+export async function findBookingByIdForUpdate(
+  client: PoolClient,
+  bookingId: string
+): Promise<LockedBookingRecord | null> {
+  const result = await client.query<{
+    id: string;
+    user_id: string;
+    event_id: string;
+    tickets: number;
+    status: BookingStatus;
+  }>(
+    `SELECT id, user_id, event_id, tickets, status
+     FROM bookings
+     WHERE id = $1
+     FOR UPDATE`,
+    [bookingId]
+  );
+  const row = result.rows[0];
+  if (!row) {
+    return null;
+  }
+  return {
+    id: row.id,
+    userId: row.user_id,
+    eventId: row.event_id,
+    tickets: row.tickets,
+    status: row.status
+  };
+}
+
+export async function markBookingCancelled(
+  client: PoolClient,
+  params: {
+    bookingId: string;
+    userId: string;
+    cancelledAt: Date;
+    eventSummary: BookingEventSummaryDto;
+  }
+): Promise<BookingDto> {
+  const result = await client.query<BookingRow>(
+    `UPDATE bookings
+     SET status = 'cancelled',
+         cancelled_at = $3
+     WHERE id = $1
+       AND user_id = $2
+       AND status = 'confirmed'
+     RETURNING
+       id,
+       user_id,
+       event_id,
+       tickets,
+       unit_price_minor,
+       total_price_minor,
+       booked_at,
+       status,
+       cancelled_at`,
+    [params.bookingId, params.userId, params.cancelledAt]
+  );
+
+  const row = result.rows[0];
+  if (!row) {
+    throw new AppError(
+      409,
+      'BOOKING_ALREADY_CANCELLED',
+      'Booking has already been cancelled.'
+    );
+  }
+  return mapBookingRow(row, params.eventSummary);
+}
+
+export async function restoreEventSeatsForCancellation(
+  client: PoolClient,
+  eventId: string,
+  tickets: number
+): Promise<number> {
+  const result = await client.query<{ seats_available: number }>(
+    `UPDATE events
+     SET seats_available = seats_available + $2
+     WHERE id = $1
+     RETURNING seats_available`,
+    [eventId, tickets]
+  );
+  const row = result.rows[0];
+  if (!row) {
+    throw new AppError(404, 'EVENT_NOT_FOUND', 'Event not found.');
+  }
+  return row.seats_available;
+}

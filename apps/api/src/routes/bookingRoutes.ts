@@ -6,6 +6,7 @@ import type { AuthenticatedRequest } from '../middleware/auth.js';
 import type { ClockFn } from '../db/clock.js';
 import {
   bookEventTickets,
+  cancelOwnBooking,
   getMyBookings,
   type BookingTestHooks
 } from '../services/bookingService.js';
@@ -34,7 +35,8 @@ export function createBookEventHandler(deps: BookingHandlersDeps): RequestHandle
 export function createBookingRouter(deps: {
   pool: Pool;
   requireAuth: RequestHandler;
-  cancelHandler: RequestHandler;
+  clock?: ClockFn;
+  testHooks?: BookingTestHooks;
 }): Router {
   const router = Router();
 
@@ -47,7 +49,20 @@ export function createBookingRouter(deps: {
     })
   );
 
-  router.post('/:id/cancel', deps.requireAuth, deps.cancelHandler);
+  router.post(
+    '/:id/cancel',
+    deps.requireAuth,
+    asyncHandler(async (req: AuthenticatedRequest, res) => {
+      const bookingId = validateUuidParam(req.params.id, 'id');
+      const result = await cancelOwnBooking(deps.pool, {
+        userId: req.authUser!.id,
+        bookingId,
+        clock: deps.clock,
+        testHooks: deps.testHooks
+      });
+      res.status(200).json(result);
+    })
+  );
 
   return router;
 }

@@ -16,8 +16,7 @@ export type ApiErrorCode =
   | 'CAPACITY_LIMIT'
   | 'RATE_LIMITED'
   | 'NOT_FOUND'
-  | 'INTERNAL_ERROR'
-  | 'NOT_IMPLEMENTED';
+  | 'INTERNAL_ERROR';
 
 /**
  * Structured application error mapped directly to the JSON API error envelope.

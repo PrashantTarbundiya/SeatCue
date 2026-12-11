@@ -5,7 +5,6 @@ import type { Pool, PoolClient } from 'pg';
 import { loadAppConfig } from './config.js';
 import type { ClockFn } from './db/clock.js';
 import { getPool } from './db/pool.js';
-import { AppError } from './domain/errors.js';
 import { createAuthMiddleware, requireAdmin } from './middleware/auth.js';
 import {
   createErrorHandler,
@@ -128,14 +127,6 @@ export function createApp(options: CreateAppOptions = {}): Express {
     jwtAudience: config.jwtAudience
   });
 
-  const notImplemented = (
-    _req: express.Request,
-    _res: express.Response,
-    next: express.NextFunction
-  ) => {
-    next(new AppError(501, 'NOT_IMPLEMENTED', 'Endpoint is not implemented yet.'));
-  };
-
   app.use(
     '/api/events',
     createEventRouter({
@@ -156,7 +147,8 @@ export function createApp(options: CreateAppOptions = {}): Express {
     createBookingRouter({
       pool,
       requireAuth,
-      cancelHandler: notImplemented
+      clock: options.clock,
+      testHooks: options.testHooks
     })
   );
 

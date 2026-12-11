@@ -8,8 +8,12 @@ import {
 } from '../domain/validation.js';
 import {
   decrementEventSeatsForBooking,
+  findBookingByIdForUpdate,
+  findBookingEventIdForOwner,
   insertBooking,
   listUserBookings,
+  markBookingCancelled,
+  restoreEventSeatsForCancellation,
   type BookingDto
 } from '../repositories/bookingRepository.js';
 import { findEventByIdForUpdate } from '../repositories/eventRepository.js';
@@ -92,4 +96,81 @@ export async function getMyBookings(
 ): Promise<{ bookings: BookingDto[] }> {
   const bookings = await listUserBookings(pool, userId);
   return { bookings };
+}
+
+export async function cancelOwnBooking(
+  pool: Pool,
+  params: {
+    userId: string;
+    bookingId: string;
+    clock?: ClockFn;
+    testHooks?: BookingTestHooks;
+  }
+): Promise<{ booking: BookingDto; seatsAvailable: number }> {
+  return withTransaction(pool, async (client) => {
+    const eventId = await findBookingEventIdForOwner(
+      client,
+      params.bookingId,
+      params.userId
+    );
+    if (!eventId) {
+      throw new AppError(404, 'BOOKING_NOT_FOUND', 'Booking not found.');
+    }
+
+    const lockedEvent = await findEventByIdForUpdate(client, eventId);
+    if (!lockedEvent) {
+      throw new AppError(404, 'BOOKING_NOT_FOUND', 'Booking not found.');
+    }
+
+    const lockedBooking = await findBookingByIdForUpdate(client, params.bookingId);
+    if (
+      !lockedBooking ||
+      lockedBooking.userId !== params.userId ||
+      lockedBooking.eventId !== lockedEvent.dto.id
+    ) {
+      throw new AppError(404, 'BOOKING_NOT_FOUND', 'Booking not found.');
+    }
+
+    const sampledNow = await sampleDbClock(client, params.clock);
+    if (lockedBooking.status !== 'confirmed') {
+      throw new AppError(
+        409,
+        'BOOKING_ALREADY_CANCELLED',
+        'Booking has already been cancelled.'
+      );
+    }
+
+    if (!isEventUpcoming(lockedEvent.startsAtDate, sampledNow)) {
+      throw new AppError(
+        409,
+        'EVENT_STARTED',
+        'Bookings cannot be cancelled after the event has started.'
+      );
+    }
+
+    const booking = await markBookingCancelled(client, {
+      bookingId: params.bookingId,
+      userId: params.userId,
+      cancelledAt: sampledNow,
+      eventSummary: {
+        id: lockedEvent.dto.id,
+        code: lockedEvent.dto.code,
+        name: lockedEvent.dto.name,
+        venue: lockedEvent.dto.venue,
+        startsAt: lockedEvent.dto.startsAt
+      }
+    });
+
+    if (params.testHooks?.beforeSecondWrite) {
+      await params.testHooks.beforeSecondWrite('cancel', client);
+    }
+
+    const seatsAvailable = await restoreEventSeatsForCancellation(
+      client,
+      lockedEvent.dto.id,
+      lockedBooking.tickets
+    );
+
+    return { booking, seatsAvailable };
+  });
 }
