@@ -57,7 +57,6 @@ export function AdminEventsPage() {
         return;
       }
       setEvents(next);
-      setCachedEvents(next);
     } catch (err) {
       if (
         controller.signal.aborted ||
@@ -77,7 +76,13 @@ export function AdminEventsPage() {
         setIsLoading(false);
       }
     }
-  }, [api, setCachedEvents]);
+  }, [api]);
+
+  useEffect(() => {
+    if (events !== null) {
+      setCachedEvents(events);
+    }
+  }, [events, setCachedEvents]);
 
   useEffect(() => {
     void fetchEvents();
@@ -97,24 +102,16 @@ export function AdminEventsPage() {
   );
 
   const handleSeatsUpdated = (updated: EventItem) => {
-    setEvents((prev) => {
-      if (!prev) return prev;
-      const next = prev.map((e) => (e.id === updated.id ? updated : e));
-      setCachedEvents(next);
-      return next;
-    });
+    setEvents((prev) =>
+      prev ? prev.map((e) => (e.id === updated.id ? updated : e)) : prev
+    );
     setStatusNotice(
       `Updated inventory for ${updated.name}: ${updated.seatsAvailable} of ${updated.capacity} seats available.`
     );
   };
 
   const handleEventDeleted = (eventId: string, eventName: string) => {
-    setEvents((prev) => {
-      if (!prev) return prev;
-      const next = prev.filter((e) => e.id !== eventId);
-      setCachedEvents(next);
-      return next;
-    });
+    setEvents((prev) => (prev ? prev.filter((e) => e.id !== eventId) : prev));
     setStatusNotice(`Deleted event ${eventName}.`);
   };
 

@@ -48,7 +48,6 @@ export function BookingsPage() {
         return;
       }
       setBookings(next);
-      setCachedBookings(next);
     } catch (err) {
       if (
         controller.signal.aborted ||
@@ -69,7 +68,13 @@ export function BookingsPage() {
         setIsLoading(false);
       }
     }
-  }, [api, setCachedBookings]);
+  }, [api]);
+
+  useEffect(() => {
+    if (bookings !== null) {
+      setCachedBookings(bookings);
+    }
+  }, [bookings, setCachedBookings]);
 
   useEffect(() => {
     void fetchBookings();
@@ -79,14 +84,13 @@ export function BookingsPage() {
   }, [fetchBookings, refreshNonce]);
 
   const handleCancelled = (response: CancelBookingResponse) => {
-    setBookings((prev) => {
-      if (!prev) return prev;
-      const updated = prev.map((item) =>
-        item.id === response.booking.id ? response.booking : item
-      );
-      setCachedBookings(updated);
-      return updated;
-    });
+    setBookings((prev) =>
+      prev
+        ? prev.map((item) =>
+            item.id === response.booking.id ? response.booking : item
+          )
+        : prev
+    );
     setStatusNotice(
       `Booking cancelled for ${response.booking.event.name}. ${response.seatsAvailable} ${response.seatsAvailable === 1 ? 'seat is' : 'seats are'} now available.`
     );

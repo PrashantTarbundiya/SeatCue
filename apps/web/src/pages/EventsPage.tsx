@@ -116,7 +116,6 @@ export function EventsPage() {
       }
 
       setEvents(nextEvents);
-      setCachedEvents(nextEvents);
     } catch (err) {
       if (
         controller.signal.aborted ||
@@ -137,7 +136,13 @@ export function EventsPage() {
         setIsLoading(false);
       }
     }
-  }, [api, appliedFilters, filtersActive, setCachedEvents]);
+  }, [api, appliedFilters, filtersActive]);
+
+  useEffect(() => {
+    if (events !== null) {
+      setCachedEvents(events);
+    }
+  }, [events, setCachedEvents]);
 
   useEffect(() => {
     void fetchCatalogue();
@@ -160,16 +165,15 @@ export function EventsPage() {
   };
 
   const handleBooked = (response: BookEventResponse) => {
-    setEvents((prev) => {
-      if (!prev) return prev;
-      const updated = prev.map((item) =>
-        item.id === response.booking.eventId
-          ? { ...item, seatsAvailable: response.seatsAvailable }
-          : item
-      );
-      setCachedEvents(updated);
-      return updated;
-    });
+    setEvents((prev) =>
+      prev
+        ? prev.map((item) =>
+            item.id === response.booking.eventId
+              ? { ...item, seatsAvailable: response.seatsAvailable }
+              : item
+          )
+        : prev
+    );
   };
 
   const selectedEvent = useMemo(
