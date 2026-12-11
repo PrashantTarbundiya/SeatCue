@@ -436,6 +436,7 @@ describe('Admin events catalogue, create, edit, add-seats and delete flows (U07,
     await user.type(screen.getByLabelText(/ticket price/i), '500');
 
     const capacityInput = screen.getByLabelText(/starting capacity/i) as HTMLInputElement;
+    await user.type(capacityInput, '1');
     const baseValidity = capacityInput.validity;
     Object.defineProperty(capacityInput, 'validity', {
       configurable: true,

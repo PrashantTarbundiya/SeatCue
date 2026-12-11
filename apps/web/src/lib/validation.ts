@@ -25,7 +25,7 @@ export const LIMITS = {
   addSeatsMax: 2_147_483_647
 } as const;
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL_PATTERN = /^[^\s@]+@(?:[^\s@.]+\.)+[^\s@.]+$/;
 
 export interface AuthFieldErrors {
   email?: string;

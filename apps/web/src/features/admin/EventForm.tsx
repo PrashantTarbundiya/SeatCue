@@ -70,10 +70,12 @@ function mapApiFieldErrors(err: ApiError): EventFormErrors {
 
 export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProps) {
   const [values, setValues] = useState<EventFormValues>(() => buildInitialValues(initialEvent));
+  const [capacityBadInput, setCapacityBadInput] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<EventFormErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const inFlightRef = useRef(false);
+  const capacityInputRef = useRef<HTMLInputElement | null>(null);
 
   const codeId = useId();
   const codeErrId = useId();
@@ -106,8 +108,15 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
         : undefined;
 
     const validation = validateEventForm(values, mode, Date.now(), preservedStartsAt);
-    if (Object.keys(validation.errors).length > 0 || !validation.parsed) {
-      setFieldErrors(validation.errors);
+    const nextErrors: EventFormErrors = { ...validation.errors };
+    const hasCapacityBadInput =
+      mode === 'create' &&
+      (capacityBadInput || Boolean(capacityInputRef.current?.validity.badInput));
+    if (hasCapacityBadInput) {
+      nextErrors.capacity = 'Starting capacity must be a whole number.';
+    }
+    if (Object.keys(nextErrors).length > 0 || !validation.parsed) {
+      setFieldErrors(nextErrors);
       setFormError('Fix the highlighted fields before saving.');
       return;
     }
@@ -312,6 +321,7 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
             Starting capacity
           </label>
           <input
+            ref={capacityInputRef}
             id={capacityId}
             name="capacity"
             type="number"
@@ -320,7 +330,12 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
             max={LIMITS.capacityMax}
             step={1}
             value={values.capacity}
-            onChange={(e) => setValues((prev) => ({ ...prev, capacity: e.target.value }))}
+            onChange={(e) => {
+              const nextCapacity = e.currentTarget.value;
+              const isBadInput = e.currentTarget.validity.badInput;
+              setValues((prev) => ({ ...prev, capacity: nextCapacity }));
+              setCapacityBadInput(isBadInput);
+            }}
             placeholder="50"
             aria-invalid={fieldErrors.capacity ? 'true' : undefined}
             aria-describedby={fieldErrors.capacity ? capacityErrId : undefined}
