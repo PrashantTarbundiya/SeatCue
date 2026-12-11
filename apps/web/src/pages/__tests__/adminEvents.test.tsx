@@ -584,4 +584,63 @@ describe('Admin events catalogue, create, edit, add-seats and delete flows (U07,
       expect(screen.queryByText(/refreshing upcoming catalogue/i)).not.toBeInTheDocument();
     });
   });
+
+  it('preserves route statusNotice across React StrictMode mount effects and clears it only on explicit dismiss or retry', async () => {
+    const user = userEvent.setup();
+    const evt = makeEvent();
+    let failFirstLoad = false;
+
+    const fetchMock = vi.fn<typeof fetch>(() => {
+      if (failFirstLoad) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({ error: { code: 'INTERNAL_ERROR', message: 'Temporary outage.' } }),
+            { status: 500, headers: { 'Content-Type': 'application/json' } }
+          )
+        );
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify({ events: [evt] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' }
+        })
+      );
+    });
+
+    const firstRender = renderAdminApp(
+      { pathname: '/admin/events', state: { notice: 'Created event Midnight Quartet (MQ-001).' } },
+      fetchMock,
+      true
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Midnight Quartet')).toBeInTheDocument();
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(screen.getByText('Created event Midnight Quartet (MQ-001).')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /dismiss/i }));
+    expect(screen.queryByText('Created event Midnight Quartet (MQ-001).')).not.toBeInTheDocument();
+    firstRender.unmount();
+
+    failFirstLoad = true;
+    renderAdminApp(
+      { pathname: '/admin/events', state: { notice: 'Updated event Midnight Quartet (MQ-001).' } },
+      fetchMock,
+      true
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(/temporary outage/i);
+    });
+    expect(screen.getByText('Updated event Midnight Quartet (MQ-001).')).toBeInTheDocument();
+
+    failFirstLoad = false;
+    await user.click(screen.getByRole('button', { name: /retry/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Midnight Quartet')).toBeInTheDocument();
+    });
+    expect(screen.queryByText('Updated event Midnight Quartet (MQ-001).')).not.toBeInTheDocument();
+  });
 });

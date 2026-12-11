@@ -428,4 +428,62 @@ describe('My Bookings page and cancellation flow (U05, U12)', () => {
       }
     }
   });
+
+  it('renders valid dl semantics with only dt and dd inside each dl group and Copy reference in its own dd', async () => {
+    const confirmed = makeBooking({ id: 'b-semantic-1' });
+    const cancelled = makeBooking({
+      id: 'b-semantic-2',
+      status: 'cancelled',
+      cancelledAt: '2026-12-10T11:00:00.000Z',
+      event: {
+        id: 'evt-2',
+        code: 'CJ-02',
+        name: 'Cancelled Jazz',
+        venue: 'Studio A',
+        startsAt: '2099-12-22T14:00:00.000Z'
+      }
+    });
+
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(JSON.stringify({ bookings: [confirmed, cancelled] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      })
+    );
+
+    renderBookings(fetchMock);
+
+    await waitFor(() => {
+      expect(screen.getByText('Midnight Quartet')).toBeInTheDocument();
+    });
+
+    const articles = screen.getAllByRole('article');
+    expect(articles).toHaveLength(2);
+
+    for (const article of articles) {
+      const dl = article.querySelector('dl');
+      expect(dl).not.toBeNull();
+
+      for (const child of Array.from(dl!.children)) {
+        if (child.tagName === 'DIV') {
+          const childTags = Array.from(child.children).map((el) => el.tagName);
+          expect(childTags.every((tag) => tag === 'DT' || tag === 'DD')).toBe(true);
+          expect(childTags[0]).toBe('DT');
+          expect(childTags.slice(1).every((tag) => tag === 'DD')).toBe(true);
+        } else {
+          expect(child.tagName === 'DT' || child.tagName === 'DD').toBe(true);
+        }
+      }
+
+      const copyBtn = within(article).getByRole('button', { name: /copy reference/i });
+      expect(copyBtn.closest('dl')).toBe(dl);
+      expect(copyBtn.parentElement?.tagName).toBe('DD');
+    }
+
+    const firstCard = articles[0]!;
+    const refTerm = within(firstCard).getByText('Booking reference');
+    const refGroup = refTerm.parentElement!;
+    const refDefinitions = Array.from(refGroup.querySelectorAll('dd'));
+    expect(refDefinitions[0]?.textContent?.trim()).toBe('b-semantic-1');
+  });
 });
