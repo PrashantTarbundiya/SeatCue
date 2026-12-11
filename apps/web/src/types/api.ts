@@ -1,0 +1,96 @@
+import type { EventCategory } from '../lib/validation.ts';
+
+export type UserRole = 'user' | 'admin';
+
+export interface User {
+  id: string;
+  email: string;
+  role: UserRole;
+}
+
+export interface LoginResponse {
+  accessToken: string;
+  expiresIn: number;
+  user: User;
+}
+
+export interface EventItem {
+  id: string;
+  code: string;
+  name: string;
+  venue: string;
+  category: EventCategory;
+  startsAt: string;
+  ticketPriceMinor: number;
+  capacity: number;
+  seatsAvailable: number;
+}
+
+export interface BookingEventSummary {
+  id: string;
+  code: string;
+  name: string;
+  venue: string;
+  startsAt: string;
+}
+
+export type BookingStatus = 'confirmed' | 'cancelled';
+
+export interface BookingItem {
+  id: string;
+  userId: string;
+  eventId: string;
+  tickets: number;
+  unitPriceMinor: number;
+  totalPriceMinor: number;
+  bookedAt: string;
+  status: BookingStatus;
+  cancelledAt: string | null;
+  event: BookingEventSummary;
+}
+
+export interface EventSearchParams {
+  name?: string;
+  venue?: string;
+  category?: string;
+  startsFrom?: string;
+  startsBefore?: string;
+  minPriceMinor?: number;
+  maxPriceMinor?: number;
+}
+
+export interface CreateEventPayload {
+  code: string;
+  name: string;
+  venue: string;
+  category: EventCategory;
+  startsAt: string;
+  ticketPriceMinor: number;
+  capacity: number;
+}
+
+export interface UpdateEventPayload {
+  code: string;
+  name: string;
+  venue: string;
+  category: EventCategory;
+  startsAt: string;
+  ticketPriceMinor: number;
+}
+
+export interface BookEventResponse {
+  booking: BookingItem;
+  seatsAvailable: number;
+}
+
+export interface CancelBookingResponse {
+  booking: BookingItem;
+  seatsAvailable: number;
+}
+
+export interface ApiErrorDetail {
+  code: string;
+  message: string;
+  fieldErrors?: Record<string, string>;
+  requestId?: string;
+}
