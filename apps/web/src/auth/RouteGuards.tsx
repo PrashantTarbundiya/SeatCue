@@ -5,7 +5,7 @@ import { getSafeReturnPath } from '../lib/validation.ts';
 import { AccessDeniedPage } from '../pages/AccessDeniedPage.tsx';
 
 export function RequireAuth({ children }: { children: ReactNode }) {
-  const { isAuthenticated, sessionNotice } = useAuth();
+  const { isAuthenticated, sessionNotice, suppressReturnPath } = useAuth();
   const location = useLocation();
 
   if (!isAuthenticated) {
@@ -14,7 +14,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
         to="/login"
         replace
         state={{
-          from: `${location.pathname}${location.search}`,
+          ...(suppressReturnPath ? {} : { from: `${location.pathname}${location.search}` }),
           notice: sessionNotice ?? undefined
         }}
       />
@@ -25,7 +25,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
 }
 
 export function RequireAdmin({ children }: { children: ReactNode }) {
-  const { isAuthenticated, user, sessionNotice } = useAuth();
+  const { isAuthenticated, user, sessionNotice, suppressReturnPath } = useAuth();
   const location = useLocation();
 
   if (!isAuthenticated) {
@@ -34,7 +34,7 @@ export function RequireAdmin({ children }: { children: ReactNode }) {
         to="/login"
         replace
         state={{
-          from: `${location.pathname}${location.search}`,
+          ...(suppressReturnPath ? {} : { from: `${location.pathname}${location.search}` }),
           notice: sessionNotice ?? undefined
         }}
       />

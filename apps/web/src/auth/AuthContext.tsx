@@ -21,6 +21,7 @@ export interface AuthContextValue {
   accessToken: string | null;
   isAuthenticated: boolean;
   sessionNotice: string | null;
+  suppressReturnPath: boolean;
   liveAnnouncement: string;
   cachedEvents: EventItem[] | null;
   cachedBookings: BookingItem[] | null;
@@ -52,6 +53,7 @@ export function AuthProvider({
 }: AuthProviderProps) {
   const [session, setSession] = useState<AuthSession | null>(initialSession);
   const [sessionNotice, setSessionNotice] = useState<string | null>(null);
+  const [suppressReturnPath, setSuppressReturnPath] = useState(false);
   const [liveAnnouncement, setLiveAnnouncement] = useState('');
   const [cachedEvents, setCachedEvents] = useState<EventItem[] | null>(null);
   const [cachedBookings, setCachedBookings] = useState<BookingItem[] | null>(null);
@@ -76,6 +78,7 @@ export function AuthProvider({
 
   const handleUnauthorized = useCallback(() => {
     const expiredMessage = 'Your session has expired. Please sign in again.';
+    setSuppressReturnPath(false);
     clearSessionState(expiredMessage);
     announce(expiredMessage);
   }, [announce, clearSessionState]);
@@ -87,6 +90,7 @@ export function AuthProvider({
       accessToken: response.accessToken,
       expiresIn: response.expiresIn
     });
+    setSuppressReturnPath(false);
     setSessionNotice(null);
     setCachedEvents(null);
     setCachedBookings(null);
@@ -94,6 +98,7 @@ export function AuthProvider({
 
   const signOut = useCallback(
     (notice?: string) => {
+      setSuppressReturnPath(true);
       clearSessionState(notice ?? 'You have been signed out.');
       announce('Signed out.');
     },
@@ -102,6 +107,7 @@ export function AuthProvider({
 
   const clearSessionNotice = useCallback(() => {
     setSessionNotice(null);
+    setSuppressReturnPath(false);
   }, []);
 
   const api = useMemo(
@@ -122,6 +128,7 @@ export function AuthProvider({
       accessToken: session?.accessToken ?? null,
       isAuthenticated: Boolean(session?.user && session?.accessToken),
       sessionNotice,
+      suppressReturnPath,
       liveAnnouncement,
       cachedEvents,
       cachedBookings,
@@ -143,7 +150,8 @@ export function AuthProvider({
       session,
       sessionNotice,
       signInWithResponse,
-      signOut
+      signOut,
+      suppressReturnPath
     ]
   );
 

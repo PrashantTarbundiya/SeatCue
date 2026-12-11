@@ -259,6 +259,11 @@ export async function registerViaUi(page: Page, email: string, password: string)
 }
 
 export async function loginViaUi(page: Page, email: string, password: string): Promise<void> {
+  if (page.url().startsWith('http')) {
+    await page.evaluate(() => {
+      window.history.replaceState(null, '', window.location.href);
+    });
+  }
   await page.goto('/login');
   await page.getByLabel('Email address').fill(email);
   await page.getByLabel('Password').fill(password);
