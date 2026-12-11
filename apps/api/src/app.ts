@@ -14,6 +14,10 @@ import {
 } from './middleware/errorHandler.js';
 import { createAuthRateLimiter } from './middleware/rateLimit.js';
 import { createAuthRouter } from './routes/authRoutes.js';
+import {
+  createBookEventHandler,
+  createBookingRouter
+} from './routes/bookingRoutes.js';
 import { createEventRouter } from './routes/eventRoutes.js';
 
 export type { AppLogger };
@@ -139,13 +143,22 @@ export function createApp(options: CreateAppOptions = {}): Express {
       requireAuth,
       requireAdmin,
       clock: options.clock,
-      bookHandler: notImplemented
+      bookHandler: createBookEventHandler({
+        pool,
+        clock: options.clock,
+        testHooks: options.testHooks
+      })
     })
   );
 
-  // Booking endpoints implemented in M3-M4
-  app.get('/api/bookings/me', requireAuth, notImplemented);
-  app.post('/api/bookings/:id/cancel', requireAuth, notImplemented);
+  app.use(
+    '/api/bookings',
+    createBookingRouter({
+      pool,
+      requireAuth,
+      cancelHandler: notImplemented
+    })
+  );
 
   app.use((_req, res) => {
     res.status(404).json({

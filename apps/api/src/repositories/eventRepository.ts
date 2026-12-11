@@ -1,4 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
+import { parseSafeDbInt } from '../db/rowParsing.js';
 import { AppError } from '../domain/errors.js';
 import type {
   CreateEventInput,
@@ -50,14 +51,6 @@ const EVENT_SELECT_COLUMNS = `
   seats_available
 `;
 
-function parseMinorNumber(value: string | number): number {
-  const num = typeof value === 'number' ? value : Number(value);
-  if (!Number.isSafeInteger(num)) {
-    throw new Error(`Monetary value ${String(value)} exceeds safe integer range.`);
-  }
-  return num;
-}
-
 function mapEventRow(row: EventDbRow): LockedEventRecord {
   const startsAtDate = new Date(row.starts_at.getTime());
   return {
@@ -69,7 +62,7 @@ function mapEventRow(row: EventDbRow): LockedEventRecord {
       venue: row.venue,
       category: row.category,
       startsAt: startsAtDate.toISOString(),
-      ticketPriceMinor: parseMinorNumber(row.ticket_price_minor),
+      ticketPriceMinor: parseSafeDbInt(row.ticket_price_minor, 'ticket_price_minor'),
       capacity: row.capacity,
       seatsAvailable: row.seats_available
     }
