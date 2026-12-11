@@ -174,4 +174,65 @@ describe('Register and Login pages (U01)', () => {
     );
     expect(screen.getByRole('status')).not.toHaveTextContent(/signed out/i);
   });
+
+  it('toggles password visibility via Show characters checkbox without colliding with password labels', async () => {
+    const user = userEvent.setup();
+
+    renderAuthFlow('/login');
+    const loginPassword = screen.getByLabelText(/password/i);
+    expect(loginPassword).toHaveAttribute('type', 'password');
+
+    const loginToggle = screen.getByRole('checkbox', { name: /show characters/i });
+    expect(loginToggle).not.toBeChecked();
+
+    await user.click(loginToggle);
+    expect(screen.getByLabelText(/password/i)).toHaveAttribute('type', 'text');
+
+    await user.click(loginToggle);
+    expect(screen.getByLabelText(/password/i)).toHaveAttribute('type', 'password');
+
+    renderAuthFlow('/register');
+    const registerPasswords = screen.getAllByLabelText(/password/i);
+    const registerPassword = registerPasswords[registerPasswords.length - 1]!;
+    expect(registerPassword).toHaveAttribute('type', 'password');
+
+    const registerToggles = screen.getAllByRole('checkbox', { name: /show characters/i });
+    const registerToggle = registerToggles[registerToggles.length - 1]!;
+    await user.click(registerToggle);
+    expect(registerPassword).toHaveAttribute('type', 'text');
+  });
+
+  it('shows non-blank helper text on RegisterPage and focuses first invalid field on validation error', async () => {
+    const user = userEvent.setup();
+
+    renderAuthFlow('/register');
+    expect(screen.getByText('Use 8 to 128 characters, not all spaces.')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /create account/i }));
+    expect(screen.getByLabelText(/email address/i)).toHaveFocus();
+
+    await user.type(screen.getByLabelText(/email address/i), 'asha@seatcue.local');
+    await user.type(screen.getByLabelText(/password/i), '        ');
+    await user.click(screen.getByRole('button', { name: /create account/i }));
+    expect(screen.getByLabelText(/password/i)).toHaveFocus();
+
+    renderAuthFlow('/login');
+    const emailInputs = screen.getAllByLabelText(/email address/i);
+    const loginEmail = emailInputs[emailInputs.length - 1]!;
+    const passwordInputs = screen.getAllByLabelText(/password/i);
+    const loginPassword = passwordInputs[passwordInputs.length - 1]!;
+    const signInButtons = screen.getAllByRole('button', { name: /sign in/i });
+    const signInBtn = signInButtons[signInButtons.length - 1]!;
+
+    await user.type(loginEmail, 'not-an-email');
+    await user.type(loginPassword, 'StrongPass123!');
+    await user.click(signInBtn);
+    expect(loginEmail).toHaveFocus();
+
+    await user.clear(loginEmail);
+    await user.type(loginEmail, 'asha@seatcue.local');
+    await user.clear(loginPassword);
+    await user.click(signInBtn);
+    expect(loginPassword).toHaveFocus();
+  });
 });

@@ -26,7 +26,11 @@ function makeEvent(overrides: Partial<EventItem> = {}): EventItem {
   };
 }
 
-function renderAdminApp(initialEntry: string, fetchFn: typeof fetch, strict = false) {
+function renderAdminApp(
+  initialEntry: string | { pathname: string; state?: unknown },
+  fetchFn: typeof fetch,
+  strict = false
+) {
   const tree = (
     <MemoryRouter initialEntries={[initialEntry]}>
       <AuthProvider
@@ -459,5 +463,125 @@ describe('Admin events catalogue, create, edit, add-seats and delete flows (U07,
       expect(screen.getByRole('heading', { name: /manage events/i })).toBeInTheDocument();
     });
     expect(fetchMock).toHaveBeenCalled();
+  });
+
+  it('shows proactive start-lock advisory on edit when tickets are booked without disabling startsAtLocal', async () => {
+    const bookedEvent = makeEvent({ capacity: 10, seatsAvailable: 6 });
+    const unbookedEvent = makeEvent({
+      id: '00000000-0000-4000-8000-000000000002',
+      code: 'UNB-01',
+      capacity: 10,
+      seatsAvailable: 10
+    });
+
+    const fetchMock = vi.fn<typeof fetch>(() =>
+      Promise.resolve(
+        new Response(JSON.stringify({ events: [bookedEvent, unbookedEvent] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' }
+        })
+      )
+    );
+
+    renderAdminApp(`/admin/events/${bookedEvent.id}/edit`, fetchMock);
+
+    await waitFor(() => {
+      expect(screen.getByDisplayValue('MQ-01')).toBeInTheDocument();
+    });
+
+    expect(screen.getByText(/start date and time are locked.*4 tickets/i)).toBeInTheDocument();
+    const startsAtInput = screen.getByLabelText(/start date and time/i);
+    expect(startsAtInput).toBeEnabled();
+    expect(startsAtInput).not.toHaveAttribute('readonly');
+
+    renderAdminApp(`/admin/events/${unbookedEvent.id}/edit`, fetchMock);
+    await waitFor(() => {
+      expect(screen.getByDisplayValue('UNB-01')).toBeInTheDocument();
+    });
+    expect(screen.queryByText(/start date and time are locked/i)).toBeInTheDocument();
+    // Ensure advisory for unbooked event is absent in the second render container
+    expect(screen.getAllByText(/start date and time are locked/i)).toHaveLength(1);
+  });
+
+  it('focuses first invalid field on EventForm client validation error', async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn<typeof fetch>();
+
+    renderAdminApp('/admin/events/new', fetchMock);
+
+    await user.click(screen.getByRole('button', { name: /create event/i }));
+    expect(screen.getByLabelText(/event code/i)).toHaveFocus();
+
+    await user.type(screen.getByLabelText(/event code/i), 'FOC-01');
+    await user.click(screen.getByRole('button', { name: /create event/i }));
+    expect(screen.getByLabelText(/event name/i)).toHaveFocus();
+  });
+
+  it('shows refreshing status when reloading AdminEventsPage and allows dismissing statusNotice', async () => {
+    const user = userEvent.setup();
+    const evt = makeEvent();
+    let listCall = 0;
+    let resolveSecondList!: (res: Response) => void;
+
+    const fetchMock = vi.fn<typeof fetch>((input) => {
+      const url = String(input);
+      if (url.endsWith('/events')) {
+        listCall += 1;
+        if (listCall === 1) {
+          return Promise.resolve(
+            new Response(JSON.stringify({ events: [evt] }), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' }
+            })
+          );
+        }
+        return new Promise<Response>((resolve) => {
+          resolveSecondList = resolve;
+        });
+      }
+      if (url.endsWith(`/events/${evt.id}/add-seats`)) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              error: { code: 'EVENT_STARTED', message: 'Event has already started.' }
+            }),
+            { status: 409, headers: { 'Content-Type': 'application/json' } }
+          )
+        );
+      }
+      return Promise.reject(new Error(`Unexpected url: ${url}`));
+    });
+
+    renderAdminApp(
+      { pathname: '/admin/events', state: { notice: 'Created event Midnight Quartet (MQ-01).' } },
+      fetchMock
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Midnight Quartet')).toBeInTheDocument();
+    });
+
+    expect(screen.getByText('Created event Midnight Quartet (MQ-01).')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /dismiss/i }));
+    expect(screen.queryByText('Created event Midnight Quartet (MQ-01).')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /add seats/i }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: /confirm add seats/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/refreshing upcoming catalogue/i)).toBeInTheDocument();
+    });
+
+    resolveSecondList(
+      new Response(JSON.stringify({ events: [evt] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      })
+    );
+
+    await waitFor(() => {
+      expect(screen.queryByText(/refreshing upcoming catalogue/i)).not.toBeInTheDocument();
+    });
   });
 });

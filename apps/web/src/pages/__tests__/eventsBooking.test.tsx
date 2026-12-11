@@ -2,8 +2,8 @@ import { StrictMode } from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
-import { AuthProvider } from '../../auth/AuthContext.tsx';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { AuthProvider, useAuth } from '../../auth/AuthContext.tsx';
 import { Layout } from '../../components/Layout.tsx';
 import { EventsPage } from '../EventsPage.tsx';
 import type { EventItem, User } from '../../types/api.ts';
@@ -704,5 +704,83 @@ describe('Events discovery, filters, and booking flows (U02, U03, U04, U06, U12)
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
     expect(bookTrigger).toHaveFocus();
+  });
+
+  it('does not flash unfiltered cached events when mounted on a filtered /events?... route', async () => {
+    const user = userEvent.setup();
+    const cachedEvent = makeEvent({
+      id: '00000000-0000-4000-8000-000000000091',
+      code: 'CACHED-1',
+      name: 'Cached Unfiltered Show'
+    });
+    const filteredEvent = makeEvent({
+      id: '00000000-0000-4000-8000-000000000092',
+      code: 'FILT-1',
+      name: 'Filtered Jazz'
+    });
+
+    let resolveSearch!: (res: Response) => void;
+    const fetchMock = vi.fn<typeof fetch>((input) => {
+      const url = String(input);
+      if (url.includes('/events/search')) {
+        return new Promise<Response>((resolve) => {
+          resolveSearch = resolve;
+        });
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify({ events: [cachedEvent] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' }
+        })
+      );
+    });
+
+    function CacheSeeder() {
+      const { setCachedEvents } = useAuth();
+      const navigate = useNavigate();
+      return (
+        <button
+          type="button"
+          onClick={() => {
+            setCachedEvents([cachedEvent]);
+            navigate('/events?name=Filtered');
+          }}
+        >
+          Open filtered events
+        </button>
+      );
+    }
+
+    render(
+      <MemoryRouter initialEntries={['/seed']}>
+        <AuthProvider
+          initialSession={{ user: attendeeUser, accessToken: 'tok-123' }}
+          fetchFn={fetchMock}
+        >
+          <Layout>
+            <Routes>
+              <Route path="/seed" element={<CacheSeeder />} />
+              <Route path="/events" element={<EventsPage />} />
+            </Routes>
+          </Layout>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Open filtered events' }));
+
+    expect(screen.getByText(/loading upcoming events/i)).toBeInTheDocument();
+    expect(screen.queryByText('Cached Unfiltered Show')).not.toBeInTheDocument();
+
+    resolveSearch(
+      new Response(JSON.stringify({ events: [filteredEvent] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      })
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Filtered Jazz')).toBeInTheDocument();
+    });
   });
 });

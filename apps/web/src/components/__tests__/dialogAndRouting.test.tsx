@@ -83,4 +83,41 @@ describe('App routing, 404, and accessible dialog keyboard/focus lifecycle (U10)
     });
     expect(bookButton).toHaveFocus();
   });
+
+  it('displays contextual user/path details and quick links on AccessDeniedPage and NotFoundPage while preserving h1 headings', () => {
+    render(
+      <MemoryRouter initialEntries={['/admin/events']}>
+        <AppShell initialSession={{ user: userObj, accessToken: 'tok' }} />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByRole('heading', { name: 'Access denied' })).toBeInTheDocument();
+    expect(screen.getByText(/asha@seatcue\.local/i)).toBeInTheDocument();
+    expect(screen.getByText(/\/admin\/events/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /return to upcoming events/i })).toHaveAttribute(
+      'href',
+      '/events'
+    );
+    expect(screen.getByRole('link', { name: /view my bookings/i })).toHaveAttribute(
+      'href',
+      '/bookings'
+    );
+
+    render(
+      <MemoryRouter initialEntries={['/missing-route-42']}>
+        <AppShell initialSession={{ user: userObj, accessToken: 'tok' }} />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
+    expect(screen.getByText(/\/missing-route-42/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /go to upcoming events/i })).toHaveAttribute(
+      'href',
+      '/events'
+    );
+    expect(screen.getByRole('link', { name: /open my bookings/i })).toHaveAttribute(
+      'href',
+      '/bookings'
+    );
+  });
 });
