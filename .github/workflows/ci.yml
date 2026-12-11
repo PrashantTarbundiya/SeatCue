@@ -75,6 +75,11 @@ jobs:
       - name: Seed CI admin user
         run: npm run db:seed
 
+      - name: Smoke-run optional demo catalogue seed against CI database
+        run: |
+          npm run db:seed:demo -- --ci
+          npm run db:seed:demo -- --ci
+
       - name: Lint workspaces
         run: npm run lint
 

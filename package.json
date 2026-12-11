@@ -22,7 +22,8 @@
     "test:e2e": "playwright test --config tests/e2e/playwright.config.ts",
     "db:migrate": "npm run db:migrate -w apps/api",
     "db:migrate:test": "npm run db:migrate:test -w apps/api",
-    "db:seed": "npm run db:seed -w apps/api"
+    "db:seed": "npm run db:seed -w apps/api",
+    "db:seed:demo": "npm run db:seed:demo -w apps/api"
   },
   "devDependencies": {
     "@playwright/test": "^1.50.1"

@@ -13,7 +13,8 @@
     "test:integration": "vitest run tests --exclude \"**/unit/**\"",
     "db:migrate": "tsx src/db/migrate.ts",
     "db:migrate:test": "tsx src/db/migrate.ts --test",
-    "db:seed": "tsx src/db/seedAdmin.ts"
+    "db:seed": "tsx src/db/seedAdmin.ts",
+    "db:seed:demo": "tsx src/db/seedDemo.ts"
   },
   "dependencies": {
     "argon2": "^0.41.1",
