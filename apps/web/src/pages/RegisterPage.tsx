@@ -11,10 +11,13 @@ export function RegisterPage() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<AuthFieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const inFlightRef = useRef(false);
+  const emailInputRef = useRef<HTMLInputElement | null>(null);
+  const passwordInputRef = useRef<HTMLInputElement | null>(null);
 
   const emailId = useId();
   const emailErrId = useId();
@@ -32,6 +35,11 @@ export function RegisterPage() {
     if (Object.keys(validationErrors).length > 0) {
       setFieldErrors(validationErrors);
       setFormError('Fix the highlighted fields before continuing.');
+      if (validationErrors.email) {
+        emailInputRef.current?.focus();
+      } else if (validationErrors.password) {
+        passwordInputRef.current?.focus();
+      }
       return;
     }
 
@@ -98,6 +106,7 @@ export function RegisterPage() {
               Email address
             </label>
             <input
+              ref={emailInputRef}
               id={emailId}
               name="email"
               type="email"
@@ -124,9 +133,10 @@ export function RegisterPage() {
               Password
             </label>
             <input
+              ref={passwordInputRef}
               id={passwordId}
               name="password"
-              type="password"
+              type={showPassword ? 'text' : 'password'}
               autoComplete="new-password"
               required
               minLength={LIMITS.passwordMin}
@@ -139,8 +149,17 @@ export function RegisterPage() {
               }
               className="sc-input mt-1.5"
             />
+            <label className="mt-2 inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-ink-2">
+              <input
+                type="checkbox"
+                checked={showPassword}
+                onChange={(e) => setShowPassword(e.target.checked)}
+                className="h-4 w-4 rounded border-muted accent-accent"
+              />
+              <span>Show characters</span>
+            </label>
             <p id={passwordHintId} className="mt-1.5 text-xs text-muted">
-              Use {LIMITS.passwordMin} to {LIMITS.passwordMax} characters.
+              Use {LIMITS.passwordMin} to {LIMITS.passwordMax} characters, not all spaces.
             </p>
             <p
               id={fieldErrors.password ? passwordErrId : undefined}

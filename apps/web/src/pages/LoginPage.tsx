@@ -26,11 +26,14 @@ export function LoginPage() {
 
   const [email, setEmail] = useState(routeState?.prefilledEmail ?? '');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [notice, setNotice] = useState<string | null>(initialNotice);
   const [fieldErrors, setFieldErrors] = useState<AuthFieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const inFlightRef = useRef(false);
+  const emailInputRef = useRef<HTMLInputElement | null>(null);
+  const passwordInputRef = useRef<HTMLInputElement | null>(null);
 
   const emailId = useId();
   const emailErrId = useId();
@@ -64,6 +67,11 @@ export function LoginPage() {
     if (Object.keys(validationErrors).length > 0) {
       setFieldErrors(validationErrors);
       setFormError('Fix the highlighted fields before signing in.');
+      if (validationErrors.email) {
+        emailInputRef.current?.focus();
+      } else if (validationErrors.password) {
+        passwordInputRef.current?.focus();
+      }
       return;
     }
 
@@ -127,6 +135,7 @@ export function LoginPage() {
               Email address
             </label>
             <input
+              ref={emailInputRef}
               id={emailId}
               name="email"
               type="email"
@@ -153,9 +162,10 @@ export function LoginPage() {
               Password
             </label>
             <input
+              ref={passwordInputRef}
               id={passwordId}
               name="password"
-              type="password"
+              type={showPassword ? 'text' : 'password'}
               autoComplete="current-password"
               required
               minLength={LIMITS.passwordMin}
@@ -166,6 +176,15 @@ export function LoginPage() {
               aria-describedby={fieldErrors.password ? passwordErrId : undefined}
               className="sc-input mt-1.5"
             />
+            <label className="mt-2 inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-ink-2">
+              <input
+                type="checkbox"
+                checked={showPassword}
+                onChange={(e) => setShowPassword(e.target.checked)}
+                className="h-4 w-4 rounded border-muted accent-accent"
+              />
+              <span>Show characters</span>
+            </label>
             <p
               id={fieldErrors.password ? passwordErrId : undefined}
               className="mt-1 min-h-[1lh] text-xs font-semibold text-error"

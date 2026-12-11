@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { AppShell } from '../../App.tsx';
@@ -91,33 +91,36 @@ describe('App routing, 404, and accessible dialog keyboard/focus lifecycle (U10)
       </MemoryRouter>
     );
 
-    expect(screen.getByRole('heading', { name: 'Access denied' })).toBeInTheDocument();
-    expect(screen.getByText(/asha@seatcue\.local/i)).toBeInTheDocument();
-    expect(screen.getByText(/\/admin\/events/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /return to upcoming events/i })).toHaveAttribute(
-      'href',
-      '/events'
-    );
-    expect(screen.getByRole('link', { name: /view my bookings/i })).toHaveAttribute(
+    const deniedMain = screen.getByRole('main');
+    expect(within(deniedMain).getByRole('heading', { name: 'Access denied' })).toBeInTheDocument();
+    expect(within(deniedMain).getByText(/asha@seatcue\.local/i)).toBeInTheDocument();
+    expect(within(deniedMain).getByText(/user/)).toBeInTheDocument();
+    expect(within(deniedMain).getByText(/\/admin\/events/)).toBeInTheDocument();
+    expect(
+      within(deniedMain).getByRole('link', { name: /return to upcoming events/i })
+    ).toHaveAttribute('href', '/events');
+    expect(within(deniedMain).getByRole('link', { name: /view my bookings/i })).toHaveAttribute(
       'href',
       '/bookings'
     );
 
-    render(
+    const { unmount } = render(
       <MemoryRouter initialEntries={['/missing-route-42']}>
         <AppShell initialSession={{ user: userObj, accessToken: 'tok' }} />
       </MemoryRouter>
     );
 
-    expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
-    expect(screen.getByText(/\/missing-route-42/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /go to upcoming events/i })).toHaveAttribute(
-      'href',
-      '/events'
-    );
-    expect(screen.getByRole('link', { name: /open my bookings/i })).toHaveAttribute(
+    const allMains = screen.getAllByRole('main');
+    const notFoundMain = allMains[allMains.length - 1]!;
+    expect(within(notFoundMain).getByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
+    expect(within(notFoundMain).getByText(/\/missing-route-42/)).toBeInTheDocument();
+    expect(
+      within(notFoundMain).getByRole('link', { name: /go to upcoming events/i })
+    ).toHaveAttribute('href', '/events');
+    expect(within(notFoundMain).getByRole('link', { name: /open my bookings/i })).toHaveAttribute(
       'href',
       '/bookings'
     );
+    unmount();
   });
 });

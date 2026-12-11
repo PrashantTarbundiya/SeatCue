@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ApiError, UnknownOutcomeError } from '../api/client.ts';
 import { useAuth } from '../auth/AuthContext.tsx';
 import { FeedbackBanner } from '../components/FeedbackBanner.tsx';
@@ -18,6 +18,7 @@ interface AdminLocationState {
 export function AdminEventsPage() {
   const { api, setCachedEvents } = useAuth();
   const location = useLocation();
+  const navigate = useNavigate();
   const routeNotice = (location.state as AdminLocationState | null)?.notice ?? null;
 
   const [events, setEvents] = useState<EventItem[] | null>(null);
@@ -34,8 +35,9 @@ export function AdminEventsPage() {
   useEffect(() => {
     if (routeNotice) {
       setStatusNotice(routeNotice);
+      navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
     }
-  }, [routeNotice]);
+  }, [location.pathname, location.search, navigate, routeNotice]);
 
   const deadlines = useMemo(() => (events ?? []).map((e) => e.startsAt), [events]);
   const nowMs = useNow(deadlines);
@@ -48,6 +50,9 @@ export function AdminEventsPage() {
     requestSeqRef.current += 1;
     const seq = requestSeqRef.current;
 
+    if (seq > 1) {
+      setStatusNotice(null);
+    }
     setIsLoading(true);
     setLoadError(null);
 
@@ -134,7 +139,19 @@ export function AdminEventsPage() {
       </div>
 
       {statusNotice ? (
-        <FeedbackBanner variant="success">
+        <FeedbackBanner
+          variant="success"
+          action={
+            <button
+              type="button"
+              onClick={() => setStatusNotice(null)}
+              aria-label="Dismiss notice"
+              className="sc-btn sc-btn-secondary sc-btn-sm"
+            >
+              Dismiss
+            </button>
+          }
+        >
           <span>{statusNotice}</span>
         </FeedbackBanner>
       ) : null}
@@ -143,6 +160,12 @@ export function AdminEventsPage() {
         <div role="status" className="sc-card p-8 text-center text-sm text-ink-2">
           Loading upcoming catalogue…
         </div>
+      ) : null}
+
+      {isLoading && events !== null ? (
+        <p role="status" className="text-xs font-semibold text-muted">
+          Refreshing upcoming catalogue…
+        </p>
       ) : null}
 
       {loadError ? (

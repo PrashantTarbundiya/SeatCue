@@ -51,7 +51,12 @@ export function EventsPage() {
   const { api, cachedEvents, setCachedEvents, announce } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const [events, setEvents] = useState<EventItem[] | null>(cachedEvents);
+  const appliedFilters = useMemo(() => readFiltersFromParams(searchParams), [searchParams]);
+  const filtersActive = useMemo(() => hasAnyFilter(appliedFilters), [appliedFilters]);
+
+  const [events, setEvents] = useState<EventItem[] | null>(() =>
+    filtersActive ? null : cachedEvents
+  );
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [rangeErrors, setRangeErrors] = useState<FilterRangeErrors | undefined>(undefined);
@@ -60,9 +65,6 @@ export function EventsPage() {
 
   const requestSeqRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
-
-  const appliedFilters = useMemo(() => readFiltersFromParams(searchParams), [searchParams]);
-  const filtersActive = useMemo(() => hasAnyFilter(appliedFilters), [appliedFilters]);
 
   const deadlines = useMemo(
     () => (events ?? []).map((evt) => evt.startsAt),
@@ -139,10 +141,10 @@ export function EventsPage() {
   }, [api, appliedFilters, filtersActive]);
 
   useEffect(() => {
-    if (events !== null) {
+    if (events !== null && !filtersActive) {
       setCachedEvents(events);
     }
-  }, [events, setCachedEvents]);
+  }, [events, filtersActive, setCachedEvents]);
 
   useEffect(() => {
     void fetchCatalogue();

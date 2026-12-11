@@ -75,6 +75,12 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const inFlightRef = useRef(false);
+  const codeInputRef = useRef<HTMLInputElement | null>(null);
+  const categorySelectRef = useRef<HTMLSelectElement | null>(null);
+  const nameInputRef = useRef<HTMLInputElement | null>(null);
+  const venueInputRef = useRef<HTMLInputElement | null>(null);
+  const startsAtInputRef = useRef<HTMLInputElement | null>(null);
+  const priceInputRef = useRef<HTMLInputElement | null>(null);
   const capacityInputRef = useRef<HTMLInputElement | null>(null);
 
   const codeId = useId();
@@ -86,6 +92,7 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
   const categoryId = useId();
   const categoryErrId = useId();
   const startsAtId = useId();
+  const startsAtHintId = useId();
   const startsAtErrId = useId();
   const priceId = useId();
   const priceErrId = useId();
@@ -95,6 +102,26 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
   const initialStartsAtLocal = initialEvent
     ? isoToLocalDateTimeInput(initialEvent.startsAt)
     : '';
+  const bookedSeatsCount =
+    mode === 'edit' && initialEvent && initialEvent.seatsAvailable < initialEvent.capacity
+      ? initialEvent.capacity - initialEvent.seatsAvailable
+      : 0;
+  const startsAtDescribedBy = [
+    bookedSeatsCount > 0 ? startsAtHintId : null,
+    fieldErrors.startsAtLocal ? startsAtErrId : null
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  const focusFirstInvalidField = (errors: EventFormErrors) => {
+    if (errors.code) codeInputRef.current?.focus();
+    else if (errors.category) categorySelectRef.current?.focus();
+    else if (errors.name) nameInputRef.current?.focus();
+    else if (errors.venue) venueInputRef.current?.focus();
+    else if (errors.startsAtLocal) startsAtInputRef.current?.focus();
+    else if (errors.ticketPriceInr) priceInputRef.current?.focus();
+    else if (errors.capacity) capacityInputRef.current?.focus();
+  };
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -118,6 +145,7 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
     if (Object.keys(nextErrors).length > 0 || !validation.parsed) {
       setFieldErrors(nextErrors);
       setFormError('Fix the highlighted fields before saving.');
+      focusFirstInvalidField(nextErrors);
       return;
     }
 
@@ -178,6 +206,7 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
             Event code
           </label>
           <input
+            ref={codeInputRef}
             id={codeId}
             name="code"
             type="text"
@@ -202,6 +231,7 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
             Category
           </label>
           <select
+            ref={categorySelectRef}
             id={categoryId}
             name="category"
             value={values.category}
@@ -230,6 +260,7 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
           Event name
         </label>
         <input
+          ref={nameInputRef}
           id={nameId}
           name="name"
           type="text"
@@ -254,6 +285,7 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
           Venue
         </label>
         <input
+          ref={venueInputRef}
           id={venueId}
           name="venue"
           type="text"
@@ -279,15 +311,25 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
             Start date and time
           </label>
           <input
+            ref={startsAtInputRef}
             id={startsAtId}
             name="startsAtLocal"
             type="datetime-local"
             value={values.startsAtLocal}
             onChange={(e) => setValues((prev) => ({ ...prev, startsAtLocal: e.target.value }))}
             aria-invalid={fieldErrors.startsAtLocal ? 'true' : undefined}
-            aria-describedby={fieldErrors.startsAtLocal ? startsAtErrId : undefined}
+            aria-describedby={startsAtDescribedBy || undefined}
             className="sc-input mt-1.5"
           />
+          {bookedSeatsCount > 0 ? (
+            <p
+              id={startsAtHintId}
+              className="mt-1 text-xs font-semibold text-warning-soft-ink"
+            >
+              Start date and time are locked because {bookedSeatsCount}{' '}
+              {bookedSeatsCount === 1 ? 'ticket is' : 'tickets are'} already booked.
+            </p>
+          ) : null}
           <p
             id={fieldErrors.startsAtLocal ? startsAtErrId : undefined}
             className="mt-1 min-h-[1lh] text-xs font-semibold text-error"
@@ -301,6 +343,7 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
             Ticket price (INR)
           </label>
           <input
+            ref={priceInputRef}
             id={priceId}
             name="ticketPriceInr"
             type="text"

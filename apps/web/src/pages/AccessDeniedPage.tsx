@@ -1,7 +1,11 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
+import { useAuth } from '../auth/AuthContext.tsx';
 import { ShieldIcon } from '../components/Icons.tsx';
 
 export function AccessDeniedPage() {
+  const { user } = useAuth();
+  const location = useLocation();
+
   return (
     <section
       aria-labelledby="access-denied-heading"
@@ -16,12 +20,22 @@ export function AccessDeniedPage() {
           <p className="mt-1.5 text-sm leading-6 text-ink-2">
             Administrator permissions are required to create, update, delete, or add seats to events.
           </p>
+          {user ? (
+            <p className="mt-2 text-xs text-muted">
+              Signed in as <span className="font-semibold text-ink-2">{user.email}</span> (role:{' '}
+              <span className="font-semibold text-ink-2">{user.role}</span>) on{' '}
+              <span className="font-outlier text-ink-2">{location.pathname}</span>.
+            </p>
+          ) : null}
         </div>
       </div>
 
-      <div className="mt-5">
+      <div className="mt-5 flex flex-wrap items-center gap-3">
         <Link to="/events" className="sc-btn sc-btn-primary">
           Return to upcoming events
+        </Link>
+        <Link to="/bookings" className="sc-btn sc-btn-secondary">
+          View My Bookings
         </Link>
       </div>
     </section>
