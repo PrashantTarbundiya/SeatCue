@@ -50,3 +50,27 @@ The only optional bonus named in the brief is a live deployment. Payments, seat 
 - **Cross-user access.** Derive identity from the verified token. Try a different owner and an administrator against the same booking.
 - **History rewritten by edits.** Reprice a booked event and read the saved total again.
 - **Missing evidence.** Save exports and real Red-Green-Refactor commits as work happens. No final documentation pass can recreate them faithfully.
+
+## Published limits and runtime defaults
+
+Field length and numeric bounds are enforced identically by [`apps/api/src/domain/validation.ts`](../../apps/api/src/domain/validation.ts) and [`apps/web/src/lib/validation.ts`](../../apps/web/src/lib/validation.ts):
+
+| Field | Rule and bounds |
+|---|---|
+| `email` | Trimmed, lowercased, `1..254` characters, pattern `/^[^\s@]+@(?:[^\s@.]+\.)+[^\s@.]+$/` |
+| `password` | Non-blank (`trim().length > 0`), `8..128` characters on registration (max `128` on login), exact characters preserved for Argon2id |
+| `event.code` | Trimmed, uppercased, `1..32` characters, unique constraint `events_code_unique` |
+| `event.name` | Trimmed, `1..120` characters |
+| `event.venue` | Trimmed, `1..160` characters |
+| `event.category` | Exact `'concert' \| 'conference' \| 'sports' \| 'theatre' \| 'other'` on write; case-insensitive exact match on search |
+| `event.ticketPriceMinor` | Safe integer `0..1,000,000,000` paise (`₹0.00` to `₹1,00,00,000.00`) |
+| `event.capacity` | Safe integer `0..2,147,483,647` (PostgreSQL `integer`) |
+| `booking.tickets`, `add-seats.seats` | Safe integer `1..2,147,483,647`; booking total checked via `BigInt` `<= Number.MAX_SAFE_INTEGER` (`400 VALIDATION_ERROR`); seat addition checked `capacity + seats <= 2,147,483,647` (`409 CAPACITY_LIMIT`) |
+| Timestamps | Offset-aware ISO 8601 (`Z` or `±HH:MM`), calendar-validated and serialized in UTC (`.toISOString()`) |
+
+API security and transport defaults ([`apps/api/src/config.ts`](../../apps/api/src/config.ts), [`apps/api/src/app.ts`](../../apps/api/src/app.ts), [`apps/api/src/middleware/errorHandler.ts`](../../apps/api/src/middleware/errorHandler.ts)):
+
+- **JWT**: `HS256` pinned algorithm, `JWT_ISSUER` default `seatcue-api`, `JWT_AUDIENCE` default `seatcue-web`, `JWT_EXPIRES_IN_SECONDS` default `3600`. Protected routes reload `role` from PostgreSQL on every request (`401 INVALID_TOKEN` if user missing).
+- **Rate limiting**: Independent `express-rate-limit` limiters on `POST /api/auth/register` and `POST /api/auth/login`, default `50` requests per `15` minutes (`900,000 ms`) window, returning `429 RATE_LIMITED`. Configurable via `RATE_LIMIT_REGISTER_*` / `RATE_LIMIT_LOGIN_*` env vars or `createApp(...)` options.
+- **JSON body limit**: `express.json({ limit: '64kb' })`. Malformed JSON returns `400 VALIDATION_ERROR`; oversized bodies return `413 PAYLOAD_TOO_LARGE`.
+- **Database startup**: See [`docs/database-setup.md`](../database-setup.md) for Docker Compose (`docker-compose.yml`) and WSL2 Ubuntu PostgreSQL 16 instructions (`seatcue_dev` and `seatcue_test`).
