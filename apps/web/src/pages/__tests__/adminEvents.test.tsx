@@ -295,4 +295,50 @@ describe('Admin events catalogue, create, edit, add-seats and delete flows (U07,
       expect(screen.getByRole('alert')).toHaveTextContent(/unavailable/i);
     });
   });
+
+  it('preserves exact sub-minute startsAt instant when admin updates price without touching date/time', async () => {
+    const user = userEvent.setup();
+    const preciseStartsAt = '2099-12-20T14:00:37.456Z';
+    const evt = makeEvent({ startsAt: preciseStartsAt, ticketPriceMinor: 75000 });
+    let capturedPutBody: Record<string, unknown> | null = null;
+
+    const fetchMock = vi.fn<typeof fetch>((input, init) => {
+      const url = String(input);
+      if (url.endsWith('/events') && (!init?.method || init.method === 'GET')) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ events: [evt] }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' }
+          })
+        );
+      }
+      if (url.endsWith(`/events/${evt.id}`) && init?.method === 'PUT') {
+        capturedPutBody = JSON.parse(String(init.body)) as Record<string, unknown>;
+        return Promise.resolve(
+          new Response(JSON.stringify({ event: { ...evt, ticketPriceMinor: 90000 } }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' }
+          })
+        );
+      }
+      return Promise.reject(new Error(`Unexpected request: ${url}`));
+    });
+
+    renderAdminApp(`/admin/events/${evt.id}/edit`, fetchMock);
+
+    await waitFor(() => {
+      expect(screen.getByDisplayValue('750')).toBeInTheDocument();
+    });
+
+    const priceInput = screen.getByLabelText(/ticket price/i);
+    await user.clear(priceInput);
+    await user.type(priceInput, '900');
+    await user.click(screen.getByRole('button', { name: /save changes/i }));
+
+    await waitFor(() => {
+      expect(capturedPutBody).not.toBeNull();
+    });
+    expect(Date.parse(String(capturedPutBody!.startsAt))).toBe(Date.parse(preciseStartsAt));
+    expect(capturedPutBody!.ticketPriceMinor).toBe(90000);
+  });
 });
