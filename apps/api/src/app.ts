@@ -89,8 +89,15 @@ export function createApp(options: CreateAppOptions = {}): Express {
     next();
   });
 
-  app.get('/health', (_req, res) => {
-    res.status(200).json({ ok: true });
+  app.get('/health', async (_req, res) => {
+    try {
+      await pool.query('SELECT 1');
+      res.status(200).json({ ok: true });
+    } catch (error: unknown) {
+      const errorName = error instanceof Error ? error.name : 'UnknownError';
+      logger.error('Health check database query failed', { errorName });
+      res.status(503).json({ ok: false });
+    }
   });
 
   const registerRateLimiter = createAuthRateLimiter({

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 import { Pool, type PoolClient } from 'pg';
+import { defaultLogger } from '../middleware/errorHandler.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 let envLoaded = false;
@@ -112,9 +113,26 @@ export function resolveDatabaseUrl(target: 'dev' | 'test' = 'dev'): string {
 }
 
 export function createPool(connectionString?: string): Pool {
-  return new Pool({
-    connectionString: connectionString ?? resolveDatabaseUrl('dev')
+  const pool = new Pool({
+    connectionString: connectionString ?? resolveDatabaseUrl('dev'),
+    connectionTimeoutMillis: 5000
   });
+
+  pool.on('error', (error: unknown) => {
+    const errorName = error instanceof Error ? error.name : 'UnknownError';
+    const pgCode =
+      typeof error === 'object' &&
+      error !== null &&
+      typeof (error as { code?: unknown }).code === 'string'
+        ? (error as { code: string }).code
+        : undefined;
+    defaultLogger.error('Idle PostgreSQL pool client error', {
+      errorName,
+      ...(pgCode ? { code: pgCode } : {})
+    });
+  });
+
+  return pool;
 }
 
 export function getPool(): Pool {

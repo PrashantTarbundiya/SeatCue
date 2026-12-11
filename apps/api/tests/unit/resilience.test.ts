@@ -74,7 +74,7 @@ describe('Pool resiliency and graceful shutdown', () => {
     const failLogger = { error: vi.fn() };
     const failShutdown = createGracefulShutdown({
       server: {
-        close: (cb) => cb(),
+        close: (cb?: (err?: Error) => void) => cb?.(),
         closeIdleConnections: vi.fn()
       },
       closePool: failingClosePool,
