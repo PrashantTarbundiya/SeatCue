@@ -5,10 +5,10 @@ import { LogOutIcon, TicketIcon } from './Icons.tsx';
 
 function navLinkClass({ isActive }: { isActive: boolean }): string {
   return [
-    'inline-flex min-h-9 items-center rounded-lg px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700',
+    'inline-flex min-h-9 items-center rounded-control px-3 py-1.5 text-sm font-semibold whitespace-nowrap transition-transform duration-[var(--dur-micro)] ease-out active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
     isActive
-      ? 'bg-stone-900 text-white'
-      : 'text-stone-700 hover:bg-stone-200/70 hover:text-stone-900'
+      ? 'bg-accent-soft text-accent-soft-ink'
+      : 'text-ink-2 hover:bg-paper-2 hover:text-ink'
   ].join(' ');
 }
 
@@ -25,27 +25,26 @@ export function Layout({ children }: { children: ReactNode }) {
   };
 
   return (
-    <div className="min-h-screen bg-[#f7f5f0] text-stone-900">
+    <div className="min-h-dvh bg-paper text-ink">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-stone-900 focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[var(--z-toast)] focus:rounded-control focus:bg-ink focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-paper"
       >
         Skip to main content
       </a>
 
-      <header className="border-b border-stone-200 bg-white">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+      <header className="border-b border-ink bg-paper">
+        <div className="mx-auto flex max-w-[var(--container)] flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6 lg:px-10">
           <div className="flex min-w-0 items-center gap-3">
             <Link
               to={isAuthenticated ? '/events' : '/login'}
-              className="inline-flex items-center gap-2 rounded-lg py-1 text-base font-semibold tracking-tight text-stone-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
+              className="inline-flex items-center gap-2.5 rounded-control py-1 font-display text-lg font-bold tracking-tight whitespace-nowrap text-ink transition-colors duration-[var(--dur-micro)] ease-out hover:text-accent active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
             >
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-red-700 text-white">
-                <TicketIcon />
-              </span>
+              <TicketIcon className="h-5 w-5 shrink-0 text-accent" />
               <span>SeatCue</span>
             </Link>
-            <span className="hidden text-xs text-stone-500 sm:inline">
+            <span className="hidden h-4 w-px bg-rule sm:inline-block" aria-hidden="true" />
+            <span className="hidden text-xs text-muted sm:inline">
               Box office &amp; seat inventory
             </span>
           </div>
@@ -64,21 +63,21 @@ export function Layout({ children }: { children: ReactNode }) {
                     Admin events
                   </NavLink>
                 ) : null}
-                <div className="flex flex-wrap items-center gap-2 sm:border-l sm:border-stone-200 sm:pl-3">
-                  <span className="max-w-44 truncate text-xs text-stone-600" title={user.email}>
+                <div className="flex flex-wrap items-center gap-2 sm:border-l sm:border-rule sm:pl-3">
+                  <span className="max-w-44 truncate text-xs text-muted" title={user.email}>
                     {user.email}
                   </span>
                   {user.role === 'admin' ? (
-                    <span className="rounded border border-stone-300 bg-stone-100 px-1.5 py-0.5 text-xs font-medium text-stone-700">
+                    <span className="sc-tag border border-rule bg-paper-2 text-ink-2">
                       Admin
                     </span>
                   ) : null}
                   <button
                     type="button"
                     onClick={handleSignOut}
-                    className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium text-stone-800 transition-colors hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
+                    className="sc-btn sc-btn-secondary sc-btn-sm"
                   >
-                    <LogOutIcon className="h-4 w-4 text-stone-600" />
+                    <LogOutIcon className="h-4 w-4 text-muted" />
                     <span>Sign out</span>
                   </button>
                 </div>
@@ -101,7 +100,11 @@ export function Layout({ children }: { children: ReactNode }) {
         {liveAnnouncement}
       </div>
 
-      <main id="main-content" tabIndex={-1} className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="mx-auto max-w-[var(--container)] px-4 py-6 sm:px-6 sm:py-8 lg:px-10"
+      >
         {children}
       </main>
     </div>

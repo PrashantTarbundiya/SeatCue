@@ -75,27 +75,26 @@ export function RegisterPage() {
   };
 
   return (
-    <div className="mx-auto max-w-md">
-      <section
-        aria-labelledby="register-heading"
-        className="rounded-2xl border border-stone-200 bg-white p-6 shadow-xs sm:p-8"
-      >
-        <h1 id="register-heading" className="text-2xl font-medium tracking-tight text-stone-900">
-          Create an attendee account
-        </h1>
-        <p className="mt-1.5 text-sm text-stone-600">
-          Register with your email to browse upcoming events and book seats.
-        </p>
+    <div className="mx-auto max-w-md py-2 sm:py-6">
+      <section aria-labelledby="register-heading" className="sc-card p-6 sm:p-8">
+        <div className="border-b border-ink pb-4">
+          <h1 id="register-heading" className="font-display text-2xl font-bold text-ink">
+            Create an attendee account
+          </h1>
+          <p className="mt-1.5 text-sm text-ink-2">
+            Register with your email to browse upcoming events and book seats.
+          </p>
+        </div>
 
         {formError ? (
-          <FeedbackBanner variant="error" className="mt-4">
+          <FeedbackBanner variant="error" className="mt-5">
             <span>{formError}</span>
           </FeedbackBanner>
         ) : null}
 
-        <form noValidate onSubmit={(e) => void handleSubmit(e)} className="mt-6 space-y-4">
+        <form noValidate onSubmit={(e) => void handleSubmit(e)} className="mt-5 space-y-4">
           <div>
-            <label htmlFor={emailId} className="block text-sm font-medium text-stone-800">
+            <label htmlFor={emailId} className="block text-sm font-semibold text-ink">
               Email address
             </label>
             <input
@@ -109,18 +108,19 @@ export function RegisterPage() {
               onChange={(e) => setEmail(e.target.value)}
               aria-invalid={fieldErrors.email ? 'true' : undefined}
               aria-describedby={fieldErrors.email ? emailErrId : undefined}
-              className="mt-1.5 block w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 placeholder:text-stone-400 focus:border-stone-900 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 aria-[invalid=true]:border-red-600"
+              className="sc-input mt-1.5"
               placeholder="asha@example.com"
             />
-            {fieldErrors.email ? (
-              <p id={emailErrId} className="mt-1.5 text-xs font-medium text-red-700">
-                {fieldErrors.email}
-              </p>
-            ) : null}
+            <p
+              id={fieldErrors.email ? emailErrId : undefined}
+              className="mt-1 min-h-[1lh] text-xs font-semibold text-error"
+            >
+              {fieldErrors.email ?? ''}
+            </p>
           </div>
 
           <div>
-            <label htmlFor={passwordId} className="block text-sm font-medium text-stone-800">
+            <label htmlFor={passwordId} className="block text-sm font-semibold text-ink">
               Password
             </label>
             <input
@@ -137,33 +137,31 @@ export function RegisterPage() {
               aria-describedby={
                 fieldErrors.password ? `${passwordHintId} ${passwordErrId}` : passwordHintId
               }
-              className="mt-1.5 block w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 placeholder:text-stone-400 focus:border-stone-900 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 aria-[invalid=true]:border-red-600"
+              className="sc-input mt-1.5"
             />
-            <p id={passwordHintId} className="mt-1.5 text-xs text-stone-500">
+            <p id={passwordHintId} className="mt-1.5 text-xs text-muted">
               Use {LIMITS.passwordMin} to {LIMITS.passwordMax} characters.
             </p>
-            {fieldErrors.password ? (
-              <p id={passwordErrId} className="mt-1 text-xs font-medium text-red-700">
-                {fieldErrors.password}
-              </p>
-            ) : null}
+            <p
+              id={fieldErrors.password ? passwordErrId : undefined}
+              className="mt-1 min-h-[1lh] text-xs font-semibold text-error"
+            >
+              {fieldErrors.password ?? ''}
+            </p>
           </div>
 
           <button
             type="submit"
             disabled={isSubmitting}
-            className="inline-flex min-h-10 w-full items-center justify-center rounded-lg bg-red-700 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
+            className="sc-btn sc-btn-primary w-full"
           >
-            {isSubmitting ? 'Creating account...' : 'Create account'}
+            {isSubmitting ? 'Creating account…' : 'Create account'}
           </button>
         </form>
 
-        <p className="mt-6 border-t border-stone-200 pt-4 text-sm text-stone-600">
+        <p className="mt-6 border-t border-rule pt-4 text-sm text-ink-2">
           Already registered?{' '}
-          <Link
-            to="/login"
-            className="font-medium text-red-700 underline underline-offset-4 hover:text-red-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
-          >
+          <Link to="/login" className="sc-link">
             Sign in
           </Link>
         </p>

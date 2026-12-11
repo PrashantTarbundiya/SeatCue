@@ -114,7 +114,11 @@ export function BookingDialog({
           'Your booking outcome could not be confirmed because the server or network timed out. Check My Bookings to see if the purchase went through before trying again.'
         );
       } else if (err instanceof ApiError) {
-        if (err.code === 'INSUFFICIENT_SEATS' || err.code === 'EVENT_STARTED' || err.code === 'EVENT_NOT_FOUND') {
+        if (
+          err.code === 'INSUFFICIENT_SEATS' ||
+          err.code === 'EVENT_STARTED' ||
+          err.code === 'EVENT_NOT_FOUND'
+        ) {
           setConflictError(err.message);
           void onRefreshCatalogue();
         } else if (err.code === 'VALIDATION_ERROR') {
@@ -144,7 +148,7 @@ export function BookingDialog({
       title={receipt ? 'Booking confirmed' : event ? `Book ${event.name}` : 'Book tickets'}
       description={
         receiptEvent
-          ? `${receiptEvent.code} · ${receiptEvent.venue} · ${formatLocalDateTime(receiptEvent.startsAt)}`
+          ? `Event ${receiptEvent.code} at ${receiptEvent.venue}, ${formatLocalDateTime(receiptEvent.startsAt)}`
           : undefined
       }
     >
@@ -158,28 +162,28 @@ export function BookingDialog({
             </span>
           </FeedbackBanner>
 
-          <dl className="grid grid-cols-2 gap-3 rounded-xl border border-stone-200 bg-stone-50 p-4 text-sm">
+          <dl className="sc-well grid grid-cols-2 gap-3 px-4 py-3 text-sm">
             <div>
-              <dt className="text-xs text-stone-500">Booking ID</dt>
-              <dd className="mt-0.5 break-all font-mono text-xs text-stone-900">
+              <dt className="text-xs text-muted">Booking ID</dt>
+              <dd className="mt-0.5 break-all font-outlier text-xs text-ink">
                 {receipt.booking.id}
               </dd>
             </div>
             <div>
-              <dt className="text-xs text-stone-500">Booked at</dt>
-              <dd className="mt-0.5 text-xs text-stone-900 tabular-nums">
+              <dt className="text-xs text-muted">Booked at</dt>
+              <dd className="mt-0.5 text-xs text-ink tabular-nums">
                 {formatLocalDateTime(receipt.booking.bookedAt)}
               </dd>
             </div>
             <div>
-              <dt className="text-xs text-stone-500">Unit price</dt>
-              <dd className="mt-0.5 font-medium text-stone-900 tabular-nums">
+              <dt className="text-xs text-muted">Unit price</dt>
+              <dd className="mt-0.5 font-semibold text-ink tabular-nums">
                 {formatInrFromMinor(receipt.booking.unitPriceMinor)}
               </dd>
             </div>
             <div>
-              <dt className="text-xs text-stone-500">Confirmed total</dt>
-              <dd className="mt-0.5 text-base font-semibold text-stone-900 tabular-nums">
+              <dt className="text-xs text-muted">Confirmed total</dt>
+              <dd className="mt-0.5 font-display text-base font-bold text-ink tabular-nums">
                 {formatInrFromMinor(receipt.booking.totalPriceMinor)}
               </dd>
             </div>
@@ -189,14 +193,14 @@ export function BookingDialog({
             <Link
               to="/bookings"
               onClick={handleClose}
-              className="inline-flex min-h-10 items-center justify-center rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-800 transition-colors hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
+              className="sc-btn sc-btn-secondary"
             >
               View My Bookings
             </Link>
             <button
               type="button"
               onClick={handleClose}
-              className="inline-flex min-h-10 items-center justify-center rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-stone-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
+              className="sc-btn sc-btn-primary"
             >
               Done
             </button>
@@ -204,16 +208,16 @@ export function BookingDialog({
         </div>
       ) : event ? (
         <form noValidate onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-stone-200 bg-stone-50 px-4 py-3 text-sm">
+          <div className="sc-well flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
             <div>
-              <p className="text-xs text-stone-500">Unit price</p>
-              <p className="font-medium text-stone-900 tabular-nums">
+              <p className="text-xs text-muted">Unit price</p>
+              <p className="font-semibold text-ink tabular-nums">
                 {formatInrFromMinor(event.ticketPriceMinor)}
               </p>
             </div>
             <div className="text-right">
-              <p className="text-xs text-stone-500">Remaining</p>
-              <p className="font-medium text-stone-900 tabular-nums">
+              <p className="text-xs text-muted">Remaining</p>
+              <p className="font-semibold text-ink tabular-nums">
                 {event.seatsAvailable} of {event.capacity} seats left
               </p>
             </div>
@@ -229,11 +233,7 @@ export function BookingDialog({
             <FeedbackBanner variant="warning">
               <div className="space-y-2">
                 <p>{unknownOutcome}</p>
-                <Link
-                  to="/bookings"
-                  onClick={handleClose}
-                  className="inline-flex font-medium text-amber-950 underline underline-offset-4 hover:text-stone-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
-                >
+                <Link to="/bookings" onClick={handleClose} className="sc-link inline-flex">
                   Check My Bookings
                 </Link>
               </div>
@@ -241,17 +241,17 @@ export function BookingDialog({
           ) : null}
 
           {hasStarted ? (
-            <p role="alert" className="text-sm font-medium text-red-700">
+            <p role="alert" className="text-sm font-semibold text-error">
               Booking is closed because this event has started.
             </p>
           ) : isSoldOut ? (
-            <p role="alert" className="text-sm font-medium text-amber-900">
+            <p role="alert" className="text-sm font-semibold text-warning-soft-ink">
               This event is sold out with 0 seats remaining.
             </p>
           ) : null}
 
           <div>
-            <label htmlFor={qtyInputId} className="block text-sm font-medium text-stone-800">
+            <label htmlFor={qtyInputId} className="block text-sm font-semibold text-ink">
               Ticket quantity
             </label>
             <input
@@ -271,30 +271,32 @@ export function BookingDialog({
               }}
               aria-invalid={fieldError ? 'true' : undefined}
               aria-describedby={fieldError ? qtyErrId : undefined}
-              className="mt-1.5 block w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 tabular-nums focus:border-stone-900 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 aria-[invalid=true]:border-red-600"
+              className="sc-input mt-1.5 tabular-nums"
             />
             {fieldError ? (
-              <p id={qtyErrId} className="mt-1.5 text-xs font-medium text-red-700">
+              <p id={qtyErrId} className="mt-1 min-h-[1lh] text-xs font-semibold text-error">
                 {fieldError}
               </p>
             ) : estimatedTotal && !estimatedTotal.ok ? (
-              <p id={qtyErrId} className="mt-1.5 text-xs font-medium text-red-700">
+              <p id={qtyErrId} className="mt-1 min-h-[1lh] text-xs font-semibold text-error">
                 {estimatedTotal.error}
               </p>
             ) : parsedQty.ok && event.seatsAvailable > 0 && parsedQty.value > event.seatsAvailable ? (
-              <p className="mt-1.5 text-xs text-amber-800">
+              <p className="mt-1 min-h-[1lh] text-xs font-semibold text-warning-soft-ink">
                 Only {event.seatsAvailable}{' '}
                 {event.seatsAvailable === 1 ? 'seat is' : 'seats are'} currently shown available.
               </p>
-            ) : null}
+            ) : (
+              <p className="mt-1 min-h-[1lh] text-xs text-muted" />
+            )}
           </div>
 
-          <div className="flex items-center justify-between rounded-xl border border-stone-200 bg-stone-50 px-4 py-3">
-            <span className="text-sm text-stone-600">Estimated total</span>
-            <span className="text-lg font-semibold text-stone-900 tabular-nums">
+          <div className="sc-well flex items-center justify-between px-4 py-3">
+            <span className="text-sm text-ink-2">Estimated total</span>
+            <span className="font-display text-lg font-bold text-ink tabular-nums">
               {estimatedTotal && estimatedTotal.ok
                 ? formatInrFromMinor(estimatedTotal.value)
-                : '—'}
+                : 'Not available'}
             </span>
           </div>
 
@@ -303,16 +305,16 @@ export function BookingDialog({
               type="button"
               disabled={isSubmitting}
               onClick={handleClose}
-              className="inline-flex min-h-10 items-center justify-center rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700 transition-colors hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
+              className="sc-btn sc-btn-secondary"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={cannotSubmit}
-              className="inline-flex min-h-10 items-center justify-center rounded-lg bg-red-700 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-red-800 disabled:cursor-not-allowed disabled:bg-stone-200 disabled:text-stone-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
+              className="sc-btn sc-btn-primary disabled:border-rule disabled:bg-paper-3 disabled:text-muted disabled:opacity-100"
             >
-              {isSubmitting ? 'Confirming...' : 'Confirm booking'}
+              {isSubmitting ? 'Confirming…' : 'Confirm booking'}
             </button>
           </div>
         </form>

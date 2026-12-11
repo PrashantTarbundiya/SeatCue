@@ -186,17 +186,17 @@ export function EventsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-ink pb-4">
         <div>
-          <h1 className="text-2xl font-medium tracking-tight text-stone-900 sm:text-3xl">
+          <h1 className="font-display text-2xl font-bold text-ink sm:text-3xl">
             Upcoming events
           </h1>
-          <p className="mt-1 text-sm text-stone-600">
+          <p className="mt-1 text-sm text-ink-2">
             Browse scheduled performances, check live seat availability, and book tickets.
           </p>
         </div>
         {events && events.length > 0 ? (
-          <p className="text-sm text-stone-600 tabular-nums">
+          <p className="text-sm font-semibold text-ink-2 tabular-nums">
             Showing {events.length} {events.length === 1 ? 'event' : 'events'}
           </p>
         ) : null}
@@ -210,17 +210,14 @@ export function EventsPage() {
       />
 
       {isLoading && events === null ? (
-        <div
-          role="status"
-          className="rounded-2xl border border-stone-200 bg-white p-8 text-center text-sm text-stone-600"
-        >
-          Loading upcoming events...
+        <div role="status" className="sc-card p-8 text-center text-sm text-ink-2">
+          Loading upcoming events…
         </div>
       ) : null}
 
       {isLoading && events !== null ? (
-        <p role="status" className="text-xs font-medium text-stone-600">
-          Refreshing upcoming events...
+        <p role="status" className="text-xs font-semibold text-muted">
+          Refreshing upcoming events…
         </p>
       ) : null}
 
@@ -231,7 +228,7 @@ export function EventsPage() {
             <button
               type="button"
               onClick={() => setRefreshNonce((n) => n + 1)}
-              className="inline-flex min-h-9 items-center justify-center rounded-lg border border-red-300 bg-white px-3 py-1.5 text-sm font-medium text-red-900 transition-colors hover:bg-red-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
+              className="sc-btn sc-btn-danger-outline sc-btn-sm"
             >
               Retry
             </button>
@@ -242,13 +239,13 @@ export function EventsPage() {
       ) : null}
 
       {!isLoading && !loadError && events !== null && events.length === 0 ? (
-        <section className="rounded-2xl border border-stone-200 bg-white p-8 text-center">
-          <h2 className="text-base font-medium text-stone-900">
+        <section className="sc-card p-8 text-center">
+          <h2 className="mx-auto font-display text-base font-bold text-ink">
             {filtersActive
               ? 'No upcoming events match your filters'
               : 'No upcoming events scheduled'}
           </h2>
-          <p className="mt-1.5 text-sm text-stone-600">
+          <p className="mt-1.5 text-sm text-ink-2">
             {filtersActive
               ? 'Try widening your date or price bounds, or clear all filters to see every upcoming event.'
               : 'New events added by an administrator will appear here.'}
@@ -258,7 +255,7 @@ export function EventsPage() {
               <button
                 type="button"
                 onClick={handleClearFilters}
-                className="inline-flex min-h-10 items-center justify-center rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-800 transition-colors hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
+                className="sc-btn sc-btn-secondary"
               >
                 Clear filters
               </button>

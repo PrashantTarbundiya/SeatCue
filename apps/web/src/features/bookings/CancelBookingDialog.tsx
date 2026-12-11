@@ -92,19 +92,19 @@ export function CancelBookingDialog({
       title={booking ? `Cancel booking for ${booking.event.name}` : 'Cancel booking'}
       description={
         booking
-          ? `${booking.event.code} · ${formatLocalDateTime(booking.event.startsAt)}`
+          ? `Event ${booking.event.code}, ${formatLocalDateTime(booking.event.startsAt)}`
           : undefined
       }
     >
       {booking ? (
         <div className="space-y-4">
-          <p className="text-sm leading-6 text-stone-700">
+          <p className="text-sm leading-6 text-ink-2">
             Cancelling restores all{' '}
-            <span className="font-medium text-stone-900 tabular-nums">
+            <span className="font-semibold text-ink tabular-nums">
               {booking.tickets} {booking.tickets === 1 ? 'ticket' : 'tickets'}
             </span>{' '}
             (saved total{' '}
-            <span className="font-medium text-stone-900 tabular-nums">
+            <span className="font-semibold text-ink tabular-nums">
               {formatInrFromMinor(booking.totalPriceMinor)}
             </span>
             ) back to event availability. This action cannot be undone.
@@ -121,7 +121,7 @@ export function CancelBookingDialog({
               type="button"
               disabled={isSubmitting}
               onClick={onClose}
-              className="inline-flex min-h-10 items-center justify-center rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700 transition-colors hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
+              className="sc-btn sc-btn-secondary"
             >
               {isTerminalConflict ? 'Close' : 'Keep booking'}
             </button>
@@ -130,9 +130,9 @@ export function CancelBookingDialog({
               type="button"
               disabled={isSubmitting || isTerminalConflict}
               onClick={() => void handleConfirm()}
-              className="inline-flex min-h-10 items-center justify-center rounded-lg bg-red-700 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-red-800 disabled:cursor-not-allowed disabled:bg-stone-200 disabled:text-stone-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
+              className="sc-btn sc-confirm-destructive disabled:border-rule disabled:bg-paper-3 disabled:text-muted disabled:opacity-100"
             >
-              {isSubmitting ? 'Cancelling...' : 'Confirm cancellation'}
+              {isSubmitting ? 'Cancelling…' : 'Confirm cancellation'}
             </button>
           </div>
         </div>

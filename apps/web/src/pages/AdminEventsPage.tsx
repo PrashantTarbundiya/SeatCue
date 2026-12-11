@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { ApiError, UnknownOutcomeError } from '../api/client.ts';
 import { useAuth } from '../auth/AuthContext.tsx';
 import { FeedbackBanner } from '../components/FeedbackBanner.tsx';
-import { PlusIcon } from '../components/Icons.tsx';
+import { CalendarIcon, MapPinIcon, PlusIcon } from '../components/Icons.tsx';
 import { AddSeatsDialog } from '../features/admin/AddSeatsDialog.tsx';
 import { DeleteEventDialog } from '../features/admin/DeleteEventDialog.tsx';
 import { useNow } from '../hooks/useNow.ts';
@@ -117,20 +117,17 @@ export function AdminEventsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-ink pb-4">
         <div>
-          <h1 className="text-2xl font-medium tracking-tight text-stone-900 sm:text-3xl">
+          <h1 className="font-display text-2xl font-bold text-ink sm:text-3xl">
             Manage events
           </h1>
-          <p className="mt-1 text-sm text-stone-600">
+          <p className="mt-1 text-sm text-ink-2">
             Create upcoming performances, edit details, add seat capacity, or remove unused events.
           </p>
         </div>
 
-        <Link
-          to="/admin/events/new"
-          className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-red-700 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-red-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
-        >
+        <Link to="/admin/events/new" className="sc-btn sc-btn-primary">
           <PlusIcon className="h-4 w-4" />
           <span>New event</span>
         </Link>
@@ -143,11 +140,8 @@ export function AdminEventsPage() {
       ) : null}
 
       {isLoading && events === null ? (
-        <div
-          role="status"
-          className="rounded-2xl border border-stone-200 bg-white p-8 text-center text-sm text-stone-600"
-        >
-          Loading upcoming catalogue...
+        <div role="status" className="sc-card p-8 text-center text-sm text-ink-2">
+          Loading upcoming catalogue…
         </div>
       ) : null}
 
@@ -158,7 +152,7 @@ export function AdminEventsPage() {
             <button
               type="button"
               onClick={() => setRefreshNonce((n) => n + 1)}
-              className="inline-flex min-h-9 items-center justify-center rounded-lg border border-red-300 bg-white px-3 py-1.5 text-sm font-medium text-red-900 transition-colors hover:bg-red-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
+              className="sc-btn sc-btn-danger-outline sc-btn-sm"
             >
               Retry
             </button>
@@ -169,16 +163,15 @@ export function AdminEventsPage() {
       ) : null}
 
       {!isLoading && !loadError && events !== null && events.length === 0 ? (
-        <section className="rounded-2xl border border-stone-200 bg-white p-8 text-center">
-          <h2 className="text-base font-medium text-stone-900">No upcoming events</h2>
-          <p className="mt-1.5 text-sm text-stone-600">
+        <section className="sc-card p-8 text-center">
+          <h2 className="mx-auto font-display text-base font-bold text-ink">
+            No upcoming events
+          </h2>
+          <p className="mt-1.5 text-sm text-ink-2">
             Create an event to open ticket sales in SeatCue.
           </p>
           <div className="mt-4">
-            <Link
-              to="/admin/events/new"
-              className="inline-flex min-h-10 items-center justify-center rounded-lg bg-red-700 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-red-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
-            >
+            <Link to="/admin/events/new" className="sc-btn sc-btn-primary">
               New event
             </Link>
           </div>
@@ -190,45 +183,50 @@ export function AdminEventsPage() {
           {events.map((evt) => {
             const upcoming = isEventUpcoming(evt.startsAt, nowMs);
             return (
-              <article
-                key={evt.id}
-                className="rounded-2xl border border-stone-200 bg-white p-5 shadow-xs"
-              >
+              <article key={evt.id} className="sc-card p-5">
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                  <div className="min-w-0 space-y-1.5">
+                  <div className="min-w-0 space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded border border-stone-200 px-2 py-0.5 font-mono text-xs text-stone-700">
+                      <span className="sc-tag border border-rule bg-paper font-outlier font-normal text-ink-2">
                         {evt.code}
                       </span>
-                      <span className="rounded border border-stone-200 bg-stone-50 px-2 py-0.5 text-xs text-stone-700">
+                      <span className="sc-tag border border-rule bg-paper-2 text-ink-2">
                         {evt.category.charAt(0).toUpperCase() + evt.category.slice(1)}
                       </span>
                       {!upcoming ? (
-                        <span className="rounded border border-stone-300 bg-stone-100 px-2 py-0.5 text-xs font-medium text-stone-700">
+                        <span className="sc-tag border border-rule bg-paper-3 text-ink-2">
                           Started
                         </span>
                       ) : null}
                     </div>
 
-                    <h2 className="text-lg font-medium text-stone-900">{evt.name}</h2>
+                    <h2 className="max-w-none font-display text-lg font-bold text-ink">
+                      {evt.name}
+                    </h2>
 
-                    <p className="text-sm text-stone-600">
-                      {evt.venue} ·{' '}
-                      <span className="tabular-nums">{formatLocalDateTime(evt.startsAt)}</span>
-                    </p>
+                    <div className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-ink-2">
+                      <span className="inline-flex items-center gap-1.5">
+                        <MapPinIcon className="h-4 w-4 shrink-0 text-muted" />
+                        <span>{evt.venue}</span>
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 tabular-nums">
+                        <CalendarIcon className="h-4 w-4 shrink-0 text-muted" />
+                        <span>{formatLocalDateTime(evt.startsAt)}</span>
+                      </span>
+                    </div>
                   </div>
 
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between lg:gap-6">
                     <div className="flex flex-wrap items-baseline gap-5">
                       <div>
-                        <p className="text-xs text-stone-500">Price</p>
-                        <p className="text-sm font-medium text-stone-900 tabular-nums">
+                        <p className="text-xs text-muted">Price</p>
+                        <p className="text-sm font-semibold text-ink tabular-nums">
                           {formatInrFromMinor(evt.ticketPriceMinor)}
                         </p>
                       </div>
                       <div>
-                        <p className="text-xs text-stone-500">Inventory</p>
-                        <p className="text-sm font-medium text-stone-900 tabular-nums">
+                        <p className="text-xs text-muted">Inventory</p>
+                        <p className="text-sm font-semibold text-ink tabular-nums">
                           {evt.seatsAvailable} / {evt.capacity} seats
                         </p>
                       </div>
@@ -238,7 +236,7 @@ export function AdminEventsPage() {
                       <Link
                         to={`/admin/events/${evt.id}/edit`}
                         state={{ event: evt }}
-                        className="inline-flex min-h-9 items-center justify-center rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium text-stone-800 transition-colors hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
+                        className="sc-btn sc-btn-secondary sc-btn-sm"
                       >
                         Edit
                       </Link>
@@ -246,14 +244,14 @@ export function AdminEventsPage() {
                         type="button"
                         disabled={!upcoming}
                         onClick={() => setAddSeatsEventId(evt.id)}
-                        className="inline-flex min-h-9 items-center justify-center rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium text-stone-800 transition-colors hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
+                        className="sc-btn sc-btn-secondary sc-btn-sm"
                       >
                         Add seats
                       </button>
                       <button
                         type="button"
                         onClick={() => setDeleteEventId(evt.id)}
-                        className="inline-flex min-h-9 items-center justify-center rounded-lg border border-red-300 bg-white px-3 py-1.5 text-sm font-medium text-red-800 transition-colors hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
+                        className="sc-btn sc-btn-danger-outline sc-btn-sm"
                       >
                         Delete
                       </button>

@@ -12,20 +12,20 @@ export interface FeedbackBannerProps {
 
 const VARIANT_CLASSES: Record<FeedbackVariant, { box: string; icon: string }> = {
   error: {
-    box: 'border-red-200 bg-red-50 text-red-900',
-    icon: 'text-red-700'
+    box: 'border-error-rule bg-error-soft text-error-soft-ink',
+    icon: 'text-error'
   },
   warning: {
-    box: 'border-amber-300 bg-amber-50 text-amber-950',
-    icon: 'text-amber-800'
+    box: 'border-warning-rule bg-warning-soft text-warning-soft-ink',
+    icon: 'text-warning'
   },
   success: {
-    box: 'border-emerald-200 bg-emerald-50 text-emerald-900',
-    icon: 'text-emerald-700'
+    box: 'border-success-rule bg-success-soft text-success-soft-ink',
+    icon: 'text-success'
   },
   info: {
-    box: 'border-stone-300 bg-stone-50 text-stone-800',
-    icon: 'text-stone-700'
+    box: 'border-rule bg-paper-2 text-ink',
+    icon: 'text-accent'
   }
 };
 
@@ -42,7 +42,7 @@ export function FeedbackBanner({
   return (
     <div
       role={role}
-      className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-3.5 py-3 text-sm ${styles.box} ${className}`.trim()}
+      className={`flex flex-wrap items-center justify-between gap-3 rounded-card border px-4 py-3 text-sm ${styles.box} ${className}`.trim()}
     >
       <div className="flex min-w-0 items-start gap-2.5">
         <Icon className={`mt-0.5 shrink-0 ${styles.icon}`} />

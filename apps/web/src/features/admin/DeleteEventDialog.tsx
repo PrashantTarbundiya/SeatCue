@@ -73,15 +73,15 @@ export function DeleteEventDialog({ event, onClose, onDeleted }: DeleteEventDial
       title={event ? `Delete ${event.name}` : 'Delete event'}
       description={
         event
-          ? `${event.code} · ${event.venue} · ${formatLocalDateTime(event.startsAt)}`
+          ? `Event ${event.code} at ${event.venue}, ${formatLocalDateTime(event.startsAt)}`
           : undefined
       }
     >
       {event ? (
         <div className="space-y-4">
-          <p className="text-sm leading-6 text-stone-700">
+          <p className="text-sm leading-6 text-ink-2">
             Are you sure you want to permanently delete{' '}
-            <span className="font-medium text-stone-900">{event.name}</span> ({event.code})?
+            <span className="font-semibold text-ink">{event.name}</span> ({event.code})?
             Events with any confirmed or cancelled booking history cannot be deleted.
           </p>
 
@@ -96,7 +96,7 @@ export function DeleteEventDialog({ event, onClose, onDeleted }: DeleteEventDial
               type="button"
               disabled={isSubmitting}
               onClick={onClose}
-              className="inline-flex min-h-10 items-center justify-center rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700 transition-colors hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
+              className="sc-btn sc-btn-secondary"
             >
               Cancel
             </button>
@@ -105,9 +105,9 @@ export function DeleteEventDialog({ event, onClose, onDeleted }: DeleteEventDial
               type="button"
               disabled={isSubmitting || hasConflict}
               onClick={() => void handleConfirm()}
-              className="inline-flex min-h-10 items-center justify-center rounded-lg bg-red-700 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-red-800 disabled:cursor-not-allowed disabled:bg-stone-200 disabled:text-stone-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
+              className="sc-btn sc-confirm-destructive disabled:border-rule disabled:bg-paper-3 disabled:text-muted disabled:opacity-100"
             >
-              {isSubmitting ? 'Deleting...' : 'Confirm delete'}
+              {isSubmitting ? 'Deleting…' : 'Confirm delete'}
             </button>
           </div>
         </div>

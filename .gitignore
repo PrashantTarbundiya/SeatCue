@@ -17,6 +17,7 @@ coverage/
 playwright-report/
 test-results/
 blob-report/
+.hallmark/
 
 # Submission bundles / verification clones
 *.bundle

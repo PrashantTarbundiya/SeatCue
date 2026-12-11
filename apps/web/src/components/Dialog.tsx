@@ -130,7 +130,7 @@ export function Dialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/50 p-4"
+      className="fixed inset-0 z-[var(--z-modal)] flex items-center justify-center bg-scrim p-4"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !preventClose) {
           onClose();
@@ -144,15 +144,15 @@ export function Dialog({
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
-        className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-stone-200 bg-white p-6 text-stone-900 shadow-lg focus:outline-none"
+        className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-card bg-paper p-6 text-ink shadow-card focus:outline-none"
       >
-        <div className="flex items-start justify-between gap-4 border-b border-stone-200 pb-4">
+        <div className="flex items-start justify-between gap-4 border-b border-ink pb-4">
           <div className="min-w-0">
-            <h2 id={titleId} className="text-lg font-medium text-stone-900">
+            <h2 id={titleId} className="max-w-none font-display text-lg font-bold text-ink">
               {title}
             </h2>
             {description ? (
-              <p id={descriptionId} className="mt-1 text-sm text-stone-600">
+              <p id={descriptionId} className="mt-1 text-sm text-ink-2">
                 {description}
               </p>
             ) : null}
@@ -162,7 +162,7 @@ export function Dialog({
             onClick={onClose}
             disabled={preventClose}
             aria-label="Close dialog"
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-stone-200 text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-900 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
+            className="sc-btn sc-btn-secondary sc-btn-sm shrink-0 px-2.5"
           >
             <CloseIcon />
           </button>

@@ -105,16 +105,16 @@ export function AddSeatsDialog({
     >
       {event ? (
         <form noValidate onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-          <div className="grid grid-cols-2 gap-3 rounded-xl border border-stone-200 bg-stone-50 px-4 py-3 text-sm">
+          <div className="sc-well grid grid-cols-2 gap-3 px-4 py-3 text-sm">
             <div>
-              <p className="text-xs text-stone-500">Current capacity</p>
-              <p className="mt-0.5 font-medium text-stone-900 tabular-nums">
+              <p className="text-xs text-muted">Current capacity</p>
+              <p className="mt-0.5 font-semibold text-ink tabular-nums">
                 Current capacity: {event.capacity}
               </p>
             </div>
             <div>
-              <p className="text-xs text-stone-500">Currently available</p>
-              <p className="mt-0.5 font-medium text-stone-900 tabular-nums">
+              <p className="text-xs text-muted">Currently available</p>
+              <p className="mt-0.5 font-semibold text-ink tabular-nums">
                 {event.seatsAvailable} seats
               </p>
             </div>
@@ -127,7 +127,7 @@ export function AddSeatsDialog({
           ) : null}
 
           <div>
-            <label htmlFor={inputId} className="block text-sm font-medium text-stone-800">
+            <label htmlFor={inputId} className="block text-sm font-semibold text-ink">
               Seats to add
             </label>
             <input
@@ -147,13 +147,14 @@ export function AddSeatsDialog({
               }}
               aria-invalid={fieldError ? 'true' : undefined}
               aria-describedby={fieldError ? errId : undefined}
-              className="mt-1.5 block w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 tabular-nums focus:border-stone-900 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 aria-[invalid=true]:border-red-600"
+              className="sc-input mt-1.5 tabular-nums"
             />
-            {fieldError ? (
-              <p id={errId} className="mt-1.5 text-xs font-medium text-red-700">
-                {fieldError}
-              </p>
-            ) : null}
+            <p
+              id={fieldError ? errId : undefined}
+              className="mt-1 min-h-[1lh] text-xs font-semibold text-error"
+            >
+              {fieldError ?? ''}
+            </p>
           </div>
 
           <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
@@ -161,16 +162,16 @@ export function AddSeatsDialog({
               type="button"
               disabled={isSubmitting}
               onClick={onClose}
-              className="inline-flex min-h-10 items-center justify-center rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700 transition-colors hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
+              className="sc-btn sc-btn-secondary"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="inline-flex min-h-10 items-center justify-center rounded-lg bg-red-700 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
+              className="sc-btn sc-btn-primary"
             >
-              {isSubmitting ? 'Adding seats...' : 'Confirm add seats'}
+              {isSubmitting ? 'Adding seats…' : 'Confirm add seats'}
             </button>
           </div>
         </form>

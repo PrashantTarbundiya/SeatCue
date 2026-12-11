@@ -127,42 +127,36 @@ export function AdminEventFormPage({ mode }: { mode: 'create' | 'edit' }) {
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <div>
-        <Link
-          to="/admin/events"
-          className="text-sm font-medium text-stone-600 underline underline-offset-4 hover:text-stone-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
-        >
+      <div className="border-b border-ink pb-4">
+        <Link to="/admin/events" className="sc-link text-sm">
           Back to Manage events
         </Link>
-        <h1 className="mt-2 text-2xl font-medium tracking-tight text-stone-900 sm:text-3xl">
+        <h1 className="mt-2 font-display text-2xl font-bold text-ink sm:text-3xl">
           {mode === 'create' ? 'Create event' : 'Edit event'}
         </h1>
-        <p className="mt-1 text-sm text-stone-600">
+        <p className="mt-1 text-sm text-ink-2">
           {mode === 'create'
             ? 'Set event identity, start schedule, INR ticket price, and initial seat capacity.'
             : 'Update editable event details. Capacity and seat availability remain managed separately.'}
         </p>
       </div>
 
-      <section className="rounded-2xl border border-stone-200 bg-white p-6 shadow-xs sm:p-8">
+      <section className="sc-card p-6 sm:p-8">
         {isLoading ? (
-          <p role="status" className="text-sm text-stone-600">
-            Loading event details...
+          <p role="status" className="text-sm text-ink-2">
+            Loading event details…
           </p>
         ) : mode === 'edit' && unavailableError ? (
           <div className="space-y-4">
             <FeedbackBanner variant="error">
               <span>{unavailableError}</span>
             </FeedbackBanner>
-            <Link
-              to="/admin/events"
-              className="inline-flex min-h-10 items-center justify-center rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-stone-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
-            >
+            <Link to="/admin/events" className="sc-btn sc-btn-primary">
               Return to Manage events
             </Link>
           </div>
         ) : mode === 'edit' && !targetEvent ? (
-          <p className="text-sm text-stone-600">Event unavailable.</p>
+          <p className="text-sm text-ink-2">Event unavailable.</p>
         ) : (
           <EventForm
             mode={mode}

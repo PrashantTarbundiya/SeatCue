@@ -106,19 +106,16 @@ export function BookingsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-ink pb-4">
         <div>
-          <h1 className="text-2xl font-medium tracking-tight text-stone-900 sm:text-3xl">
+          <h1 className="font-display text-2xl font-bold text-ink sm:text-3xl">
             My Bookings
           </h1>
-          <p className="mt-1 text-sm text-stone-600">
+          <p className="mt-1 text-sm text-ink-2">
             Review confirmed receipts, past attendance, and cancel eligible upcoming bookings.
           </p>
         </div>
-        <Link
-          to="/events"
-          className="inline-flex min-h-10 items-center justify-center rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-800 transition-colors hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
-        >
+        <Link to="/events" className="sc-btn sc-btn-secondary">
           Browse events
         </Link>
       </div>
@@ -130,17 +127,14 @@ export function BookingsPage() {
       ) : null}
 
       {isLoading && bookings === null ? (
-        <div
-          role="status"
-          className="rounded-2xl border border-stone-200 bg-white p-8 text-center text-sm text-stone-600"
-        >
-          Loading your bookings...
+        <div role="status" className="sc-card p-8 text-center text-sm text-ink-2">
+          Loading your bookings…
         </div>
       ) : null}
 
       {isLoading && bookings !== null ? (
-        <p role="status" className="text-xs font-medium text-stone-600">
-          Refreshing bookings...
+        <p role="status" className="text-xs font-semibold text-muted">
+          Refreshing bookings…
         </p>
       ) : null}
 
@@ -151,7 +145,7 @@ export function BookingsPage() {
             <button
               type="button"
               onClick={() => setRefreshNonce((n) => n + 1)}
-              className="inline-flex min-h-9 items-center justify-center rounded-lg border border-red-300 bg-white px-3 py-1.5 text-sm font-medium text-red-900 transition-colors hover:bg-red-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
+              className="sc-btn sc-btn-danger-outline sc-btn-sm"
             >
               Retry
             </button>
@@ -162,16 +156,15 @@ export function BookingsPage() {
       ) : null}
 
       {!isLoading && !loadError && bookings !== null && bookings.length === 0 ? (
-        <section className="rounded-2xl border border-stone-200 bg-white p-8 text-center">
-          <h2 className="text-base font-medium text-stone-900">No bookings yet</h2>
-          <p className="mt-1.5 text-sm text-stone-600">
+        <section className="sc-card p-8 text-center">
+          <h2 className="mx-auto font-display text-base font-bold text-ink">
+            No bookings yet
+          </h2>
+          <p className="mt-1.5 text-sm text-ink-2">
             Find an upcoming performance and reserve tickets to see your receipts here.
           </p>
           <div className="mt-4">
-            <Link
-              to="/events"
-              className="inline-flex min-h-10 items-center justify-center rounded-lg bg-red-700 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-red-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
-            >
+            <Link to="/events" className="sc-btn sc-btn-primary">
               Explore upcoming events
             </Link>
           </div>
@@ -186,39 +179,38 @@ export function BookingsPage() {
 
             const badgeClass =
               booking.status === 'confirmed'
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                : 'border-stone-300 bg-stone-100 text-stone-700';
+                ? 'bg-accent-soft text-accent-soft-ink'
+                : 'border border-rule bg-paper-3 text-ink-2';
 
             return (
-              <article
-                key={booking.id}
-                className="rounded-2xl border border-stone-200 bg-white p-5 shadow-xs"
-              >
+              <article key={booking.id} className="sc-card p-5">
                 <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
                   <div className="min-w-0 space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded border border-stone-200 px-2 py-0.5 font-mono text-xs text-stone-600">
+                      <span className="sc-tag border border-rule bg-paper font-outlier font-normal text-ink-2">
                         {booking.event.code}
                       </span>
-                      <span className={`rounded border px-2 py-0.5 text-xs font-medium ${badgeClass}`}>
+                      <span className={`sc-tag ${badgeClass}`}>
                         {booking.status === 'confirmed' ? 'Confirmed' : 'Cancelled'}
                       </span>
                       {!isUpcoming ? (
-                        <span className="rounded border border-stone-200 bg-stone-50 px-2 py-0.5 text-xs text-stone-600">
+                        <span className="sc-tag border border-rule bg-paper-2 text-muted">
                           Past event
                         </span>
                       ) : null}
                     </div>
 
-                    <h2 className="text-lg font-medium text-stone-900">{booking.event.name}</h2>
+                    <h2 className="max-w-none font-display text-lg font-bold text-ink">
+                      {booking.event.name}
+                    </h2>
 
-                    <div className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-stone-600">
+                    <div className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-ink-2">
                       <span className="inline-flex items-center gap-1.5">
-                        <MapPinIcon className="h-4 w-4 shrink-0 text-stone-500" />
+                        <MapPinIcon className="h-4 w-4 shrink-0 text-muted" />
                         <span>{booking.event.venue}</span>
                       </span>
                       <span className="inline-flex items-center gap-1.5 tabular-nums">
-                        <CalendarIcon className="h-4 w-4 shrink-0 text-stone-500" />
+                        <CalendarIcon className="h-4 w-4 shrink-0 text-muted" />
                         <span>{formatLocalDateTime(booking.event.startsAt)}</span>
                       </span>
                     </div>
@@ -226,8 +218,8 @@ export function BookingsPage() {
 
                   <div className="flex shrink-0 flex-col items-start gap-2 md:items-end">
                     <div className="text-left md:text-right">
-                      <p className="text-xs text-stone-500">Saved total paid</p>
-                      <p className="text-xl font-semibold text-stone-900 tabular-nums">
+                      <p className="text-xs text-muted">Saved total paid</p>
+                      <p className="font-display text-xl font-bold text-ink tabular-nums">
                         {formatInrFromMinor(booking.totalPriceMinor)}
                       </p>
                     </div>
@@ -235,44 +227,44 @@ export function BookingsPage() {
                       <button
                         type="button"
                         onClick={() => setSelectedBookingId(booking.id)}
-                        className="inline-flex min-h-10 items-center justify-center rounded-lg border border-red-300 bg-white px-4 py-2 text-sm font-medium text-red-800 transition-colors hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
+                        className="sc-btn sc-btn-danger-outline"
                       >
                         Cancel booking
                       </button>
                     ) : (
-                      <p className="text-xs text-stone-500">
+                      <p className="text-xs text-muted">
                         {booking.status === 'cancelled'
                           ? 'Cancelled — seats restored'
-                          : 'Cancellation closed — event has started'}
+                          : 'Cancellation closed: event has started.'}
                       </p>
                     )}
                   </div>
                 </div>
 
-                <dl className="mt-4 grid grid-cols-1 gap-3 border-t border-stone-200 pt-4 text-xs sm:grid-cols-2 lg:grid-cols-4">
+                <dl className="mt-4 grid grid-cols-1 gap-3 border-t border-rule pt-4 text-xs sm:grid-cols-2 lg:grid-cols-4">
                   <div>
-                    <dt className="text-stone-500">Quantity</dt>
-                    <dd className="mt-0.5 font-medium text-stone-800 tabular-nums">
+                    <dt className="text-muted">Quantity</dt>
+                    <dd className="mt-0.5 font-semibold text-ink tabular-nums">
                       {booking.tickets} {booking.tickets === 1 ? 'ticket' : 'tickets'}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-stone-500">Booked unit price</dt>
-                    <dd className="mt-0.5 font-medium text-stone-800 tabular-nums">
+                    <dt className="text-muted">Booked unit price</dt>
+                    <dd className="mt-0.5 font-semibold text-ink tabular-nums">
                       {formatInrFromMinor(booking.unitPriceMinor)}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-stone-500">Booked at</dt>
-                    <dd className="mt-0.5 font-medium text-stone-800 tabular-nums">
+                    <dt className="text-muted">Booked at</dt>
+                    <dd className="mt-0.5 font-semibold text-ink tabular-nums">
                       {formatLocalDateTime(booking.bookedAt)}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-stone-500">
+                    <dt className="text-muted">
                       {booking.cancelledAt ? 'Cancelled at' : 'Booking reference'}
                     </dt>
-                    <dd className="mt-0.5 break-all font-mono text-stone-700 tabular-nums">
+                    <dd className="mt-0.5 break-all font-outlier text-ink-2 tabular-nums">
                       {booking.cancelledAt
                         ? formatLocalDateTime(booking.cancelledAt)
                         : booking.id}

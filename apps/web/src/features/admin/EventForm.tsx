@@ -152,20 +152,20 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
       ) : null}
 
       {mode === 'edit' && initialEvent ? (
-        <div className="grid grid-cols-1 gap-3 rounded-xl border border-stone-200 bg-stone-50 p-4 text-sm sm:grid-cols-2">
+        <div className="sc-well grid grid-cols-1 gap-3 px-4 py-3 text-sm sm:grid-cols-2">
           <div>
-            <p className="text-xs text-stone-500">Inventory capacity (read-only)</p>
-            <p className="mt-0.5 font-medium text-stone-900 tabular-nums">
+            <p className="text-xs text-muted">Inventory capacity (read-only)</p>
+            <p className="mt-0.5 font-semibold text-ink tabular-nums">
               Capacity: {initialEvent.capacity}
             </p>
           </div>
           <div>
-            <p className="text-xs text-stone-500">Seats currently available (read-only)</p>
-            <p className="mt-0.5 font-medium text-stone-900 tabular-nums">
+            <p className="text-xs text-muted">Seats currently available (read-only)</p>
+            <p className="mt-0.5 font-semibold text-ink tabular-nums">
               Available: {initialEvent.seatsAvailable}
             </p>
           </div>
-          <p className="text-xs text-stone-600 sm:col-span-2">
+          <p className="text-xs text-ink-2 sm:col-span-2">
             Use Add seats on the Admin events page to increase capacity. Start date and time cannot
             be changed once bookings exist.
           </p>
@@ -174,7 +174,7 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
-          <label htmlFor={codeId} className="block text-sm font-medium text-stone-800">
+          <label htmlFor={codeId} className="block text-sm font-semibold text-ink">
             Event code
           </label>
           <input
@@ -187,17 +187,18 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
             placeholder="MQ-01"
             aria-invalid={fieldErrors.code ? 'true' : undefined}
             aria-describedby={fieldErrors.code ? codeErrId : undefined}
-            className="mt-1.5 block w-full rounded-lg border border-stone-300 bg-white px-3 py-2 font-mono text-sm uppercase text-stone-900 placeholder:normal-case placeholder:text-stone-400 focus:border-stone-900 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 aria-[invalid=true]:border-red-600"
+            className="sc-input mt-1.5 font-outlier"
           />
-          {fieldErrors.code ? (
-            <p id={codeErrId} className="mt-1.5 text-xs font-medium text-red-700">
-              {fieldErrors.code}
-            </p>
-          ) : null}
+          <p
+            id={fieldErrors.code ? codeErrId : undefined}
+            className="mt-1 min-h-[1lh] text-xs font-semibold text-error"
+          >
+            {fieldErrors.code ?? ''}
+          </p>
         </div>
 
         <div>
-          <label htmlFor={categoryId} className="block text-sm font-medium text-stone-800">
+          <label htmlFor={categoryId} className="block text-sm font-semibold text-ink">
             Category
           </label>
           <select
@@ -207,7 +208,7 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
             onChange={(e) => setValues((prev) => ({ ...prev, category: e.target.value }))}
             aria-invalid={fieldErrors.category ? 'true' : undefined}
             aria-describedby={fieldErrors.category ? categoryErrId : undefined}
-            className="mt-1.5 block w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 focus:border-stone-900 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 aria-[invalid=true]:border-red-600"
+            className="sc-input mt-1.5"
           >
             {EVENT_CATEGORIES.map((cat) => (
               <option key={cat} value={cat}>
@@ -215,16 +216,17 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
               </option>
             ))}
           </select>
-          {fieldErrors.category ? (
-            <p id={categoryErrId} className="mt-1.5 text-xs font-medium text-red-700">
-              {fieldErrors.category}
-            </p>
-          ) : null}
+          <p
+            id={fieldErrors.category ? categoryErrId : undefined}
+            className="mt-1 min-h-[1lh] text-xs font-semibold text-error"
+          >
+            {fieldErrors.category ?? ''}
+          </p>
         </div>
       </div>
 
       <div>
-        <label htmlFor={nameId} className="block text-sm font-medium text-stone-800">
+        <label htmlFor={nameId} className="block text-sm font-semibold text-ink">
           Event name
         </label>
         <input
@@ -237,17 +239,18 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
           placeholder="Midnight Quartet"
           aria-invalid={fieldErrors.name ? 'true' : undefined}
           aria-describedby={fieldErrors.name ? nameErrId : undefined}
-          className="mt-1.5 block w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 placeholder:text-stone-400 focus:border-stone-900 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 aria-[invalid=true]:border-red-600"
+          className="sc-input mt-1.5"
         />
-        {fieldErrors.name ? (
-          <p id={nameErrId} className="mt-1.5 text-xs font-medium text-red-700">
-            {fieldErrors.name}
-          </p>
-        ) : null}
+        <p
+          id={fieldErrors.name ? nameErrId : undefined}
+          className="mt-1 min-h-[1lh] text-xs font-semibold text-error"
+        >
+          {fieldErrors.name ?? ''}
+        </p>
       </div>
 
       <div>
-        <label htmlFor={venueId} className="block text-sm font-medium text-stone-800">
+        <label htmlFor={venueId} className="block text-sm font-semibold text-ink">
           Venue
         </label>
         <input
@@ -260,18 +263,19 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
           placeholder="Harbour Hall"
           aria-invalid={fieldErrors.venue ? 'true' : undefined}
           aria-describedby={fieldErrors.venue ? venueErrId : undefined}
-          className="mt-1.5 block w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 placeholder:text-stone-400 focus:border-stone-900 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 aria-[invalid=true]:border-red-600"
+          className="sc-input mt-1.5"
         />
-        {fieldErrors.venue ? (
-          <p id={venueErrId} className="mt-1.5 text-xs font-medium text-red-700">
-            {fieldErrors.venue}
-          </p>
-        ) : null}
+        <p
+          id={fieldErrors.venue ? venueErrId : undefined}
+          className="mt-1 min-h-[1lh] text-xs font-semibold text-error"
+        >
+          {fieldErrors.venue ?? ''}
+        </p>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
-          <label htmlFor={startsAtId} className="block text-sm font-medium text-stone-800">
+          <label htmlFor={startsAtId} className="block text-sm font-semibold text-ink">
             Start date and time
           </label>
           <input
@@ -282,17 +286,18 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
             onChange={(e) => setValues((prev) => ({ ...prev, startsAtLocal: e.target.value }))}
             aria-invalid={fieldErrors.startsAtLocal ? 'true' : undefined}
             aria-describedby={fieldErrors.startsAtLocal ? startsAtErrId : undefined}
-            className="mt-1.5 block w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 focus:border-stone-900 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 aria-[invalid=true]:border-red-600"
+            className="sc-input mt-1.5"
           />
-          {fieldErrors.startsAtLocal ? (
-            <p id={startsAtErrId} className="mt-1.5 text-xs font-medium text-red-700">
-              {fieldErrors.startsAtLocal}
-            </p>
-          ) : null}
+          <p
+            id={fieldErrors.startsAtLocal ? startsAtErrId : undefined}
+            className="mt-1 min-h-[1lh] text-xs font-semibold text-error"
+          >
+            {fieldErrors.startsAtLocal ?? ''}
+          </p>
         </div>
 
         <div>
-          <label htmlFor={priceId} className="block text-sm font-medium text-stone-800">
+          <label htmlFor={priceId} className="block text-sm font-semibold text-ink">
             Ticket price (INR)
           </label>
           <input
@@ -305,19 +310,20 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
             placeholder="750 or 750.50"
             aria-invalid={fieldErrors.ticketPriceInr ? 'true' : undefined}
             aria-describedby={fieldErrors.ticketPriceInr ? priceErrId : undefined}
-            className="mt-1.5 block w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 tabular-nums placeholder:text-stone-400 focus:border-stone-900 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 aria-[invalid=true]:border-red-600"
+            className="sc-input mt-1.5 tabular-nums"
           />
-          {fieldErrors.ticketPriceInr ? (
-            <p id={priceErrId} className="mt-1.5 text-xs font-medium text-red-700">
-              {fieldErrors.ticketPriceInr}
-            </p>
-          ) : null}
+          <p
+            id={fieldErrors.ticketPriceInr ? priceErrId : undefined}
+            className="mt-1 min-h-[1lh] text-xs font-semibold text-error"
+          >
+            {fieldErrors.ticketPriceInr ?? ''}
+          </p>
         </div>
       </div>
 
       {mode === 'create' ? (
         <div>
-          <label htmlFor={capacityId} className="block text-sm font-medium text-stone-800">
+          <label htmlFor={capacityId} className="block text-sm font-semibold text-ink">
             Starting capacity
           </label>
           <input
@@ -339,30 +345,24 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
             placeholder="50"
             aria-invalid={fieldErrors.capacity ? 'true' : undefined}
             aria-describedby={fieldErrors.capacity ? capacityErrId : undefined}
-            className="mt-1.5 block w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 tabular-nums placeholder:text-stone-400 focus:border-stone-900 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 aria-[invalid=true]:border-red-600 sm:max-w-xs"
+            className="sc-input mt-1.5 tabular-nums sm:max-w-xs"
           />
-          {fieldErrors.capacity ? (
-            <p id={capacityErrId} className="mt-1.5 text-xs font-medium text-red-700">
-              {fieldErrors.capacity}
-            </p>
-          ) : null}
+          <p
+            id={fieldErrors.capacity ? capacityErrId : undefined}
+            className="mt-1 min-h-[1lh] text-xs font-semibold text-error"
+          >
+            {fieldErrors.capacity ?? ''}
+          </p>
         </div>
       ) : null}
 
-      <div className="flex flex-wrap items-center justify-end gap-3 border-t border-stone-200 pt-4">
-        <Link
-          to="/admin/events"
-          className="inline-flex min-h-10 items-center justify-center rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700 transition-colors hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
-        >
+      <div className="flex flex-wrap items-center justify-end gap-3 border-t border-rule pt-4">
+        <Link to="/admin/events" className="sc-btn sc-btn-secondary">
           Cancel
         </Link>
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className="inline-flex min-h-10 items-center justify-center rounded-lg bg-red-700 px-5 py-2 text-sm font-medium text-white transition-colors hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
-        >
+        <button type="submit" disabled={isSubmitting} className="sc-btn sc-btn-primary">
           {isSubmitting
-            ? 'Saving...'
+            ? 'Saving…'
             : mode === 'create'
               ? 'Create event'
               : 'Save changes'}
