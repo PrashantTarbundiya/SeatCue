@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Build outputs
+dist/
+build/
+.vite/
+*.tsbuildinfo
+
+# Test & coverage artifacts
+coverage/
+playwright-report/
+test-results/
+blob-report/
+
+# Submission bundles / verification clones
+*.bundle
+seatcue-bundle-check/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.log

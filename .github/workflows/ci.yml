@@ -1,0 +1,105 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    name: Lint, Typecheck, Test and Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: seatcue
+          POSTGRES_PASSWORD: seatcue
+          POSTGRES_DB: seatcue_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U seatcue -d seatcue_ci"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      DATABASE_URL: postgresql://seatcue:seatcue@localhost:5432/seatcue_ci
+      TEST_DATABASE_URL: postgresql://seatcue:seatcue@localhost:5432/seatcue_ci_test
+      JWT_SECRET: ci-test-jwt-secret-not-for-production-use-32chars
+      JWT_ISSUER: seatcue-api
+      JWT_AUDIENCE: seatcue-web
+      JWT_EXPIRES_IN_SECONDS: 3600
+      PORT: 4000
+      CORS_ORIGIN: http://localhost:5173
+      ADMIN_EMAIL: ci-admin@seatcue.local
+      ADMIN_PASSWORD: CiAdminPassword!2026
+      VITE_API_URL: http://localhost:4000/api
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Create isolated CI test database
+        run: |
+          node -e "
+            const { Client } = require('pg');
+            (async () => {
+              const client = new Client({ connectionString: process.env.DATABASE_URL });
+              await client.connect();
+              await client.query('CREATE DATABASE seatcue_ci_test');
+              await client.end();
+            })().catch((err) => { console.error(err); process.exit(1); });
+          "
+
+      - name: Migrate dev and test databases
+        run: |
+          npm run db:migrate
+          npm run db:migrate:test
+
+      - name: Seed CI admin user
+        run: npm run db:seed
+
+      - name: Lint workspaces
+        run: npm run lint
+
+      - name: Typecheck workspaces
+        run: npm run typecheck
+
+      - name: Run unit tests
+        run: npm run test:unit
+
+      - name: Run integration tests
+        run: npm run test:integration
+
+      - name: Build workspaces
+        run: npm run build
+
+      - name: Install Playwright Chromium and run E2E suite
+        if: hashFiles('tests/e2e/specs/**/*.spec.ts') != ''
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+
+      - name: Upload Playwright report and traces on failure
+        if: failure() && hashFiles('tests/e2e/specs/**/*.spec.ts') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-failure-artifacts
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7

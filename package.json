@@ -1,0 +1,30 @@
+{
+  "name": "seatcue-event-booking",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SeatCue | Event Ticket Booking System",
+  "workspaces": [
+    "apps/api",
+    "apps/web"
+  ],
+  "engines": {
+    "node": ">=22",
+    "npm": ">=10"
+  },
+  "scripts": {
+    "dev:api": "npm run dev -w apps/api",
+    "dev:web": "npm run dev -w apps/web",
+    "build": "npm run build -w apps/api && npm run build -w apps/web",
+    "lint": "npm run lint -w apps/api && npm run lint -w apps/web",
+    "typecheck": "npm run typecheck -w apps/api && npm run typecheck -w apps/web",
+    "test:unit": "npm run test:unit -w apps/api && npm run test:unit -w apps/web",
+    "test:integration": "npm run test:integration -w apps/api",
+    "test:e2e": "playwright test --config tests/e2e/playwright.config.ts",
+    "db:migrate": "npm run db:migrate -w apps/api",
+    "db:migrate:test": "npm run db:migrate:test -w apps/api",
+    "db:seed": "npm run db:seed -w apps/api"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.50.1"
+  }
+}
