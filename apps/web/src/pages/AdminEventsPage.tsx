@@ -50,9 +50,6 @@ export function AdminEventsPage() {
     requestSeqRef.current += 1;
     const seq = requestSeqRef.current;
 
-    if (seq > 1) {
-      setStatusNotice(null);
-    }
     setIsLoading(true);
     setLoadError(null);
 
@@ -120,6 +117,11 @@ export function AdminEventsPage() {
     setStatusNotice(`Deleted event ${eventName}.`);
   };
 
+  const handleRefreshCatalogue = () => {
+    setStatusNotice(null);
+    setRefreshNonce((n) => n + 1);
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-ink pb-4">
@@ -174,7 +176,7 @@ export function AdminEventsPage() {
           action={
             <button
               type="button"
-              onClick={() => setRefreshNonce((n) => n + 1)}
+              onClick={handleRefreshCatalogue}
               className="sc-btn sc-btn-danger-outline sc-btn-sm"
             >
               Retry
@@ -291,9 +293,7 @@ export function AdminEventsPage() {
         event={addSeatsEvent}
         onClose={() => setAddSeatsEventId(null)}
         onUpdated={handleSeatsUpdated}
-        onRefreshCatalogue={() => {
-          setRefreshNonce((n) => n + 1);
-        }}
+        onRefreshCatalogue={handleRefreshCatalogue}
       />
 
       <DeleteEventDialog

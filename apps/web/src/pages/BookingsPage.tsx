@@ -378,7 +378,7 @@ export function BookingsPage() {
                         <dd className="mt-0.5 break-all font-outlier text-ink-2 tabular-nums">
                           {booking.id}
                         </dd>
-                        <div className="mt-2">
+                        <dd className="mt-2">
                           <button
                             type="button"
                             onClick={() => void handleCopyReference(booking.id)}
@@ -386,7 +386,7 @@ export function BookingsPage() {
                           >
                             {copiedBookingId === booking.id ? 'Copied reference' : 'Copy reference'}
                           </button>
-                        </div>
+                        </dd>
                       </div>
                     </dl>
                   </article>
