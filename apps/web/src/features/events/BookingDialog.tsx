@@ -38,9 +38,14 @@ export function BookingDialog({
   const qtyInputId = useId();
   const qtyErrId = useId();
   const lastEventIdRef = useRef<string | null>(null);
+  const receiptRef = useRef<BookEventResponse | null>(null);
+  receiptRef.current = receipt;
 
   useEffect(() => {
     const nextId = event?.id ?? null;
+    if (nextId === null && receiptRef.current !== null) {
+      return;
+    }
     if (nextId !== lastEventIdRef.current) {
       lastEventIdRef.current = nextId;
       setRawQuantity('1');
@@ -53,6 +58,12 @@ export function BookingDialog({
       setIsSubmitting(false);
     }
   }, [event?.id]);
+
+  const handleClose = () => {
+    lastEventIdRef.current = null;
+    setReceipt(null);
+    onClose();
+  };
 
   const parsedQty = hasBadInput
     ? { ok: false as const, error: 'Ticket quantity must be a whole number.' }
@@ -122,25 +133,28 @@ export function BookingDialog({
     }
   };
 
+  const receiptEvent = receipt?.booking.event ?? event;
+
   return (
     <Dialog
-      open={Boolean(event)}
-      onClose={onClose}
+      open={Boolean(event || receipt)}
+      onClose={handleClose}
       preventClose={isSubmitting}
       initialFocusRef={qtyInputRef}
       title={receipt ? 'Booking confirmed' : event ? `Book ${event.name}` : 'Book tickets'}
       description={
-        event
-          ? `${event.code} · ${event.venue} · ${formatLocalDateTime(event.startsAt)}`
+        receiptEvent
+          ? `${receiptEvent.code} · ${receiptEvent.venue} · ${formatLocalDateTime(receiptEvent.startsAt)}`
           : undefined
       }
     >
-      {event && receipt ? (
+      {receipt ? (
         <div className="space-y-4">
           <FeedbackBanner variant="success">
             <span>
               Reserved {receipt.booking.tickets}{' '}
-              {receipt.booking.tickets === 1 ? 'ticket' : 'tickets'} for {event.name}.
+              {receipt.booking.tickets === 1 ? 'ticket' : 'tickets'} for{' '}
+              {receipt.booking.event.name}.
             </span>
           </FeedbackBanner>
 
@@ -174,14 +188,14 @@ export function BookingDialog({
           <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
             <Link
               to="/bookings"
-              onClick={onClose}
+              onClick={handleClose}
               className="inline-flex min-h-10 items-center justify-center rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-800 transition-colors hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
             >
               View My Bookings
             </Link>
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleClose}
               className="inline-flex min-h-10 items-center justify-center rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-stone-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
             >
               Done
@@ -217,7 +231,7 @@ export function BookingDialog({
                 <p>{unknownOutcome}</p>
                 <Link
                   to="/bookings"
-                  onClick={onClose}
+                  onClick={handleClose}
                   className="inline-flex font-medium text-amber-950 underline underline-offset-4 hover:text-stone-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
                 >
                   Check My Bookings
@@ -288,7 +302,7 @@ export function BookingDialog({
             <button
               type="button"
               disabled={isSubmitting}
-              onClick={onClose}
+              onClick={handleClose}
               className="inline-flex min-h-10 items-center justify-center rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700 transition-colors hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
             >
               Cancel

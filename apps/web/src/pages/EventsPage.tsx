@@ -56,7 +56,7 @@ export function EventsPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [rangeErrors, setRangeErrors] = useState<FilterRangeErrors | undefined>(undefined);
   const [refreshNonce, setRefreshNonce] = useState(0);
-  const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
+  const [selectedEvent, setSelectedEvent] = useState<EventItem | null>(null);
 
   const requestSeqRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
@@ -176,9 +176,12 @@ export function EventsPage() {
     );
   };
 
-  const selectedEvent = useMemo(
-    () => (selectedEventId && events ? events.find((e) => e.id === selectedEventId) ?? null : null),
-    [events, selectedEventId]
+  const activeSelectedEvent = useMemo(
+    () =>
+      selectedEvent
+        ? (events?.find((e) => e.id === selectedEvent.id) ?? selectedEvent)
+        : null,
+    [events, selectedEvent]
   );
 
   return (
@@ -271,16 +274,16 @@ export function EventsPage() {
               key={evt.id}
               event={evt}
               nowMs={nowMs}
-              onBook={(chosen) => setSelectedEventId(chosen.id)}
+              onBook={(chosen) => setSelectedEvent(chosen)}
             />
           ))}
         </div>
       ) : null}
 
       <BookingDialog
-        event={selectedEvent}
+        event={activeSelectedEvent}
         nowMs={nowMs}
-        onClose={() => setSelectedEventId(null)}
+        onClose={() => setSelectedEvent(null)}
         onBooked={handleBooked}
         onRefreshCatalogue={() => {
           setRefreshNonce((n) => n + 1);
