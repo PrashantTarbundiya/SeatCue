@@ -4,6 +4,7 @@ import { ApiError, UnknownOutcomeError } from '../../api/client.ts';
 import { useAuth } from '../../auth/AuthContext.tsx';
 import { Dialog } from '../../components/Dialog.tsx';
 import { FeedbackBanner } from '../../components/FeedbackBanner.tsx';
+import { copyTextToClipboard } from '../../lib/clipboard.ts';
 import { formatLocalDateTime, isEventUpcoming } from '../../lib/datetime.ts';
 import { computeTotalMinor, formatInrFromMinor } from '../../lib/money.ts';
 import { LIMITS, validatePositiveWholeNumber } from '../../lib/validation.ts';
@@ -31,15 +32,35 @@ export function BookingDialog({
   const [conflictError, setConflictError] = useState<string | null>(null);
   const [unknownOutcome, setUnknownOutcome] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<BookEventResponse | null>(null);
+  const [copiedReference, setCopiedReference] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const inFlightRef = useRef(false);
   const qtyInputRef = useRef<HTMLInputElement | null>(null);
+  const doneButtonRef = useRef<HTMLButtonElement | null>(null);
+  const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const qtyInputId = useId();
   const qtyErrId = useId();
   const lastEventIdRef = useRef<string | null>(null);
   const receiptRef = useRef<BookEventResponse | null>(null);
+  const prevReceiptRef = useRef<BookEventResponse | null>(null);
   receiptRef.current = receipt;
+
+  useEffect(() => {
+    return () => {
+      if (copyTimeoutRef.current !== null) {
+        globalThis.clearTimeout(copyTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    const hadReceipt = prevReceiptRef.current !== null;
+    prevReceiptRef.current = receipt;
+    if (!hadReceipt && receipt !== null) {
+      doneButtonRef.current?.focus();
+    }
+  }, [receipt]);
 
   useEffect(() => {
     const nextId = event?.id ?? null;
@@ -54,6 +75,7 @@ export function BookingDialog({
       setConflictError(null);
       setUnknownOutcome(null);
       setReceipt(null);
+      setCopiedReference(false);
       inFlightRef.current = false;
       setIsSubmitting(false);
     }
@@ -62,7 +84,27 @@ export function BookingDialog({
   const handleClose = () => {
     lastEventIdRef.current = null;
     setReceipt(null);
+    setCopiedReference(false);
     onClose();
+  };
+
+  const handleCopyReference = async (bookingId: string) => {
+    const copied = await copyTextToClipboard(bookingId);
+    if (copyTimeoutRef.current !== null) {
+      globalThis.clearTimeout(copyTimeoutRef.current);
+      copyTimeoutRef.current = null;
+    }
+    if (copied) {
+      setCopiedReference(true);
+      announce(`Copied booking reference ${bookingId}.`);
+      copyTimeoutRef.current = globalThis.setTimeout(() => {
+        setCopiedReference(false);
+        copyTimeoutRef.current = null;
+      }, 3000);
+    } else {
+      setCopiedReference(false);
+      announce('Unable to copy booking reference in this browser.');
+    }
   };
 
   const parsedQty = hasBadInput
@@ -190,6 +232,13 @@ export function BookingDialog({
           </dl>
 
           <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => void handleCopyReference(receipt.booking.id)}
+              className="sc-btn sc-btn-secondary"
+            >
+              {copiedReference ? 'Copied reference' : 'Copy reference'}
+            </button>
             <Link
               to="/bookings"
               onClick={handleClose}
@@ -198,6 +247,7 @@ export function BookingDialog({
               View My Bookings
             </Link>
             <button
+              ref={doneButtonRef}
               type="button"
               onClick={handleClose}
               className="sc-btn sc-btn-primary"
