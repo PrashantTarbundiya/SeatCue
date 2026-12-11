@@ -1,10 +1,11 @@
 import cors from 'cors';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
-import type { Pool, PoolClient } from 'pg';
+import type { Pool } from 'pg';
 import { loadAppConfig } from './config.js';
 import type { ClockFn } from './db/clock.js';
 import { getPool } from './db/pool.js';
+import type { TestHooks } from './domain/testHooks.js';
 import { createAuthMiddleware, requireAdmin } from './middleware/auth.js';
 import {
   createErrorHandler,
@@ -19,15 +20,11 @@ import {
 } from './routes/bookingRoutes.js';
 import { createEventRouter } from './routes/eventRoutes.js';
 
-export type { AppLogger };
+export type { AppLogger, TestHooks };
 
 export interface RateLimitConfig {
   windowMs: number;
   limit: number;
-}
-
-export interface TestHooks {
-  beforeSecondWrite?: (flow: 'book' | 'cancel', client: PoolClient) => Promise<void> | void;
 }
 
 export interface CreateAppOptions {
@@ -134,6 +131,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
       requireAuth,
       requireAdmin,
       clock: options.clock,
+      testHooks: options.testHooks,
       bookHandler: createBookEventHandler({
         pool,
         clock: options.clock,

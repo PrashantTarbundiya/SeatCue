@@ -1,6 +1,7 @@
 import { Router, type RequestHandler } from 'express';
 import type { Pool } from 'pg';
 import type { ClockFn } from '../db/clock.js';
+import type { TestHooks } from '../domain/testHooks.js';
 import {
   validateAddSeatsInput,
   validateCreateEventInput,
@@ -23,6 +24,7 @@ export interface EventRouterDeps {
   requireAuth: RequestHandler;
   requireAdmin: RequestHandler;
   clock?: ClockFn;
+  testHooks?: TestHooks;
   bookHandler: RequestHandler;
 }
 
@@ -54,7 +56,7 @@ export function createEventRouter(deps: EventRouterDeps): Router {
     deps.requireAdmin,
     asyncHandler(async (req, res) => {
       const input = validateCreateEventInput(req.body ?? {});
-      const result = await createEvent(deps.pool, input, deps.clock);
+      const result = await createEvent(deps.pool, input, deps.clock, deps.testHooks);
       res.status(201).json(result);
     })
   );
@@ -66,7 +68,13 @@ export function createEventRouter(deps: EventRouterDeps): Router {
     asyncHandler(async (req, res) => {
       const eventId = validateUuidParam(req.params.id, 'id');
       const input = validateUpdateEventInput(req.body ?? {});
-      const result = await updateEventDetails(deps.pool, eventId, input, deps.clock);
+      const result = await updateEventDetails(
+        deps.pool,
+        eventId,
+        input,
+        deps.clock,
+        deps.testHooks
+      );
       res.status(200).json(result);
     })
   );

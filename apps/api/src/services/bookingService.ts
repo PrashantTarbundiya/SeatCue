@@ -1,7 +1,8 @@
-import type { Pool, PoolClient } from 'pg';
+import type { Pool } from 'pg';
 import { sampleDbClock, type ClockFn } from '../db/clock.js';
 import { withTransaction } from '../db/pool.js';
 import { AppError } from '../domain/errors.js';
+import type { TestHooks } from '../domain/testHooks.js';
 import {
   calculateBookingTotalMinor,
   isEventUpcoming
@@ -18,10 +19,6 @@ import {
 } from '../repositories/bookingRepository.js';
 import { findEventByIdForUpdate } from '../repositories/eventRepository.js';
 
-export interface BookingTestHooks {
-  beforeSecondWrite?: (flow: 'book' | 'cancel', client: PoolClient) => Promise<void> | void;
-}
-
 export async function bookEventTickets(
   pool: Pool,
   params: {
@@ -29,7 +26,7 @@ export async function bookEventTickets(
     eventId: string;
     tickets: number;
     clock?: ClockFn;
-    testHooks?: BookingTestHooks;
+    testHooks?: TestHooks;
   }
 ): Promise<{ booking: BookingDto; seatsAvailable: number }> {
   return withTransaction(pool, async (client) => {
@@ -104,7 +101,7 @@ export async function cancelOwnBooking(
     userId: string;
     bookingId: string;
     clock?: ClockFn;
-    testHooks?: BookingTestHooks;
+    testHooks?: TestHooks;
   }
 ): Promise<{ booking: BookingDto; seatsAvailable: number }> {
   return withTransaction(pool, async (client) => {

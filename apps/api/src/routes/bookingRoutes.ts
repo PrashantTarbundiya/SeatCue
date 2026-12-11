@@ -4,17 +4,17 @@ import { validateBookEventInput, validateUuidParam } from '../domain/validation.
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import type { AuthenticatedRequest } from '../middleware/auth.js';
 import type { ClockFn } from '../db/clock.js';
+import type { TestHooks } from '../domain/testHooks.js';
 import {
   bookEventTickets,
   cancelOwnBooking,
-  getMyBookings,
-  type BookingTestHooks
+  getMyBookings
 } from '../services/bookingService.js';
 
 export interface BookingHandlersDeps {
   pool: Pool;
   clock?: ClockFn;
-  testHooks?: BookingTestHooks;
+  testHooks?: TestHooks;
 }
 
 export function createBookEventHandler(deps: BookingHandlersDeps): RequestHandler {
@@ -36,7 +36,7 @@ export function createBookingRouter(deps: {
   pool: Pool;
   requireAuth: RequestHandler;
   clock?: ClockFn;
-  testHooks?: BookingTestHooks;
+  testHooks?: TestHooks;
 }): Router {
   const router = Router();
 

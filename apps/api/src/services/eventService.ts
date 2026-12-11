@@ -2,6 +2,7 @@ import type { Pool } from 'pg';
 import { sampleDbClock, type ClockFn } from '../db/clock.js';
 import { withTransaction } from '../db/pool.js';
 import { AppError, validationError } from '../domain/errors.js';
+import type { TestHooks } from '../domain/testHooks.js';
 import {
   PG_INT_MAX,
   isEventUpcoming,
@@ -24,7 +25,8 @@ import {
 export async function createEvent(
   pool: Pool,
   input: CreateEventInput,
-  clock?: ClockFn
+  clock?: ClockFn,
+  testHooks?: TestHooks
 ): Promise<{ event: EventDto }> {
   return withTransaction(pool, async (client) => {
     const sampledNow = await sampleDbClock(client, clock);
@@ -32,6 +34,10 @@ export async function createEvent(
       throw validationError('Event start time must be in the future.', {
         startsAt: 'Event start time must be in the future.'
       });
+    }
+
+    if (testHooks?.beforeEventInsert) {
+      await testHooks.beforeEventInsert();
     }
 
     const event = await insertEvent(client, input);
@@ -62,7 +68,8 @@ export async function updateEventDetails(
   pool: Pool,
   eventId: string,
   input: UpdateEventInput,
-  clock?: ClockFn
+  clock?: ClockFn,
+  testHooks?: TestHooks
 ): Promise<{ event: EventDto }> {
   return withTransaction(pool, async (client) => {
     const existing = await findEventByIdForUpdate(client, eventId);
@@ -90,6 +97,10 @@ export async function updateEventDetails(
           'Start time cannot be changed once bookings exist.'
         );
       }
+    }
+
+    if (testHooks?.beforeEventUpdate) {
+      await testHooks.beforeEventUpdate();
     }
 
     const event = await updateEvent(client, eventId, input);
