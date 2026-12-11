@@ -19,14 +19,15 @@ SeatCue uses npm workspaces (`seatcue-event-booking`):
 | Path | Purpose |
 |---|---|
 | [`apps/api`](apps/api/package.json) | TypeScript + Express 4 + `pg` REST API exposing 11 `/api` routes plus `GET /health`, SQL migrations (`apps/api/migrations/`), Argon2id password hashing, HS256 JWT auth, Zod/domain validation, and unit + PostgreSQL integration/race tests. |
-| [`apps/web`](apps/web/package.json) | React 19 + TypeScript + Vite + Tailwind CSS v4 SPA with memory-only bearer auth (`AuthContext`), route guards, URL-synced five-filter catalogue, accessible focus-trapped dialogs, `Intl.NumberFormat('en-IN')` currency formatting, and Vitest + React Testing Library suites. |
+| [`apps/web`](apps/web/package.json) | React 19 + TypeScript + Vite + Tailwind CSS v4 SPA styled with the **Hallmark `Ink`** design system ([`tokens.css`](apps/web/src/tokens.css) `@theme static` OKLCH tokens, [`base.css`](apps/web/src/base.css) `layer(base)` rules, [`index.css`](apps/web/src/index.css) `.sc-*` primitives, `Epilogue` + `IBM Plex Mono` fonts in [`index.html`](apps/web/index.html)), memory-only bearer auth (`AuthContext`), route guards, URL-synced five-filter catalogue, accessible focus-trapped dialogs, `Intl.NumberFormat('en-IN')` currency formatting, and Vitest + React Testing Library suites. |
 | [`tests/e2e`](tests/e2e/playwright.config.ts) | Playwright Chromium full-stack browser tests against real PostgreSQL (`TEST_DATABASE_URL`), live Express API, and live Vite SPA covering the Midnight Quartet demo, API restart persistence, `U01–U12`, keyboard a11y, and desktop/mobile viewports. |
 | [`docs/plans`](docs/plans/00-START-HERE.md) | Scope, policy decisions, build roadmap, API contract, data integrity design, frontend plan, TDD/CI plan, submission rules, and 72-case test catalogue. |
 | [`prompts`](prompts/README.md) | Complete redacted AI coordinator and swarm board session logs (`JSONL`). |
 | [`reports`](reports/test-report.md) | Verified test report and populated 72-row `SeatCue-Test-Tracker.xlsx` evidence workbook. |
 
-### Security & Published Limits
+### Design System, Security & Published Limits
 
+- **UI design system (Hallmark `Ink`, Tailwind CSS v4):** Built around OKLCH tokens (`--color-paper`, `--color-paper-2`, `--color-ink`, `--color-muted`, `--color-rule`, `--color-accent`, `--color-focus`, semantic error/warning/success pairs) declared once in [`apps/web/src/tokens.css`](apps/web/src/tokens.css) (`@theme static` + `:root`), paired with [`apps/web/src/base.css`](apps/web/src/base.css) (`overflow-x: clip`, `prefers-reduced-motion`, tabular numerals, instant `:focus-visible` outlines) and [`apps/web/src/index.css`](apps/web/src/index.css) (`.sc-input`, `.sc-btn`, `.sc-card`, `.sc-well`, `.sc-tag`, `.sc-link`). Verified via Hallmark `sloplint --scope app --genre editorial --render --kept` (`0 FAIL`, `0 WARN`).
 - **Authentication & authorization:** Passwords are hashed with `argon2` (`argon2id`). JWTs are pinned to `HS256` with `JWT_ISSUER`, `JWT_AUDIENCE`, and `JWT_EXPIRES_IN_SECONDS` (`3600s` default). Protected routes reload the account `role` from PostgreSQL on every request. The React SPA stores the bearer token strictly in application memory (never `localStorage`, `sessionStorage`, or URLs); browser refresh requires a new login, and any protected `401` clears session state and redirects to `/login`.
 - **Transport & abuse protection:** `helmet()`, strict `CORS_ORIGIN`, independent `express-rate-limit` middleware on `POST /api/auth/register` and `POST /api/auth/login` (`429 RATE_LIMITED`), `express.json({ limit: '64kb' })` (`400 VALIDATION_ERROR` on malformed JSON, `413 PAYLOAD_TOO_LARGE` on oversized bodies), and safe `500 INTERNAL_ERROR` responses with a generated `requestId`.
 - **Published field limits & policy choices:** Documented in [`docs/plans/01-scope-and-decisions.md`](docs/plans/01-scope-and-decisions.md) (`email`: 1..254, `password`: 8..128, `code`: 1..32, `name`: 1..120, `venue`: 1..160, `ticketPriceMinor`: 0..1,000,000,000 paise, `capacity`: 0..2,147,483,647, `tickets`/`seats`: 1..2,147,483,647).
@@ -91,7 +92,7 @@ npm run test:e2e
 
 ## Screenshots
 
-All screenshots below were captured from the live SeatCue application running against PostgreSQL 16 via Playwright Chromium:
+All screenshots below were captured from the live Hallmark `Ink` SeatCue application running against PostgreSQL 16 via Playwright Chromium:
 
 | Workflow | Screenshot |
 |---|---|
@@ -107,30 +108,34 @@ All screenshots below were captured from the live SeatCue application running ag
 
 ### Tools Used
 
-- **Google Antigravity** (`gemini-4-hydrogen-xhigh` across coordinated agent roles: `coordinator`, `infra`, `api`, `web`, `verifier`, `fixer`, and `monitor`).
+- **Google Antigravity** (`gemini-4-hydrogen-xhigh` across coordinated agent roles: `coordinator`, `infra`, `api`, `web`, `verifier`, `fixer`, `designer`, `verifier-2`, and `monitor`).
+- **Hallmark (`nutlope/hallmark` v2.0.0)** design skill and automated `sloplint.mjs` / `theme.mjs` verification scripts installed globally (`~/.agents/skills/hallmark`).
 
 ### Specific Uses
 
 1. **M0 Repository & Infrastructure (`infra`):** Scaffolded npm workspaces, Docker Compose + WSL2 PostgreSQL 16 fallback setup, GitHub Actions CI, and wrote the failing M0 migration smoke test followed by `001_init.sql`, `pool.ts`, `migrate.ts`, and `seedAdmin.ts`.
 2. **M1–M4 Backend API (`api`):** Implemented domain validation, Argon2id + HS256 JWT auth, rate limiters, event CRUD + five-filter search, row-locked booking and owner-only cancellation transactions, and full Vitest + Supertest + multi-connection PostgreSQL concurrency tests (`A01–A08`, `E01–E10`, `S01–S08`, `B01–B08`, `C01–C07`, `X01–X07`) using Red -> Green TDD commits.
 3. **M5–M6 React SPA (`web`):** Built the typed in-memory API client, route guards, guest/attendee/admin pages, exact BigInt INR-paise and local day-boundary utilities, focus-trapped accessible dialogs, and 52 Vitest + React Testing Library unit/component tests (`U01–U12`).
-4. **Independent Verification, Bug Fixes & M7 Hand-in (`verifier`, `fixer`, `infra`):** Audited every API/UI invariant, built the live Playwright E2E suite (`tests/e2e/specs/`), inspected desktop and mobile screenshots, resolved all runtime/UX issues found in live testing, exported redacted session logs to [`prompts/`](prompts/README.md), and produced [`reports/test-report.md`](reports/test-report.md).
+4. **Independent Verification & Bug Fixes (`verifier`, `fixer`):** Audited every API/UI invariant, built the live Playwright E2E suite (`tests/e2e/specs/`), inspected desktop and mobile screenshots, and resolved all runtime/UX issues found in live testing.
+5. **Hallmark UI Polish & Re-Verification (`designer`, `verifier-2`):** Applied the Hallmark `Ink` Tailwind CSS v4 design system across `apps/web` (`tokens.css` `@theme static` + `:root` OKLCH palette, `base.css` `layer(base)`, `index.css` `.sc-*` primitives, `Epilogue` + `IBM Plex Mono` fonts in `index.html`), removed literal colors, stock utility palette sprawl, and copy em-dashes, verified `sloplint --scope app --genre editorial --render --kept` (`0 FAIL`, `0 WARN`), re-ran all unit/integration/E2E tests without changing any tests, and refreshed `docs/screenshots/`.
+6. **M7 Hand-in & Packaging (`infra`):** Exported redacted session logs to [`prompts/`](prompts/README.md), generated [`reports/test-report.md`](reports/test-report.md) and [`reports/SeatCue-Test-Tracker.xlsx`](reports/SeatCue-Test-Tracker.xlsx), and verified clean-clone reproducibility from `seatcue-event-booking.bundle`.
 
 ### What We Reviewed, Caught & Changed
 
 - **Git co-author spacing:** Early verification caught that Git's default `--cleanup=strip` collapses consecutive blank lines, turning `\n\n\nCo-authored-by:` into a single blank line. We amended the initial commit and enforced `--cleanup=verbatim` across every commit in the repository.
 - **WSL2 PostgreSQL persistence:** Because Docker Desktop could not start without elevated privileges on this Windows host, we fell back to WSL2 Ubuntu PostgreSQL 16 and caught that Windows auto-stops idle WSL2 distros shortly after short `wsl.exe` commands exit; we added a keepalive pattern and documented it in [`docs/database-setup.md`](docs/database-setup.md).
-- **Live Playwright & code-audit defects fixed before hand-in:**
+- **Live Playwright & code-audit defects fixed before Hallmark polish:**
   1. Moved `setCachedEvents` / `setCachedBookings` out of `setEvents` / `setBookings` updater callbacks in `EventsPage`, `BookingsPage`, and `AdminEventsPage` to eliminate React's `Cannot update a component (AuthProvider) while rendering a different component` error.
   2. Updated `<GuestOnly>` to honor safe internal `location.state.from` return paths while suppressing return-path capture on manual sign-out so a subsequent user does not inherit the previous user's route.
   3. Cleared stale `sessionNotice` during `Register -> Login` handoff so the account-created banner is not overwritten by `"You have been signed out."`.
   4. Snapshotted the event summary in `BookingDialog` / `EventsPage` so a confirmed receipt remains readable even if a post-booking refresh removes the event from upcoming/filtered results.
   5. Preserved sub-minute `startsAt` instants when admins edit price without changing date/time (`EVENT_START_LOCKED` parity), aligned web `EMAIL_PATTERN` with the API, and added `validity.badInput` handling on `capacity`.
   6. Added explicit `413 PAYLOAD_TOO_LARGE` JSON error handling in `apps/api/src/middleware/errorHandler.ts`, bound Vite `host: true` for Node 22 IPv4/IPv6 compatibility, and added `E2E_BASE_URL` / `E2E_API_URL` to `.github/workflows/ci.yml`.
+- **Hallmark `sloplint` findings resolved:** Live render + static auditing against `/login` initially flagged `3 FAIL` (`40` low-contrast input border `1.49:1`, `48` hardcoded `bg-[#f7f5f0]`, `67` uppercase 14px input), `1 REFLEX` (`26b` missing `:active`), and `22 WARN` (`70`, `74`, `F2`). Consolidating everything into `tokens.css`, `base.css`, and `.sc-*` classes resolved all `FAIL` and `WARN` findings (`0 FAIL, 0 WARN, 3 WAIVED, 1 DISMISSED` across 32 files while keeping `15/15` fields, `50/50` handlers, `4/4` test hooks, and 100% passing Web/E2E suites).
 
 ### Reflection
 
-AI-assisted multi-agent execution accelerated Red-Green-Refactor test authoring and exhaustive concurrency/edge-case coverage, while separating an independent `verifier` from the `api`/`web` authors caught subtle cross-component React runtime warnings, routing edge cases, and Windows host binding quirks that unit tests with mocked fetch had missed. Reviewing live browser runs, real PostgreSQL race barriers, and raw git commit metadata remained essential to proving correctness.
+AI-assisted multi-agent execution accelerated Red-Green-Refactor test authoring and exhaustive concurrency/edge-case coverage, while separating independent verifiers (`verifier`, `verifier-2`) and running `sloplint --render` caught subtle cross-component React runtime warnings, routing edge cases, contrast failures, and Windows host binding quirks that mocked unit tests had missed. Reviewing live browser runs, real PostgreSQL race barriers, rendered screenshots, and raw git commit metadata remained essential to proving correctness.
 
 Complete session exports are preserved in [`prompts/`](prompts/README.md) ([`coordinator-session.jsonl`](prompts/coordinator-session.jsonl) and [`swarm-board.jsonl`](prompts/swarm-board.jsonl)).
 
