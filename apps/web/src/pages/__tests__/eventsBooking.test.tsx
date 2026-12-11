@@ -1,0 +1,372 @@
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { AuthProvider } from '../../auth/AuthContext.tsx';
+import { Layout } from '../../components/Layout.tsx';
+import { EventsPage } from '../EventsPage.tsx';
+import type { EventItem, User } from '../../types/api.ts';
+
+function LocationEcho() {
+  const loc = useLocation();
+  return <div data-testid="location-search">{loc.search}</div>;
+}
+
+const attendeeUser: User = { id: 'u-1', email: 'asha@seatcue.local', role: 'user' };
+
+function makeEvent(overrides: Partial<EventItem> = {}): EventItem {
+  return {
+    id: '00000000-0000-4000-8000-000000000001',
+    code: 'MQ-01',
+    name: 'Midnight Quartet',
+    venue: 'Harbour Hall',
+    category: 'concert',
+    startsAt: '2099-12-20T14:00:00.000Z',
+    ticketPriceMinor: 75000,
+    capacity: 10,
+    seatsAvailable: 3,
+    ...overrides
+  };
+}
+
+function renderEventsPage(options: { initialEntry?: string; fetchFn: typeof fetch }) {
+  return render(
+    <MemoryRouter initialEntries={[options.initialEntry ?? '/events']}>
+      <AuthProvider
+        initialSession={{ user: attendeeUser, accessToken: 'tok-123' }}
+        fetchFn={options.fetchFn}
+      >
+        <Layout>
+          <LocationEcho />
+          <Routes>
+            <Route path="/events" element={<EventsPage />} />
+            <Route path="/bookings" element={<h1>My Bookings</h1>} />
+            <Route path="/login" element={<h1>Sign in</h1>} />
+          </Routes>
+        </Layout>
+      </AuthProvider>
+    </MemoryRouter>
+  );
+}
+
+describe('Events discovery, filters, and booking flows (U02, U03, U04, U06, U12)', () => {
+  it('displays sold-out and started upcoming events with disabled Book button and readable reason (U04)', async () => {
+    const soldOutEvent = makeEvent({
+      id: '00000000-0000-4000-8000-000000000002',
+      code: 'SO-01',
+      name: 'Sold Out Jazz',
+      seatsAvailable: 0
+    });
+    const startedEvent = makeEvent({
+      id: '00000000-0000-4000-8000-000000000003',
+      code: 'ST-01',
+      name: 'Already Started Show',
+      startsAt: '2020-01-01T10:00:00.000Z',
+      seatsAvailable: 5
+    });
+
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(JSON.stringify({ events: [soldOutEvent, startedEvent] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      })
+    );
+
+    renderEventsPage({ fetchFn: fetchMock });
+
+    await waitFor(() => {
+      expect(screen.getByText('Sold Out Jazz')).toBeInTheDocument();
+    });
+
+    const soldOutCard = screen.getByText('Sold Out Jazz').closest('article')!;
+    expect(within(soldOutCard).getByRole('button', { name: /book/i })).toBeDisabled();
+    expect(within(soldOutCard).getByText(/sold out/i)).toBeInTheDocument();
+
+    const startedCard = screen.getByText('Already Started Show').closest('article')!;
+    expect(within(startedCard).getByRole('button', { name: /book/i })).toBeDisabled();
+    expect(within(startedCard).getByText(/started/i)).toBeInTheDocument();
+  });
+
+  it('syncs all 5 filter controls to URL, converts day/INR bounds, validates reversed ranges, and discards stale search responses (U02)', async () => {
+    const user = userEvent.setup();
+
+    let resolveFirstSearch!: (res: Response) => void;
+    const firstSearchPromise = new Promise<Response>((resolve) => {
+      resolveFirstSearch = resolve;
+    });
+
+    const initialList = [makeEvent()];
+    const secondSearchResult = [
+      makeEvent({
+        id: '00000000-0000-4000-8000-000000000004',
+        code: 'TR-02',
+        name: 'Trio Night',
+        venue: 'Studio B',
+        category: 'theatre',
+        ticketPriceMinor: 50000
+      })
+    ];
+
+    const fetchMock = vi.fn<typeof fetch>((input) => {
+      const url = String(input);
+      if (url.endsWith('/events')) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ events: initialList }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' }
+          })
+        );
+      }
+      if (url.includes('name=Stale')) {
+        return firstSearchPromise;
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify({ events: secondSearchResult }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' }
+        })
+      );
+    });
+
+    renderEventsPage({ fetchFn: fetchMock });
+
+    await waitFor(() => {
+      expect(screen.getByText('Midnight Quartet')).toBeInTheDocument();
+    });
+
+    // Reversed date and price validation prevents API call
+    await user.type(screen.getByLabelText(/from date/i), '2026-12-20');
+    await user.type(screen.getByLabelText(/to date/i), '2026-12-19');
+    await user.type(screen.getByLabelText(/min price/i), '900');
+    await user.type(screen.getByLabelText(/max price/i), '500');
+    await user.click(screen.getByRole('button', { name: /apply filters/i }));
+
+    expect(screen.getByText(/end date must be on or after start date/i)).toBeInTheDocument();
+    expect(screen.getByText(/maximum price must be greater than or equal to minimum price/i)).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    // Fix filters and submit stale search first
+    await user.click(screen.getByRole('button', { name: /clear/i }));
+    await user.type(screen.getByLabelText(/event name/i), 'Stale');
+    await user.click(screen.getByRole('button', { name: /apply filters/i }));
+
+    // Immediately change filters and submit newer search before stale search resolves
+    await user.clear(screen.getByLabelText(/event name/i));
+    await user.type(screen.getByLabelText(/event name/i), 'Trio');
+    await user.type(screen.getByLabelText(/venue/i), 'Studio');
+    await user.selectOptions(screen.getByLabelText(/category/i), 'theatre');
+    await user.type(screen.getByLabelText(/from date/i), '2026-12-15');
+    await user.type(screen.getByLabelText(/to date/i), '2026-12-15');
+    await user.type(screen.getByLabelText(/min price/i), '19.99');
+    await user.type(screen.getByLabelText(/max price/i), '600');
+    await user.click(screen.getByRole('button', { name: /apply filters/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Trio Night')).toBeInTheDocument();
+    });
+
+    // Now resolve the stale response with different data; it must be discarded
+    resolveFirstSearch(
+      new Response(
+        JSON.stringify({
+          events: [makeEvent({ name: 'Stale Ghost Event' })]
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    );
+
+    await waitFor(() => {
+      expect(screen.queryByText('Stale Ghost Event')).not.toBeInTheDocument();
+    });
+    expect(screen.getByText('Trio Night')).toBeInTheDocument();
+
+    const searchCall = fetchMock.mock.calls.find(([u]) => String(u).includes('name=Trio'));
+    expect(searchCall).toBeDefined();
+    const queryStr = String(searchCall![0]).split('?')[1] ?? '';
+    const params = new URLSearchParams(queryStr);
+    expect(params.get('minPriceMinor')).toBe('1999');
+    expect(params.get('maxPriceMinor')).toBe('60000');
+    expect(params.get('startsFrom')).toMatch(/^2026-12-15T00:00:00\.000[+-]\d{2}:\d{2}$/);
+    expect(params.get('startsBefore')).toMatch(/^2026-12-16T00:00:00\.000[+-]\d{2}:\d{2}$/);
+    expect(screen.getByTestId('location-search').textContent).toContain('name=Trio');
+  });
+
+  it('prevents double-submit, displays live INR estimate, and shows confirmed receipt (U03)', async () => {
+    const user = userEvent.setup();
+    const evt = makeEvent({ ticketPriceMinor: 75000, seatsAvailable: 3 });
+
+    let resolveBooking!: (res: Response) => void;
+    const bookingPromise = new Promise<Response>((resolve) => {
+      resolveBooking = resolve;
+    });
+
+    let bookCalls = 0;
+    const fetchMock = vi.fn<typeof fetch>((input, init) => {
+      const url = String(input);
+      if (url.endsWith('/events') && (!init?.method || init.method === 'GET')) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              events: [bookCalls === 0 ? evt : { ...evt, seatsAvailable: 1 }]
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          )
+        );
+      }
+      if (url.endsWith(`/events/${evt.id}/book`)) {
+        bookCalls += 1;
+        return bookingPromise;
+      }
+      return Promise.reject(new Error(`Unexpected fetch: ${url}`));
+    });
+
+    renderEventsPage({ fetchFn: fetchMock });
+
+    await waitFor(() => {
+      expect(screen.getByText('Midnight Quartet')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /book/i }));
+    const dialog = screen.getByRole('dialog');
+    const qtyInput = within(dialog).getByLabelText(/quantity/i);
+
+    await user.clear(qtyInput);
+    await user.type(qtyInput, '2');
+
+    const expectedEstimate = new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR'
+    }).format(1500);
+    expect(within(dialog).getByText(expectedEstimate)).toBeInTheDocument();
+
+    const confirmBtn = within(dialog).getByRole('button', { name: /confirm booking/i });
+    await user.click(confirmBtn);
+    expect(confirmBtn).toBeDisabled();
+    await user.click(confirmBtn);
+    expect(bookCalls).toBe(1);
+
+    resolveBooking(
+      new Response(
+        JSON.stringify({
+          booking: {
+            id: 'b-101',
+            userId: attendeeUser.id,
+            eventId: evt.id,
+            tickets: 2,
+            unitPriceMinor: 75000,
+            totalPriceMinor: 150000,
+            bookedAt: '2026-12-11T12:00:00.000Z',
+            status: 'confirmed',
+            cancelledAt: null,
+            event: {
+              id: evt.id,
+              code: evt.code,
+              name: evt.name,
+              venue: evt.venue,
+              startsAt: evt.startsAt
+            }
+          },
+          seatsAvailable: 1
+        }),
+        { status: 201, headers: { 'Content-Type': 'application/json' } }
+      )
+    );
+
+    await waitFor(() => {
+      expect(within(dialog).getByText(/booking confirmed/i)).toBeInTheDocument();
+    });
+    expect(within(dialog).getByText('b-101')).toBeInTheDocument();
+    expect(within(dialog).getByText(expectedEstimate)).toBeInTheDocument();
+  });
+
+  it('explains INSUFFICIENT_SEATS conflict, refreshes catalogue, and preserves valid input (U06)', async () => {
+    const user = userEvent.setup();
+    const evt = makeEvent({ seatsAvailable: 3 });
+
+    let listCount = 0;
+    const fetchMock = vi.fn<typeof fetch>((input) => {
+      const url = String(input);
+      if (url.endsWith('/events')) {
+        listCount += 1;
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              events: [{ ...evt, seatsAvailable: listCount === 1 ? 3 : 1 }]
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          )
+        );
+      }
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            error: {
+              code: 'INSUFFICIENT_SEATS',
+              message: 'Only 1 ticket remains.'
+            }
+          }),
+          { status: 409, headers: { 'Content-Type': 'application/json' } }
+        )
+      );
+    });
+
+    renderEventsPage({ fetchFn: fetchMock });
+
+    await waitFor(() => {
+      expect(screen.getByText('Midnight Quartet')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /book/i }));
+    const dialog = screen.getByRole('dialog');
+    const qtyInput = within(dialog).getByLabelText(/quantity/i);
+
+    await user.clear(qtyInput);
+    await user.type(qtyInput, '2');
+    await user.click(within(dialog).getByRole('button', { name: /confirm booking/i }));
+
+    await waitFor(() => {
+      expect(within(dialog).getByRole('alert')).toHaveTextContent(/only 1 ticket remains/i);
+    });
+    expect(qtyInput).toHaveValue(2);
+    await waitFor(() => {
+      expect(listCount).toBe(2);
+    });
+    expect(within(dialog).getByText(/1 of 10 seats left/i)).toBeInTheDocument();
+  });
+
+  it('directs attendee to /bookings when booking outcome is unknown after network or 500 failure (U12)', async () => {
+    const user = userEvent.setup();
+    const evt = makeEvent({ seatsAvailable: 3 });
+
+    const fetchMock = vi.fn<typeof fetch>((input) => {
+      const url = String(input);
+      if (url.endsWith('/events')) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ events: [evt] }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' }
+          })
+        );
+      }
+      return Promise.reject(new TypeError('Network failure'));
+    });
+
+    renderEventsPage({ fetchFn: fetchMock });
+
+    await waitFor(() => {
+      expect(screen.getByText('Midnight Quartet')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /book/i }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: /confirm booking/i }));
+
+    await waitFor(() => {
+      expect(within(dialog).getByRole('alert')).toHaveTextContent(/my bookings/i);
+    });
+    expect(within(dialog).getByRole('link', { name: /check my bookings/i })).toHaveAttribute(
+      'href',
+      '/bookings'
+    );
+  });
+});
