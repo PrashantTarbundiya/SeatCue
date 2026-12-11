@@ -68,7 +68,14 @@ describe('App routing, 404, and accessible dialog keyboard/focus lifecycle (U10)
     bookButton.focus();
     await user.click(bookButton);
 
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toBeInTheDocument();
+
+    // Verify Tab focus trapping stays inside dialog
+    for (let i = 0; i < 6; i += 1) {
+      await user.tab();
+      expect(dialog.contains(document.activeElement)).toBe(true);
+    }
 
     await user.keyboard('{Escape}');
     await waitFor(() => {

@@ -215,7 +215,9 @@ describe('Admin events catalogue, create, edit, add-seats and delete flows (U07,
     // Delete -> EVENT_HAS_BOOKINGS keeps event visible with conflict message
     await user.click(screen.getByRole('button', { name: /delete/i }));
     const deleteDialog = screen.getByRole('dialog');
-    expect(within(deleteDialog).getByText(/Midnight Quartet/)).toBeInTheDocument();
+    expect(
+      within(deleteDialog).getByRole('heading', { name: /delete midnight quartet/i })
+    ).toBeInTheDocument();
     await user.click(within(deleteDialog).getByRole('button', { name: /confirm delete/i }));
 
     await waitFor(() => {
@@ -223,5 +225,74 @@ describe('Admin events catalogue, create, edit, add-seats and delete flows (U07,
     });
     await user.click(within(deleteDialog).getByRole('button', { name: /cancel/i }));
     expect(screen.getByText('Midnight Quartet')).toBeInTheDocument();
+  });
+
+  it('creates an event with 0 capacity and 0 price', async () => {
+    const user = userEvent.setup();
+    const createdEvent = makeEvent({
+      id: '00000000-0000-4000-8000-000000000099',
+      code: 'FREE-01',
+      name: 'Open Rehearsal',
+      venue: 'Chamber Room',
+      category: 'other',
+      ticketPriceMinor: 0,
+      capacity: 0,
+      seatsAvailable: 0
+    });
+
+    const fetchMock = vi.fn<typeof fetch>((input, init) => {
+      const url = String(input);
+      if (url.endsWith('/events') && init?.method === 'POST') {
+        return Promise.resolve(
+          new Response(JSON.stringify({ event: createdEvent }), {
+            status: 201,
+            headers: { 'Content-Type': 'application/json' }
+          })
+        );
+      }
+      if (url.endsWith('/events')) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ events: [createdEvent] }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' }
+          })
+        );
+      }
+      return Promise.reject(new Error(`Unexpected request: ${url}`));
+    });
+
+    renderAdminApp('/admin/events/new', fetchMock);
+
+    await user.type(screen.getByLabelText(/event code/i), 'free-01');
+    await user.selectOptions(screen.getByLabelText(/category/i), 'other');
+    await user.type(screen.getByLabelText(/event name/i), 'Open Rehearsal');
+    await user.type(screen.getByLabelText(/venue/i), 'Chamber Room');
+    await user.type(screen.getByLabelText(/start date and time/i), '2099-12-25T18:00');
+    await user.type(screen.getByLabelText(/ticket price/i), '0');
+    await user.type(screen.getByLabelText(/starting capacity/i), '0');
+    await user.click(screen.getByRole('button', { name: /create event/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: /manage events/i })).toBeInTheDocument();
+    });
+    await waitFor(() => {
+      expect(screen.getByText('Open Rehearsal')).toBeInTheDocument();
+    });
+  });
+
+  it('shows unavailable state when edit event ID is not in catalogue', async () => {
+    const fetchMock = vi.fn<typeof fetch>(() =>
+      Promise.resolve(
+        new Response(JSON.stringify({ events: [] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' }
+        })
+      )
+    );
+
+    renderAdminApp('/admin/events/00000000-0000-4000-8000-000000000404/edit', fetchMock);
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(/unavailable/i);
+    });
   });
 });
