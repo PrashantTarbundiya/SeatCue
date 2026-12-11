@@ -1,17 +1,21 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { AuthProvider } from '../../auth/AuthContext.tsx';
+import { AuthProvider, type AuthSession } from '../../auth/AuthContext.tsx';
 import { GuestOnly, RequireAuth } from '../../auth/RouteGuards.tsx';
 import { Layout } from '../../components/Layout.tsx';
 import { RegisterPage } from '../RegisterPage.tsx';
 import { LoginPage } from '../LoginPage.tsx';
 
-function renderAuthFlow(initialPath: string, fetchFn?: typeof fetch) {
+function renderAuthFlow(
+  initialPath: string,
+  fetchFn?: typeof fetch,
+  initialSession: AuthSession | null = null
+) {
   return render(
     <MemoryRouter initialEntries={[initialPath]}>
-      <AuthProvider fetchFn={fetchFn}>
+      <AuthProvider fetchFn={fetchFn} initialSession={initialSession}>
         <Layout>
           <Routes>
             <Route
@@ -118,5 +122,56 @@ describe('Register and Login pages (U01)', () => {
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: 'Upcoming events' })).toBeInTheDocument();
     });
+  });
+
+  it('displays Account created notice instead of stale sign-out sessionNotice after Sign out -> Register -> Login', async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          user: { id: 'u-2', email: 'second@seatcue.local', role: 'user' }
+        }),
+        { status: 201, headers: { 'Content-Type': 'application/json' } }
+      )
+    );
+
+    renderAuthFlow(
+      '/events',
+      fetchMock,
+      {
+        user: { id: 'u-1', email: 'asha@seatcue.local', role: 'user' },
+        accessToken: 'tok-user'
+      }
+    );
+
+    await user.click(screen.getByRole('button', { name: /sign out/i }));
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: /sign in to seatcue/i })).toBeInTheDocument();
+    });
+    expect(screen.getByRole('status')).toHaveTextContent(/you have been signed out/i);
+
+    await user.click(
+      within(screen.getByRole('navigation', { name: 'Primary' })).getByRole('link', {
+        name: /^register$/i
+      })
+    );
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: /create an attendee account/i })).toBeInTheDocument();
+    });
+
+    await user.type(screen.getByLabelText(/email address/i), 'second@seatcue.local');
+    await user.type(screen.getByLabelText(/password/i), 'StrongPass123!');
+    await user.click(screen.getByRole('button', { name: /create account/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: /sign in to seatcue/i })).toBeInTheDocument();
+    });
+    // Allow passive effects (useEffect) on LoginPage mount to flush before asserting final notice
+    await new Promise((resolve) => setTimeout(resolve, 25));
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      /account created\. sign in with your new credentials\./i
+    );
+    expect(screen.getByRole('status')).not.toHaveTextContent(/signed out/i);
   });
 });
