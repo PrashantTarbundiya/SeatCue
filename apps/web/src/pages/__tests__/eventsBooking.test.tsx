@@ -80,11 +80,11 @@ describe('Events discovery, filters, and booking flows (U02, U03, U04, U06, U12)
 
     const soldOutCard = screen.getByText('Sold Out Jazz').closest('article')!;
     expect(within(soldOutCard).getByRole('button', { name: /book/i })).toBeDisabled();
-    expect(within(soldOutCard).getByText(/sold out/i)).toBeInTheDocument();
+    expect(within(soldOutCard).getByText(/sold out — 0 seats remaining/i)).toBeInTheDocument();
 
     const startedCard = screen.getByText('Already Started Show').closest('article')!;
     expect(within(startedCard).getByRole('button', { name: /book/i })).toBeDisabled();
-    expect(within(startedCard).getByText(/started/i)).toBeInTheDocument();
+    expect(within(startedCard).getByText(/booking closed — this event has started/i)).toBeInTheDocument();
   });
 
   it('syncs all 5 filter controls to URL, converts day/INR bounds, validates reversed ranges, and discards stale search responses (U02)', async () => {
