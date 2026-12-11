@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { ApiError, UnknownOutcomeError, createApiClient } from '../client.ts';
+import { ApiError, UnknownOutcomeError, createApiClient, resolveBaseUrl } from '../client.ts';
 
 describe('API client', () => {
   beforeEach(() => {
@@ -145,6 +145,7 @@ describe('API client', () => {
     );
 
     vi.stubEnv('VITE_API_URL', '');
+    expect(resolveBaseUrl()).toBe('http://localhost:4000/api');
     await createApiClient({ fetchFn: fetchMock, getAccessToken: () => 'tok' }).listEvents();
     expect(fetchMock.mock.calls[0]?.[0]).toBe('http://localhost:4000/api/events');
 

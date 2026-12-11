@@ -62,8 +62,9 @@ export interface ApiClient {
 
 const DEFAULT_TIMEOUT_MS = 15_000;
 
-function resolveBaseUrl(configured?: string): string {
-  const raw = configured ?? (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:4000/api';
+export function resolveBaseUrl(configured?: string): string {
+  const envUrl = import.meta.env.VITE_API_URL as string | undefined;
+  const raw = (configured ?? envUrl)?.trim() || 'http://localhost:4000/api';
   return raw.replace(/\/+$/, '');
 }
 
