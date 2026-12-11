@@ -1,8 +1,8 @@
 # SeatCue Verification & Test Report
 
-- **Tested Revision:** `90674bdb25bb43617626b032ce90bcf92d84d983` (`docs(submission): publish field limits, redacted AI prompts, and README`)
-- **Application Tip Verified:** `3ea8005` (code/tests) + `aa8073b` (screenshots) + `90674bd` (docs/prompts/README; no application code modified after `3ea8005`)
-- **Run Date:** `2026-12-11` (`17:17` IST / `11:47` UTC)
+- **Tested Revision:** `699c15e1eab37075a6dbe85f4a35193433d06090` (`docs(submission): update README and AI prompt logs after Hallmark UI redesign`)
+- **Application & UI Tip Verified:** `3ea8005` (backend + SPA bug fixes) -> `e7ab272` (Hallmark `Ink` Tailwind v4 redesign) -> `8f42682` (refreshed screenshots) -> `699c15e` (updated README & prompts; no code changes after `e7ab272`)
+- **Run Date:** `2026-12-11` (`17:54` IST / `12:24` UTC)
 - **Environment:**
   - OS: Windows (`11`) + WSL2 Ubuntu (`24.04.1 LTS`)
   - Runtime: Node.js `v22.12.0`, npm `10.9.3`
@@ -10,22 +10,20 @@
   - Browser: Playwright `@playwright/test@1.66.0`, Chromium `v1259` (`Chrome for Testing 160.0.8195.19`)
 - **CI Workflow:** [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) (configured for `ubuntu-latest` with PostgreSQL 16 service container, `npm ci`, isolated `seatcue_ci_test`, migrations, seed, lint, typecheck, unit, integration, build, and Playwright Chromium E2E; not triggered on GitHub yet prior to repo/bundle submission)
 
-## Automated Verification Results (`90674bd`)
+## Automated Verification Results (`699c15e`)
 
 | Check | Command | Outcome | Observed Summary |
 |---|---|---|---|
-| Dev DB migration | `npm run db:migrate` | Passed | `Migrations (dev) complete: applied=[], skipped=[001_init.sql]` (idempotent after initial `001_init.sql` apply) |
-| Test DB migration | `npm run db:migrate:test` | Passed | `Migrations (test) complete: applied=[], skipped=[001_init.sql]` |
-| Admin seed | `npm run db:seed` | Passed | `Seeded admin account: admin@seatcue.local (id=1fe17e8c-7402-4b04-a7bf-3453bebf58ae, created=false)` |
 | Lint | `npm run lint` | Passed | `@seatcue/api` and `@seatcue/web` `eslint .` exited `0` (0 errors, 0 warnings) |
 | Typecheck | `npm run typecheck` | Passed | `tsc -p tsconfig.typecheck.json --noEmit` (`api`) and `tsc -p tsconfig.json --noEmit` (`web`) exited `0` |
-| API unit tests | `npm run test:unit -w apps/api` | Passed | `1` file, `7` tests passed, `0` skipped (`477ms`) — `apps/api/tests/unit/validation.test.ts` |
-| Web unit/component tests | `npm run test:unit -w apps/web` | Passed | `10` files, `52` tests passed, `0` skipped (`13.62s`) — Vitest + React Testing Library + jsdom |
-| API integration & race tests | `npm run test:integration` | Passed | `6` files, `33` tests passed, `0` skipped (`21.96s`) against `TEST_DATABASE_URL` (`seatcue_test`) |
-| Production build | `npm run build` | Passed | `tsc` (`api`) + `vite build` (`web`, 68 modules, `dist/index.html 0.42 kB`, `CSS 23.17 kB`, `JS 351.99 kB` in `1.52s`) |
-| Playwright Chromium E2E | `npm run test:e2e` | Passed | `3` spec files, `6` tests passed, `0` skipped (`25.7s`) against live PostgreSQL + Express API + Vite SPA |
+| API unit tests | `npm run test:unit -w apps/api` | Passed | `1` file, `7` tests passed, `0` skipped (`481ms`) — `apps/api/tests/unit/validation.test.ts` |
+| Web unit/component tests | `npm run test:unit -w apps/web` | Passed | `10` files, `52` tests passed, `0` skipped (`12.86s`) — Vitest + React Testing Library + jsdom |
+| API integration & race tests | `npm run test:integration` | Passed | `6` files, `33` tests passed, `0` skipped (`20.04s`) against `TEST_DATABASE_URL` (`seatcue_test`) |
+| Production build | `npm run build` | Passed | `tsc` (`api`) + `vite build` (`web`, 68 modules, `dist/index.html 0.90 kB`, `CSS 28.63 kB`, `JS 338.00 kB` in `1.45s`) |
+| Playwright Chromium E2E | `npm run test:e2e` | Passed | `3` spec files, `6` tests passed, `0` skipped (`26.4s`) against live PostgreSQL + Express API + Vite SPA |
+| Hallmark UI Audit (`verifier-2` on `e7ab272`) | `sloplint.mjs apps/web/src --scope app --genre editorial --render --kept --url http://127.0.0.1:5173/login` | Passed | `0 FAIL`, `0 WARN`, `3 WAIVED` (22 zero-chroma Ink neutrals), `1 DISMISSED` (70 real API request) across `32` files; `15/15` fields, `50/50` handlers, `4/4` test hooks preserved |
 
-**Automated Totals on `90674bd`:** `98` tests passed (`7` API unit + `52` Web unit/component + `33` API integration/concurrency + `6` Playwright E2E), `0` failed, `0` skipped. Coverage percentage was not collected separately; high-risk branches (auth/RBAC, rate limits, search bounds, inventory locking, `BigInt` overflow, concurrent barriers, forced rollback, `413`/`400` error handling, and React error recovery) are covered directly by named tests.
+**Automated Totals on `699c15e`:** `98` tests passed (`7` API unit + `52` Web unit/component + `33` API integration/concurrency + `6` Playwright E2E), `0` failed, `0` skipped. Coverage percentage was not collected separately; high-risk branches (auth/RBAC, rate limits, search bounds, inventory locking, `BigInt` overflow, concurrent barriers, forced rollback, `413`/`400` error handling, and React error recovery) are covered directly by named tests.
 
 ### Suite Breakdown
 
@@ -47,11 +45,11 @@
 ## Manual & Submission Checklist Summary
 
 - **`P01` (Fresh repository & commit timing):** Passed — initialized fresh `main` at `ea4a2a0` on `2026-12-11` after receiving assessment plan pack.
-- **`D01` (TDD progression):** Passed — verified across git history (`ea4a2a0`..`90674bd`, 44 commits) with Red test commits preceding Green implementation commits.
-- **`D02` (AI co-author trailers):** Passed — verified programmatically across all 44 commits (`git log --pretty=%B`) with exact `\n\n\nCo-authored-by: Google Antigravity <antigravity@users.noreply.github.com>` trailer.
-- **`D03` (`prompts/` export):** Passed — full 204-line coordinator transcript and 33-line swarm board exported as valid redacted JSONL under [`prompts/`](../prompts/README.md).
-- **`D04` (`README.md` & `My AI Usage`):** Passed — authored with overview, setup commands, screenshots, and `## My AI Usage` reflection.
-- **`D05` (Screenshots & report):** Passed — 7 verified screenshots committed in [`docs/screenshots/`](../docs/screenshots/) and this report + [`SeatCue-Test-Tracker.xlsx`](SeatCue-Test-Tracker.xlsx) recorded against `90674bd`.
+- **`D01` (TDD progression):** Passed — verified across git history (`ea4a2a0`..`699c15e`) with Red test commits preceding Green implementation and bug-fix commits.
+- **`D02` (AI co-author trailers):** Passed — verified programmatically across all commits (`git log --pretty=%B`) with exact `\n\n\nCo-authored-by: Google Antigravity <antigravity@users.noreply.github.com>` trailer.
+- **`D03` (`prompts/` export):** Passed — full 269-line coordinator transcript and 45-line swarm board exported as valid redacted JSONL under [`prompts/`](../prompts/README.md).
+- **`D04` (`README.md` & `My AI Usage`):** Passed — authored with overview, Hallmark `Ink` design system details, verified setup commands, screenshots, and `## My AI Usage` reflection.
+- **`D05` (Screenshots & report):** Passed — 7 refreshed Hallmark `Ink` screenshots committed in [`docs/screenshots/`](../docs/screenshots/) (`8f42682`) and this report + [`SeatCue-Test-Tracker.xlsx`](SeatCue-Test-Tracker.xlsx) recorded against `699c15e`.
 - **`U10` & `U11` (Accessibility & viewports):** Verified automatically in Playwright (`admin-rbac-a11y-viewports.spec.ts`) and visually inspected across desktop (`1280x800`) and mobile (`375x812`) screenshots with zero console/page errors and zero horizontal overflow (`scrollWidth <= innerWidth`).
 - **`P03`, `P04`, `D07` (Final tip verification, bundle & clean clone):** Executed immediately after committing `reports/` on the final repository tip commit.
 - **`D06` (Interview rehearsal):** Manual candidate walkthrough ahead of submission.
@@ -74,8 +72,8 @@
 | C02–C07 | M4 | Integration | Passed | `apps/api/tests/cancellation.integration.test.ts` (3 tests) |
 | X01–X07 | M4 | Integration | Passed | `apps/api/tests/concurrency.integration.test.ts` (7 tests) |
 | U01–U09, U12 | M5–M6 | Component & Browser | Passed | `apps/web/src/**/__tests__/*` (52 tests) + `tests/e2e/specs/*.spec.ts` (6 tests) |
-| U10–U11 | M6 | Manual & Browser | Passed | `admin-rbac-a11y-viewports.spec.ts` + inspected `docs/screenshots/*.png` |
-| D01–D05 | M7 | Manual | Passed | 44 commits checked (`--cleanup=verbatim`), `prompts/`, `README.md`, `docs/screenshots/`, `reports/` |
+| U10–U11 | M6 | Manual & Browser | Passed | `admin-rbac-a11y-viewports.spec.ts` + inspected `docs/screenshots/*.png` (`8f42682`) |
+| D01–D05 | M7 | Manual | Passed | Commits checked (`--cleanup=verbatim`), `prompts/` (269+45 lines), `README.md`, `docs/screenshots/`, `reports/` |
 | D06 | M7 | Manual | Pending | Candidate demo & interview walkthrough |
 | D07 | M7 | Manual | Pending final tip | Verified clonable `.bundle` created after `reports/` commit |
 | D08 | M7 | Optional | N/A | Optional live deployment not attempted |
