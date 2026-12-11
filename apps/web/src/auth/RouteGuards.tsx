@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from './AuthContext.tsx';
+import { getSafeReturnPath } from '../lib/validation.ts';
 import { AccessDeniedPage } from '../pages/AccessDeniedPage.tsx';
 
 export function RequireAuth({ children }: { children: ReactNode }) {
@@ -49,8 +50,12 @@ export function RequireAdmin({ children }: { children: ReactNode }) {
 
 export function GuestOnly({ children }: { children: ReactNode }) {
   const { isAuthenticated } = useAuth();
+  const location = useLocation();
+
   if (isAuthenticated) {
-    return <Navigate to="/events" replace />;
+    const from = (location.state as { from?: unknown } | null)?.from;
+    return <Navigate to={getSafeReturnPath(from)} replace />;
   }
+
   return <>{children}</>;
 }
