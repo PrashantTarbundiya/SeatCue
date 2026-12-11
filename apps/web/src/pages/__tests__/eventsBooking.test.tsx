@@ -548,4 +548,79 @@ describe('Events discovery, filters, and booking flows (U02, U03, U04, U06, U12)
       errorSpy.mockRestore();
     }
   });
+
+  it('keeps the confirmation receipt dialog open and readable when post-booking refresh drops the event', async () => {
+    const user = userEvent.setup();
+    const evt = makeEvent({ ticketPriceMinor: 75000, seatsAvailable: 3 });
+    let listCalls = 0;
+
+    const fetchMock = vi.fn<typeof fetch>((input, init) => {
+      const url = String(input);
+      if (url.endsWith('/events') && (!init?.method || init.method === 'GET')) {
+        listCalls += 1;
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              events: listCalls === 1 ? [evt] : []
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          )
+        );
+      }
+      if (url.endsWith(`/events/${evt.id}/book`)) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              booking: {
+                id: 'b-drop-1',
+                userId: attendeeUser.id,
+                eventId: evt.id,
+                tickets: 1,
+                unitPriceMinor: 75000,
+                totalPriceMinor: 75000,
+                bookedAt: '2026-12-11T12:00:00.000Z',
+                status: 'confirmed',
+                cancelledAt: null,
+                event: {
+                  id: evt.id,
+                  code: evt.code,
+                  name: evt.name,
+                  venue: evt.venue,
+                  startsAt: evt.startsAt
+                }
+              },
+              seatsAvailable: 2
+            }),
+            { status: 201, headers: { 'Content-Type': 'application/json' } }
+          )
+        );
+      }
+      return Promise.reject(new Error(`Unexpected fetch: ${url}`));
+    });
+
+    renderEventsPage({ fetchFn: fetchMock });
+
+    await waitFor(() => {
+      expect(screen.getByText('Midnight Quartet')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /book/i }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: /confirm booking/i }));
+
+    await waitFor(() => {
+      expect(listCalls).toBe(2);
+    });
+    await new Promise((resolve) => setTimeout(resolve, 25));
+
+    const openDialog = screen.getByRole('dialog');
+    expect(within(openDialog).getByText(/booking confirmed/i)).toBeInTheDocument();
+    expect(within(openDialog).getByText(/reserved 1 ticket for midnight quartet\./i)).toBeInTheDocument();
+    expect(within(openDialog).getByText('b-drop-1')).toBeInTheDocument();
+
+    await user.click(within(openDialog).getByRole('button', { name: /done/i }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
 });
