@@ -267,4 +267,71 @@ describe('Auth guards, navigation visibility and 401 session expiry (U09, U12)',
 
     expect(screen.getByRole('heading', { name: 'Events view' })).toBeInTheDocument();
   });
+
+  it('does not leak previous route as return path when signing out from /admin/events', async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          accessToken: 'tok-user',
+          expiresIn: 3600,
+          user: regularUser
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    );
+
+    render(
+      <MemoryRouter initialEntries={['/admin/events']}>
+        <AuthProvider
+          initialSession={{ user: adminUser, accessToken: 'tok-admin' }}
+          fetchFn={fetchMock}
+        >
+          <Layout>
+            <Routes>
+              <Route
+                path="/login"
+                element={
+                  <GuestOnly>
+                    <LoginPage />
+                  </GuestOnly>
+                }
+              />
+              <Route
+                path="/events"
+                element={
+                  <RequireAuth>
+                    <h1>Events view</h1>
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/admin/events"
+                element={
+                  <RequireAdmin>
+                    <h1>Admin catalogue</h1>
+                  </RequireAdmin>
+                }
+              />
+            </Routes>
+          </Layout>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByRole('heading', { name: 'Admin catalogue' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /sign out/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: /sign in to seatcue/i })).toBeInTheDocument();
+    });
+
+    await user.type(screen.getByLabelText(/email address/i), 'asha@seatcue.local');
+    await user.type(screen.getByLabelText(/password/i), 'AshaSeatCue!2026');
+    await user.click(screen.getByRole('button', { name: /sign in/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Events view' })).toBeInTheDocument();
+    });
+  });
 });
