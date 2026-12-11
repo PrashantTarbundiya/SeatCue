@@ -1,3 +1,4 @@
+import { StrictMode } from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -25,8 +26,8 @@ function makeEvent(overrides: Partial<EventItem> = {}): EventItem {
   };
 }
 
-function renderAdminApp(initialEntry: string, fetchFn: typeof fetch) {
-  return render(
+function renderAdminApp(initialEntry: string, fetchFn: typeof fetch, strict = false) {
+  const tree = (
     <MemoryRouter initialEntries={[initialEntry]}>
       <AuthProvider
         initialSession={{ user: adminUser, accessToken: 'tok-admin' }}
@@ -42,6 +43,7 @@ function renderAdminApp(initialEntry: string, fetchFn: typeof fetch) {
       </AuthProvider>
     </MemoryRouter>
   );
+  return render(strict ? <StrictMode>{tree}</StrictMode> : tree);
 }
 
 describe('Admin events catalogue, create, edit, add-seats and delete flows (U07, U08)', () => {
@@ -340,5 +342,63 @@ describe('Admin events catalogue, create, edit, add-seats and delete flows (U07,
     });
     expect(Date.parse(String(capturedPutBody!.startsAt))).toBe(Date.parse(preciseStartsAt));
     expect(capturedPutBody!.ticketPriceMinor).toBe(90000);
+  });
+
+  it('updates cached events on add-seats and delete without triggering React cross-component setState warnings', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const user = userEvent.setup();
+      const evt = makeEvent({ capacity: 10, seatsAvailable: 6 });
+
+      const fetchMock = vi.fn<typeof fetch>((input, init) => {
+        const url = String(input);
+        if (url.endsWith('/events') && (!init?.method || init.method === 'GET')) {
+          return Promise.resolve(
+            new Response(JSON.stringify({ events: [evt] }), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' }
+            })
+          );
+        }
+        if (url.endsWith(`/events/${evt.id}/add-seats`)) {
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({ event: { ...evt, capacity: 15, seatsAvailable: 11 } }),
+              { status: 200, headers: { 'Content-Type': 'application/json' } }
+            )
+          );
+        }
+        if (url.endsWith(`/events/${evt.id}`) && init?.method === 'DELETE') {
+          return Promise.resolve(new Response(null, { status: 204 }));
+        }
+        return Promise.reject(new Error(`Unexpected request: ${url}`));
+      });
+
+      renderAdminApp('/admin/events', fetchMock, true);
+      await waitFor(() => {
+        expect(screen.getByText('Midnight Quartet')).toBeInTheDocument();
+      });
+
+      await user.click(screen.getByRole('button', { name: /add seats/i }));
+      const addDialog = screen.getByRole('dialog');
+      await user.click(within(addDialog).getByRole('button', { name: /confirm add seats/i }));
+      await waitFor(() => {
+        expect(screen.getByText(/11 \/ 15 seats/i)).toBeInTheDocument();
+      });
+
+      await user.click(screen.getByRole('button', { name: /delete/i }));
+      const deleteDialog = screen.getByRole('dialog');
+      await user.click(within(deleteDialog).getByRole('button', { name: /confirm delete/i }));
+      await waitFor(() => {
+        expect(screen.getByRole('status')).toHaveTextContent(/deleted event midnight quartet/i);
+      });
+
+      const crossUpdateErrors = errorSpy.mock.calls.filter((args) =>
+        args.some((arg) => typeof arg === 'string' && arg.includes('Cannot update a component'))
+      );
+      expect(crossUpdateErrors).toEqual([]);
+    } finally {
+      errorSpy.mockRestore();
+    }
   });
 });

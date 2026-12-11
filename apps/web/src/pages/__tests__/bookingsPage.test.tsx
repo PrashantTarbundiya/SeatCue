@@ -1,3 +1,4 @@
+import { StrictMode } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -31,8 +32,8 @@ function makeBooking(overrides: Partial<BookingItem> = {}): BookingItem {
   };
 }
 
-function renderBookings(fetchFn: typeof fetch) {
-  return render(
+function renderBookings(fetchFn: typeof fetch, strict = false) {
+  const tree = (
     <MemoryRouter initialEntries={['/bookings']}>
       <AuthProvider
         initialSession={{ user: attendeeUser, accessToken: 'tok-123' }}
@@ -47,6 +48,7 @@ function renderBookings(fetchFn: typeof fetch) {
       </AuthProvider>
     </MemoryRouter>
   );
+  return render(strict ? <StrictMode>{tree}</StrictMode> : tree);
 }
 
 describe('My Bookings page and cancellation flow (U05, U12)', () => {
@@ -223,5 +225,61 @@ describe('My Bookings page and cancellation flow (U05, U12)', () => {
     });
 
     expect(screen.queryByRole('button', { name: /cancel booking/i })).not.toBeInTheDocument();
+  });
+
+  it('updates cached bookings after cancellation without triggering React cross-component setState warnings', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const user = userEvent.setup();
+      const booking = makeBooking({ id: 'b-cancel-ok' });
+      const cancelled = {
+        ...booking,
+        status: 'cancelled' as const,
+        cancelledAt: '2026-12-11T12:10:00.000Z'
+      };
+      let cancelledOnce = false;
+
+      const fetchMock = vi.fn<typeof fetch>((input) => {
+        const url = String(input);
+        if (url.endsWith('/bookings/me')) {
+          return Promise.resolve(
+            new Response(JSON.stringify({ bookings: [cancelledOnce ? cancelled : booking] }), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' }
+            })
+          );
+        }
+        if (url.endsWith('/bookings/b-cancel-ok/cancel')) {
+          cancelledOnce = true;
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({ booking: cancelled, seatsAvailable: 5 }),
+              { status: 200, headers: { 'Content-Type': 'application/json' } }
+            )
+          );
+        }
+        return Promise.reject(new Error(`Unexpected url: ${url}`));
+      });
+
+      renderBookings(fetchMock, true);
+      await waitFor(() => {
+        expect(screen.getByText('Midnight Quartet')).toBeInTheDocument();
+      });
+
+      await user.click(screen.getByRole('button', { name: /cancel booking/i }));
+      const dialog = screen.getByRole('dialog');
+      await user.click(within(dialog).getByRole('button', { name: /confirm cancellation/i }));
+
+      await waitFor(() => {
+        expect(screen.getByText(/booking cancelled for midnight quartet/i)).toBeInTheDocument();
+      });
+
+      const crossUpdateErrors = errorSpy.mock.calls.filter((args) =>
+        args.some((arg) => typeof arg === 'string' && arg.includes('Cannot update a component'))
+      );
+      expect(crossUpdateErrors).toEqual([]);
+    } finally {
+      errorSpy.mockRestore();
+    }
   });
 });

@@ -1,3 +1,4 @@
+import { StrictMode } from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -29,8 +30,8 @@ function makeEvent(overrides: Partial<EventItem> = {}): EventItem {
   };
 }
 
-function renderEventsPage(options: { initialEntry?: string; fetchFn: typeof fetch }) {
-  return render(
+function renderEventsPage(options: { initialEntry?: string; fetchFn: typeof fetch; strict?: boolean }) {
+  const tree = (
     <MemoryRouter initialEntries={[options.initialEntry ?? '/events']}>
       <AuthProvider
         initialSession={{ user: attendeeUser, accessToken: 'tok-123' }}
@@ -47,6 +48,7 @@ function renderEventsPage(options: { initialEntry?: string; fetchFn: typeof fetc
       </AuthProvider>
     </MemoryRouter>
   );
+  return render(options.strict ? <StrictMode>{tree}</StrictMode> : tree);
 }
 
 describe('Events discovery, filters, and booking flows (U02, U03, U04, U06, U12)', () => {
@@ -476,5 +478,74 @@ describe('Events discovery, filters, and booking flows (U02, U03, U04, U06, U12)
       expect(screen.getByText('Midnight Quartet')).toBeInTheDocument();
     });
     expect(screen.getByTestId('location-search').textContent).toBe('');
+  });
+
+  it('updates cached events after booking without triggering React cross-component setState warnings', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const user = userEvent.setup();
+      const evt = makeEvent({ ticketPriceMinor: 75000, seatsAvailable: 3 });
+
+      const fetchMock = vi.fn<typeof fetch>((input, init) => {
+        const url = String(input);
+        if (url.endsWith('/events') && (!init?.method || init.method === 'GET')) {
+          return Promise.resolve(
+            new Response(JSON.stringify({ events: [evt] }), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' }
+            })
+          );
+        }
+        if (url.endsWith(`/events/${evt.id}/book`)) {
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                booking: {
+                  id: 'b-102',
+                  userId: attendeeUser.id,
+                  eventId: evt.id,
+                  tickets: 1,
+                  unitPriceMinor: 75000,
+                  totalPriceMinor: 75000,
+                  bookedAt: '2026-12-11T12:00:00.000Z',
+                  status: 'confirmed',
+                  cancelledAt: null,
+                  event: {
+                    id: evt.id,
+                    code: evt.code,
+                    name: evt.name,
+                    venue: evt.venue,
+                    startsAt: evt.startsAt
+                  }
+                },
+                seatsAvailable: 2
+              }),
+              { status: 201, headers: { 'Content-Type': 'application/json' } }
+            )
+          );
+        }
+        return Promise.reject(new Error(`Unexpected fetch: ${url}`));
+      });
+
+      renderEventsPage({ fetchFn: fetchMock, strict: true });
+      await waitFor(() => {
+        expect(screen.getByText('Midnight Quartet')).toBeInTheDocument();
+      });
+
+      await user.click(screen.getByRole('button', { name: /book/i }));
+      const dialog = screen.getByRole('dialog');
+      await user.click(within(dialog).getByRole('button', { name: /confirm booking/i }));
+
+      await waitFor(() => {
+        expect(within(dialog).getByText(/booking confirmed/i)).toBeInTheDocument();
+      });
+
+      const crossUpdateErrors = errorSpy.mock.calls.filter((args) =>
+        args.some((arg) => typeof arg === 'string' && arg.includes('Cannot update a component'))
+      );
+      expect(crossUpdateErrors).toEqual([]);
+    } finally {
+      errorSpy.mockRestore();
+    }
   });
 });
