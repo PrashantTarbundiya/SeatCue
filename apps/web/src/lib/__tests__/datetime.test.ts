@@ -21,12 +21,14 @@ describe('datetime utilities', () => {
     const fromIso = startOfLocalDayIso('2026-12-31');
     const beforeIso = startOfNextLocalDayIso('2026-12-31');
 
+    expect(fromIso).not.toBeNull();
+    expect(beforeIso).not.toBeNull();
     expect(fromIso).toMatch(/^2026-12-31T00:00:00\.000[+-]\d{2}:\d{2}$/);
     expect(beforeIso).toMatch(/^2027-01-01T00:00:00\.000[+-]\d{2}:\d{2}$/);
-    expect(new Date(beforeIso).getTime() - new Date(fromIso).getTime()).toBeGreaterThanOrEqual(
+    expect(new Date(beforeIso!).getTime() - new Date(fromIso!).getTime()).toBeGreaterThanOrEqual(
       23 * 60 * 60 * 1000
     );
-    expect(new Date(fromIso).getTime()).toBeLessThan(new Date(beforeIso).getTime());
+    expect(new Date(fromIso!).getTime()).toBeLessThan(new Date(beforeIso!).getTime());
   });
 
   it('rejects invalid calendar dates for day boundaries', () => {

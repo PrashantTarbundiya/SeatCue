@@ -8,7 +8,7 @@
     "build": "tsc -p tsconfig.json --noEmit && vite build",
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test:unit": "vitest run --passWithNoTests"
+    "test:unit": "node -e \"const fs=require('fs'),path=require('path'),cp=require('child_process');const env={...process.env};let bin;try{const nm=path.resolve('../../node_modules');if(fs.lstatSync(nm).isSymbolicLink()){env.NODE_OPTIONS=[env.NODE_OPTIONS,'--preserve-symlinks','--preserve-symlinks-main'].filter(Boolean).join(' ');bin=path.join(nm,'vitest','vitest.mjs');}}catch{}bin=bin||require.resolve('vitest/vitest.mjs');const res=cp.spawnSync(process.execPath,[bin,'run','--passWithNoTests',...process.argv.slice(1)],{stdio:'inherit',env});process.exit(res.status??1);\""
   },
   "dependencies": {
     "react": "^19.0.0",
