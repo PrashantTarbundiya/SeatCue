@@ -1,6 +1,6 @@
 import { StrictMode } from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from '../../auth/AuthContext.tsx';
@@ -400,5 +400,63 @@ describe('Admin events catalogue, create, edit, add-seats and delete flows (U07,
     } finally {
       errorSpy.mockRestore();
     }
+  });
+
+  it('rejects non-numeric capacity badInput on EventForm create mode and allows recovery', async () => {
+    const user = userEvent.setup();
+    const createdEvent = makeEvent({ id: '00000000-0000-4000-8000-000000000105', capacity: 10, seatsAvailable: 10 });
+
+    const fetchMock = vi.fn<typeof fetch>((input, init) => {
+      const url = String(input);
+      if (url.endsWith('/events') && init?.method === 'POST') {
+        return Promise.resolve(
+          new Response(JSON.stringify({ event: createdEvent }), {
+            status: 201,
+            headers: { 'Content-Type': 'application/json' }
+          })
+        );
+      }
+      if (url.endsWith('/events')) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ events: [createdEvent] }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' }
+          })
+        );
+      }
+      return Promise.reject(new Error(`Unexpected request: ${url}`));
+    });
+
+    renderAdminApp('/admin/events/new', fetchMock);
+
+    await user.type(screen.getByLabelText(/event code/i), 'CAP-01');
+    await user.type(screen.getByLabelText(/event name/i), 'Bad Input Check');
+    await user.type(screen.getByLabelText(/venue/i), 'Main Hall');
+    await user.type(screen.getByLabelText(/start date and time/i), '2099-12-25T18:00');
+    await user.type(screen.getByLabelText(/ticket price/i), '500');
+
+    const capacityInput = screen.getByLabelText(/starting capacity/i) as HTMLInputElement;
+    const baseValidity = capacityInput.validity;
+    Object.defineProperty(capacityInput, 'validity', {
+      configurable: true,
+      get: () => ({ ...baseValidity, badInput: true })
+    });
+    fireEvent.change(capacityInput, { target: { value: '' } });
+
+    await user.click(screen.getByRole('button', { name: /create event/i }));
+    expect(screen.getByText('Starting capacity must be a whole number.')).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    Object.defineProperty(capacityInput, 'validity', {
+      configurable: true,
+      get: () => ({ ...baseValidity, badInput: false })
+    });
+    fireEvent.change(capacityInput, { target: { value: '10' } });
+
+    await user.click(screen.getByRole('button', { name: /create event/i }));
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: /manage events/i })).toBeInTheDocument();
+    });
+    expect(fetchMock).toHaveBeenCalled();
   });
 });

@@ -17,6 +17,9 @@ describe('validation utilities', () => {
 
     expect(validateAuthFields('user@example.com', 'Secret123!')).toEqual({});
     expect(validateAuthFields('invalid-email', 'Secret123!')).toHaveProperty('email');
+    expect(validateAuthFields('a@b..c', 'Secret123!')).toHaveProperty('email');
+    expect(validateAuthFields('a@.b.c', 'Secret123!')).toHaveProperty('email');
+    expect(validateAuthFields('a@b.c.', 'Secret123!')).toHaveProperty('email');
     expect(validateAuthFields('a'.repeat(250) + '@b.com', 'Secret123!')).toHaveProperty('email');
     expect(validateAuthFields('user@example.com', 'short')).toHaveProperty('password');
     expect(validateAuthFields('user@example.com', '        ')).toHaveProperty('password');
