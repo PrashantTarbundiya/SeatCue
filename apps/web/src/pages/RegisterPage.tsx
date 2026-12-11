@@ -6,7 +6,7 @@ import { FeedbackBanner } from '../components/FeedbackBanner.tsx';
 import { LIMITS, validateAuthFields, type AuthFieldErrors } from '../lib/validation.ts';
 
 export function RegisterPage() {
-  const { api, announce } = useAuth();
+  const { api, announce, clearSessionNotice } = useAuth();
   const navigate = useNavigate();
 
   const [email, setEmail] = useState('');
@@ -42,6 +42,7 @@ export function RegisterPage() {
 
     try {
       const createdUser = await api.register(email.trim().toLowerCase(), password);
+      clearSessionNotice();
       announce('Account created. Redirecting to sign in.');
       navigate('/login', {
         replace: true,

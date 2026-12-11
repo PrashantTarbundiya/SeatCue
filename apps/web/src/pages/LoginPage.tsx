@@ -43,14 +43,16 @@ export function LoginPage() {
     }
     if (routeState?.notice) {
       setNotice(routeState.notice);
+      clearSessionNotice();
     }
-  }, [routeState?.prefilledEmail, routeState?.notice]);
+  }, [clearSessionNotice, routeState?.prefilledEmail, routeState?.notice]);
 
   useEffect(() => {
-    if (sessionNotice) {
+    if (sessionNotice && !routeState?.notice) {
       setNotice(sessionNotice);
+      clearSessionNotice();
     }
-  }, [sessionNotice]);
+  }, [clearSessionNotice, routeState?.notice, sessionNotice]);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
