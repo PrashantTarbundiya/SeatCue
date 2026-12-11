@@ -3,6 +3,7 @@ import express, { type Express } from 'express';
 import helmet from 'helmet';
 import type { Pool, PoolClient } from 'pg';
 import { loadAppConfig } from './config.js';
+import type { ClockFn } from './db/clock.js';
 import { getPool } from './db/pool.js';
 import { AppError } from './domain/errors.js';
 import { createAuthMiddleware, requireAdmin } from './middleware/auth.js';
@@ -13,6 +14,7 @@ import {
 } from './middleware/errorHandler.js';
 import { createAuthRateLimiter } from './middleware/rateLimit.js';
 import { createAuthRouter } from './routes/authRoutes.js';
+import { createEventRouter } from './routes/eventRoutes.js';
 
 export type { AppLogger };
 
@@ -34,7 +36,7 @@ export interface CreateAppOptions {
   corsOrigin?: string | string[];
   registerRateLimit?: RateLimitConfig;
   loginRateLimit?: RateLimitConfig;
-  clock?: () => Date | Promise<Date>;
+  clock?: ClockFn;
   logger?: AppLogger;
   testHooks?: TestHooks;
 }
@@ -122,18 +124,26 @@ export function createApp(options: CreateAppOptions = {}): Express {
     jwtAudience: config.jwtAudience
   });
 
-  const notImplemented = (_req: express.Request, _res: express.Response, next: express.NextFunction) => {
+  const notImplemented = (
+    _req: express.Request,
+    _res: express.Response,
+    next: express.NextFunction
+  ) => {
     next(new AppError(501, 'NOT_IMPLEMENTED', 'Endpoint is not implemented yet.'));
   };
 
-  // Protected route guards (handlers implemented in M2-M4)
-  app.post('/api/events', requireAuth, requireAdmin, notImplemented);
-  app.get('/api/events', requireAuth, notImplemented);
-  app.get('/api/events/search', requireAuth, notImplemented);
-  app.put('/api/events/:id', requireAuth, requireAdmin, notImplemented);
-  app.delete('/api/events/:id', requireAuth, requireAdmin, notImplemented);
-  app.post('/api/events/:id/book', requireAuth, notImplemented);
-  app.post('/api/events/:id/add-seats', requireAuth, requireAdmin, notImplemented);
+  app.use(
+    '/api/events',
+    createEventRouter({
+      pool,
+      requireAuth,
+      requireAdmin,
+      clock: options.clock,
+      bookHandler: notImplemented
+    })
+  );
+
+  // Booking endpoints implemented in M3-M4
   app.get('/api/bookings/me', requireAuth, notImplemented);
   app.post('/api/bookings/:id/cancel', requireAuth, notImplemented);
 
