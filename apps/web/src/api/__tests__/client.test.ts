@@ -1,0 +1,132 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { ApiError, UnknownOutcomeError, createApiClient } from '../client.ts';
+
+describe('API client', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+
+  it('sends bearer token from memory only and never reads or writes web storage', async () => {
+    const lsGetSpy = vi.spyOn(Storage.prototype, 'getItem');
+    const lsSetSpy = vi.spyOn(Storage.prototype, 'setItem');
+
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(JSON.stringify({ events: [] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      })
+    );
+
+    const client = createApiClient({
+      baseUrl: 'http://localhost:4000/api',
+      fetchFn: fetchMock,
+      getAccessToken: () => 'mem-token-123'
+    });
+
+    const events = await client.listEvents();
+    expect(events).toEqual([]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe('http://localhost:4000/api/events');
+    const headers = new Headers(init?.headers);
+    expect(headers.get('Authorization')).toBe('Bearer mem-token-123');
+    expect(lsGetSpy).not.toHaveBeenCalled();
+    expect(lsSetSpy).not.toHaveBeenCalled();
+
+    lsGetSpy.mockRestore();
+    lsSetSpy.mockRestore();
+  });
+
+  it('triggers onUnauthorized on protected 401 responses but not on login 401 INVALID_CREDENTIALS', async () => {
+    const onUnauthorized = vi.fn();
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            error: { code: 'INVALID_CREDENTIALS', message: 'Invalid email or password.' }
+          }),
+          { status: 401, headers: { 'Content-Type': 'application/json' } }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            error: { code: 'INVALID_TOKEN', message: 'Token expired.' }
+          }),
+          { status: 401, headers: { 'Content-Type': 'application/json' } }
+        )
+      );
+
+    const client = createApiClient({
+      baseUrl: 'http://localhost:4000/api',
+      fetchFn: fetchMock,
+      getAccessToken: () => 'expired-token',
+      onUnauthorized
+    });
+
+    await expect(client.login('user@example.com', 'wrongpass')).rejects.toMatchObject({
+      status: 401,
+      code: 'INVALID_CREDENTIALS'
+    });
+    expect(onUnauthorized).not.toHaveBeenCalled();
+
+    await expect(client.getMyBookings()).rejects.toBeInstanceOf(ApiError);
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
+  });
+
+  it('handles 204 empty responses on delete and parses fieldErrors on 400 validation errors', async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            error: {
+              code: 'VALIDATION_ERROR',
+              message: 'Validation failed.',
+              fieldErrors: { code: 'Event code already exists.' }
+            }
+          }),
+          { status: 400, headers: { 'Content-Type': 'application/json' } }
+        )
+      );
+
+    const client = createApiClient({
+      baseUrl: 'http://localhost:4000/api',
+      fetchFn: fetchMock,
+      getAccessToken: () => 'admin-token'
+    });
+
+    await expect(client.deleteEvent('00000000-0000-4000-8000-000000000001')).resolves.toBeUndefined();
+
+    await expect(
+      client.createEvent({
+        code: 'DUP',
+        name: 'Test',
+        venue: 'Hall',
+        category: 'concert',
+        startsAt: '2099-12-15T14:00:00.000Z',
+        ticketPriceMinor: 5000,
+        capacity: 10
+      })
+    ).rejects.toMatchObject({
+      status: 400,
+      code: 'VALIDATION_ERROR',
+      fieldErrors: { code: 'Event code already exists.' }
+    });
+  });
+
+  it('throws UnknownOutcomeError on network failure without crashing', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockRejectedValue(new TypeError('Failed to fetch'));
+    const client = createApiClient({
+      baseUrl: 'http://localhost:4000/api',
+      fetchFn: fetchMock,
+      getAccessToken: () => 'token'
+    });
+
+    await expect(client.bookEvent('evt-1', 2)).rejects.toBeInstanceOf(UnknownOutcomeError);
+  });
+});
