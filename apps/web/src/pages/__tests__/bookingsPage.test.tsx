@@ -282,4 +282,150 @@ describe('My Bookings page and cancellation flow (U05, U12)', () => {
       errorSpy.mockRestore();
     }
   });
+
+  it('keeps booking reference visible on cancelled bookings alongside Cancelled at timestamp', async () => {
+    const cancelledBooking = makeBooking({
+      id: '11111111-2222-4333-8444-555555555555',
+      status: 'cancelled',
+      cancelledAt: '2026-12-10T11:00:00.000Z'
+    });
+
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(JSON.stringify({ bookings: [cancelledBooking] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      })
+    );
+
+    renderBookings(fetchMock);
+
+    await waitFor(() => {
+      expect(screen.getByText('Midnight Quartet')).toBeInTheDocument();
+    });
+
+    const card = screen.getByText('Midnight Quartet').closest('article')!;
+    expect(within(card).getByText('Booking reference')).toBeInTheDocument();
+    expect(within(card).getByText('11111111-2222-4333-8444-555555555555')).toBeInTheDocument();
+    expect(within(card).getByText('Cancelled at')).toBeInTheDocument();
+  });
+
+  it('filters bookings with All/Confirmed/Cancelled controls and shows distinct filtered-empty message', async () => {
+    const user = userEvent.setup();
+    const confirmedA = makeBooking({
+      id: 'b-conf-1',
+      status: 'confirmed',
+      event: {
+        id: 'evt-1',
+        code: 'MQ-01',
+        name: 'Midnight Quartet',
+        venue: 'Harbour Hall',
+        startsAt: '2099-12-20T14:00:00.000Z'
+      }
+    });
+    const cancelledB = makeBooking({
+      id: 'b-canc-1',
+      status: 'cancelled',
+      cancelledAt: '2026-12-10T11:00:00.000Z',
+      event: {
+        id: 'evt-2',
+        code: 'CJ-02',
+        name: 'Cancelled Jazz',
+        venue: 'Studio A',
+        startsAt: '2099-12-22T14:00:00.000Z'
+      }
+    });
+
+    let listMode: 'mixed' | 'confirmedOnly' = 'mixed';
+    const fetchMock = vi.fn<typeof fetch>(() =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            bookings: listMode === 'mixed' ? [confirmedA, cancelledB] : [confirmedA]
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      )
+    );
+
+    renderBookings(fetchMock);
+
+    await waitFor(() => {
+      expect(screen.getByText('Midnight Quartet')).toBeInTheDocument();
+    });
+
+    const allBtn = screen.getByRole('button', { name: /all \(2\)/i });
+    const confirmedBtn = screen.getByRole('button', { name: /confirmed \(1\)/i });
+    const cancelledBtn = screen.getByRole('button', { name: /cancelled \(1\)/i });
+
+    expect(allBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(confirmedBtn).toHaveAttribute('aria-pressed', 'false');
+    expect(cancelledBtn).toHaveAttribute('aria-pressed', 'false');
+
+    await user.click(confirmedBtn);
+    expect(confirmedBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(allBtn).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByText('Midnight Quartet')).toBeInTheDocument();
+    expect(screen.queryByText('Cancelled Jazz')).not.toBeInTheDocument();
+
+    await user.click(cancelledBtn);
+    expect(cancelledBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByText('Midnight Quartet')).not.toBeInTheDocument();
+    expect(screen.getByText('Cancelled Jazz')).toBeInTheDocument();
+
+    await user.click(allBtn);
+    expect(screen.getByText('Midnight Quartet')).toBeInTheDocument();
+    expect(screen.getByText('Cancelled Jazz')).toBeInTheDocument();
+
+    listMode = 'confirmedOnly';
+    renderBookings(fetchMock);
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /cancelled \(0\)/i })).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /cancelled \(0\)/i }));
+    expect(screen.getByRole('heading', { name: /no cancelled bookings/i })).toBeInTheDocument();
+    expect(screen.queryByText('No bookings yet')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /show all bookings/i }));
+    expect(screen.getByRole('button', { name: /all \(1\)/i })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('copies booking reference and handles unavailable clipboard safely', async () => {
+    const user = userEvent.setup();
+    const booking = makeBooking({ id: 'b-copy-ref-99' });
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(JSON.stringify({ bookings: [booking] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      })
+    );
+
+    renderBookings(fetchMock);
+
+    await waitFor(() => {
+      expect(screen.getByText('Midnight Quartet')).toBeInTheDocument();
+    });
+
+    const writeTextSpy = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
+    const copyBtn = screen.getByRole('button', { name: /copy reference/i });
+    await user.click(copyBtn);
+
+    expect(writeTextSpy).toHaveBeenCalledWith('b-copy-ref-99');
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /copied reference/i })).toBeInTheDocument();
+    });
+    writeTextSpy.mockRestore();
+
+    const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined });
+    try {
+      await user.click(screen.getByRole('button', { name: /copied reference|copy reference/i }));
+      expect(screen.getByText('b-copy-ref-99')).toBeInTheDocument();
+    } finally {
+      if (originalClipboard) {
+        Object.defineProperty(navigator, 'clipboard', originalClipboard);
+      }
+    }
+  });
 });

@@ -623,4 +623,86 @@ describe('Events discovery, filters, and booking flows (U02, U03, U04, U06, U12)
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
   });
+
+  it('moves focus to Done button on booking confirmation, keeps exact UUID in first <dd>, copies reference outside <dd>, and closes on Escape', async () => {
+    const user = userEvent.setup();
+    const evt = makeEvent({ ticketPriceMinor: 75000, seatsAvailable: 3 });
+    const bookingUuid = '11111111-2222-4333-8444-555555555555';
+
+    const fetchMock = vi.fn<typeof fetch>((input, init) => {
+      const url = String(input);
+      if (url.endsWith('/events') && (!init?.method || init.method === 'GET')) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ events: [evt] }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' }
+          })
+        );
+      }
+      if (url.endsWith(`/events/${evt.id}/book`)) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              booking: {
+                id: bookingUuid,
+                userId: attendeeUser.id,
+                eventId: evt.id,
+                tickets: 1,
+                unitPriceMinor: 75000,
+                totalPriceMinor: 75000,
+                bookedAt: '2026-12-11T12:00:00.000Z',
+                status: 'confirmed',
+                cancelledAt: null,
+                event: {
+                  id: evt.id,
+                  code: evt.code,
+                  name: evt.name,
+                  venue: evt.venue,
+                  startsAt: evt.startsAt
+                }
+              },
+              seatsAvailable: 2
+            }),
+            { status: 201, headers: { 'Content-Type': 'application/json' } }
+          )
+        );
+      }
+      return Promise.reject(new Error(`Unexpected fetch: ${url}`));
+    });
+
+    renderEventsPage({ fetchFn: fetchMock });
+
+    await waitFor(() => {
+      expect(screen.getByText('Midnight Quartet')).toBeInTheDocument();
+    });
+
+    const bookTrigger = screen.getByRole('button', { name: /book tickets/i });
+    bookTrigger.focus();
+    await user.click(bookTrigger);
+
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: /confirm booking/i }));
+
+    await waitFor(() => {
+      expect(within(dialog).getByText(/booking confirmed/i)).toBeInTheDocument();
+    });
+
+    const doneBtn = within(dialog).getByRole('button', { name: 'Done' });
+    expect(doneBtn).toHaveFocus();
+
+    expect(dialog.querySelector('dd')?.textContent?.trim()).toBe(bookingUuid);
+
+    const writeTextSpy = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
+    const copyBtn = within(dialog).getByRole('button', { name: /copy reference/i });
+    expect(copyBtn.closest('dd')).toBeNull();
+    await user.click(copyBtn);
+    expect(writeTextSpy).toHaveBeenCalledWith(bookingUuid);
+    writeTextSpy.mockRestore();
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(bookTrigger).toHaveFocus();
+  });
 });
