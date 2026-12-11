@@ -477,4 +477,39 @@ describe('M1 Authentication, RBAC, Rate Limits and Security (A01-A08)', () => {
       }
     });
   });
+
+  it('probes PostgreSQL on GET /health and returns 503 { ok: false } on DB failure without leaking secrets', async () => {
+    const capturedLogs: Array<{ level: string; message: string; meta?: Record<string, unknown> }> =
+      [];
+    const logger: AppLogger = {
+      info(message, meta) {
+        capturedLogs.push({ level: 'info', message, meta });
+      },
+      warn(message, meta) {
+        capturedLogs.push({ level: 'warn', message, meta });
+      },
+      error(message, meta) {
+        capturedLogs.push({ level: 'error', message, meta });
+      }
+    };
+
+    const healthyApp = buildTestApp({ logger });
+    const okRes = await request(healthyApp).get('/health');
+    expect(okRes.status).toBe(200);
+    expect(okRes.body).toEqual({ ok: true });
+
+    const brokenPool = {
+      query: async () => {
+        throw new Error('connect ECONNREFUSED postgresql://seatcue:secret@127.0.0.1:5432/seatcue_test');
+      }
+    } as unknown as Pool;
+    const unhealthyApp = buildTestApp({ pool: brokenPool, logger });
+    const failRes = await request(unhealthyApp).get('/health');
+    expect(failRes.status).toBe(503);
+    expect(failRes.body).toEqual({ ok: false });
+
+    const serializedLogs = JSON.stringify(capturedLogs);
+    expect(serializedLogs).not.toContain('secret');
+    expect(serializedLogs).not.toContain('postgresql://');
+  });
 });
