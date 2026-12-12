@@ -1,0 +1,420 @@
+import { useEffect, useMemo, useRef } from 'react';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import { Link } from 'react-router-dom';
+import { MapPinIcon } from '../../components/Icons.tsx';
+import { formatLocalDateTime } from '../../lib/datetime.ts';
+import { formatDistanceKm, hasCoordinates } from '../../lib/geo.ts';
+import { formatInrFromMinor } from '../../lib/money.ts';
+import type { EventItem, GeoCoordinates } from '../../types/api.ts';
+
+const DEFAULT_CENTER: [number, number] = [20.5937, 78.9629];
+const DEFAULT_ZOOM = 5;
+const FOCUSED_ZOOM = 13;
+const OSM_TILE_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+const OSM_ATTRIBUTION =
+  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+
+export interface EventLeafletMapProps {
+  events?: readonly EventItem[];
+  userLocation?: GeoCoordinates | null;
+  selectedEventId?: string | null;
+  focusNonce?: number;
+  mode?: 'view' | 'picker';
+  pickedLocation?: GeoCoordinates | null;
+  onSelectEvent?: (event: EventItem) => void;
+  onPickCoordinates?: (lat: number, lng: number) => void;
+  actionLabel?: string;
+  onActionEvent?: (event: EventItem) => void;
+  actionHrefForEvent?: (event: EventItem) => string;
+  heightClassName?: string;
+  title?: string;
+}
+
+function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false;
+  }
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+function createVenueIcon(isSelected: boolean): L.DivIcon {
+  return L.divIcon({
+    className: isSelected ? 'sc-map-pin sc-map-pin-selected' : 'sc-map-pin',
+    html: '<svg viewBox="0 0 24 32" width="28" height="36" aria-hidden="true"><path d="M12 1C6.48 1 2 5.48 2 11c0 7.5 10 19.5 10 19.5S22 18.5 22 11c0-5.52-4.48-10-10-10Z" fill="currentColor" stroke="var(--color-paper)" stroke-width="2"/><circle cx="12" cy="11" r="3.5" fill="var(--color-paper)"/></svg>',
+    iconSize: [28, 36],
+    iconAnchor: [14, 35],
+    popupAnchor: [0, -32]
+  });
+}
+
+function createUserLocationIcon(): L.DivIcon {
+  return L.divIcon({
+    className: 'sc-map-user-pin',
+    html: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="var(--color-paper)" stroke="currentColor" stroke-width="3"/><circle cx="12" cy="12" r="4" fill="currentColor"/></svg>',
+    iconSize: [22, 22],
+    iconAnchor: [11, 11],
+    popupAnchor: [0, -12]
+  });
+}
+
+function formatCoordinatePair(lat: number, lng: number): string {
+  return `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+}
+
+function createPopupElement(
+  event: EventItem & { latitude: number; longitude: number },
+  actionLabel?: string,
+  onAction?: (evt: EventItem) => void,
+  actionHref?: string
+): HTMLElement {
+  const root = document.createElement('div');
+  root.className = 'sc-map-popup';
+
+  const title = document.createElement('p');
+  title.className = 'sc-map-popup-title';
+  title.textContent = event.name;
+  root.appendChild(title);
+
+  const venue = document.createElement('p');
+  venue.className = 'sc-map-popup-meta';
+  venue.textContent = event.locationLabel
+    ? `${event.venue}, ${event.locationLabel}`
+    : event.venue;
+  root.appendChild(venue);
+
+  const coords = document.createElement('p');
+  coords.className = 'sc-map-popup-coords';
+  coords.textContent = formatCoordinatePair(event.latitude, event.longitude);
+  root.appendChild(coords);
+
+  const timing = document.createElement('p');
+  timing.className = 'sc-map-popup-meta';
+  timing.textContent = formatLocalDateTime(event.startsAt);
+  root.appendChild(timing);
+
+  const pricing = document.createElement('p');
+  pricing.className = 'sc-map-popup-meta';
+  pricing.textContent = `${formatInrFromMinor(event.ticketPriceMinor)}, ${event.seatsAvailable} of ${event.capacity} seats left`;
+  root.appendChild(pricing);
+
+  if (typeof event.distanceKm === 'number' && Number.isFinite(event.distanceKm)) {
+    const dist = document.createElement('p');
+    dist.className = 'sc-map-popup-distance';
+    dist.textContent = formatDistanceKm(event.distanceKm);
+    root.appendChild(dist);
+  }
+
+  if (actionLabel && onAction) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'sc-map-popup-action';
+    btn.textContent = actionLabel;
+    btn.addEventListener('click', () => onAction(event));
+    root.appendChild(btn);
+  } else if (actionLabel && actionHref) {
+    const link = document.createElement('a');
+    link.href = actionHref;
+    link.className = 'sc-map-popup-action';
+    link.textContent = actionLabel;
+    root.appendChild(link);
+  }
+
+  return root;
+}
+
+export function EventLeafletMap({
+  events = [],
+  userLocation = null,
+  selectedEventId = null,
+  focusNonce = 0,
+  mode = 'view',
+  pickedLocation = null,
+  onSelectEvent,
+  onPickCoordinates,
+  actionLabel,
+  onActionEvent,
+  actionHrefForEvent,
+  heightClassName = 'h-72 sm:h-80',
+  title = 'Event venue map'
+}: EventLeafletMapProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const layerGroupRef = useRef<L.LayerGroup | null>(null);
+  const markerMapRef = useRef<Map<string, L.Marker>>(new Map());
+  const onSelectEventRef = useRef(onSelectEvent);
+  onSelectEventRef.current = onSelectEvent;
+  const onPickCoordinatesRef = useRef(onPickCoordinates);
+  onPickCoordinatesRef.current = onPickCoordinates;
+  const onActionEventRef = useRef(onActionEvent);
+  onActionEventRef.current = onActionEvent;
+  const actionHrefForEventRef = useRef(actionHrefForEvent);
+  actionHrefForEventRef.current = actionHrefForEvent;
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+
+  const pinnedEvents = useMemo(
+    () =>
+      events.filter((evt): evt is EventItem & { latitude: number; longitude: number } =>
+        hasCoordinates(evt)
+      ),
+    [events]
+  );
+
+  const selectedEvent = useMemo(
+    () => (selectedEventId ? events.find((evt) => evt.id === selectedEventId) ?? null : null),
+    [events, selectedEventId]
+  );
+
+  useEffect(() => {
+    const host = containerRef.current;
+    if (!host) {
+      return;
+    }
+
+    let map: L.Map | null = null;
+    try {
+      map = L.map(host, {
+        zoomControl: true,
+        scrollWheelZoom: false
+      });
+      map.setView(DEFAULT_CENTER, DEFAULT_ZOOM, { animate: false });
+      L.tileLayer(OSM_TILE_URL, {
+        attribution: OSM_ATTRIBUTION,
+        maxZoom: 19
+      }).addTo(map);
+
+      const group = L.layerGroup().addTo(map);
+      mapRef.current = map;
+      layerGroupRef.current = group;
+
+      map.on('click', (event: L.LeafletMouseEvent) => {
+        if (modeRef.current !== 'picker') {
+          return;
+        }
+        const lat = Number(event.latlng.lat.toFixed(6));
+        const lng = Number(event.latlng.lng.toFixed(6));
+        onPickCoordinatesRef.current?.(lat, lng);
+      });
+    } catch {
+      mapRef.current = null;
+      layerGroupRef.current = null;
+    }
+
+    const markerMap = markerMapRef.current;
+    return () => {
+      markerMap.clear();
+      layerGroupRef.current = null;
+      const instance = mapRef.current ?? map;
+      mapRef.current = null;
+      if (instance) {
+        try {
+          instance.remove();
+        } catch {
+          // Ignore jsdom layout teardown errors.
+        }
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    const group = layerGroupRef.current;
+    if (!map || !group) {
+      return;
+    }
+
+    const animate = !prefersReducedMotion();
+
+    try {
+      group.clearLayers();
+      markerMapRef.current.clear();
+
+      const boundsPoints: [number, number][] = [];
+
+      if (userLocation) {
+        boundsPoints.push([userLocation.lat, userLocation.lng]);
+        L.circle([userLocation.lat, userLocation.lng], {
+          radius: 8000,
+          weight: 1.5,
+          fillOpacity: 0.12,
+          color: 'var(--color-accent)',
+          className: 'sc-map-user-radius'
+        }).addTo(group);
+
+        const userMarker = L.marker([userLocation.lat, userLocation.lng], {
+          icon: createUserLocationIcon(),
+          title: 'Your selected location'
+        }).addTo(group);
+
+        const userPopup = document.createElement('p');
+        userPopup.className = 'sc-map-popup-title';
+        userPopup.textContent = `Search center (${formatCoordinatePair(userLocation.lat, userLocation.lng)})`;
+        userMarker.bindPopup(userPopup);
+      }
+
+      if (mode === 'picker' && pickedLocation) {
+        boundsPoints.push([pickedLocation.lat, pickedLocation.lng]);
+        L.marker([pickedLocation.lat, pickedLocation.lng], {
+          icon: createVenueIcon(true),
+          title: 'Picked venue pin'
+        }).addTo(group);
+      }
+
+      for (const evt of pinnedEvents) {
+        const coords: [number, number] = [evt.latitude, evt.longitude];
+        boundsPoints.push(coords);
+
+        const marker = L.marker(coords, {
+          icon: createVenueIcon(evt.id === selectedEventId),
+          title: `${evt.name} at ${evt.venue}`,
+          alt: `${evt.name} venue pin`
+        }).addTo(group);
+
+        const popupEl = createPopupElement(
+          evt,
+          actionLabel,
+          onActionEventRef.current ? (chosen) => onActionEventRef.current?.(chosen) : undefined,
+          actionHrefForEventRef.current ? actionHrefForEventRef.current(evt) : undefined
+        );
+        marker.bindPopup(popupEl);
+        marker.on('click', () => {
+          onSelectEventRef.current?.(evt);
+        });
+        markerMapRef.current.set(evt.id, marker);
+      }
+
+      if (mode === 'picker' && pickedLocation) {
+        map.setView([pickedLocation.lat, pickedLocation.lng], FOCUSED_ZOOM, { animate });
+      } else if (!selectedEventId) {
+        if (boundsPoints.length === 1) {
+          map.setView(boundsPoints[0]!, FOCUSED_ZOOM, { animate });
+        } else if (boundsPoints.length > 1) {
+          map.fitBounds(L.latLngBounds(boundsPoints), {
+            padding: [36, 36],
+            maxZoom: FOCUSED_ZOOM,
+            animate
+          });
+        } else {
+          map.setView(DEFAULT_CENTER, DEFAULT_ZOOM, { animate: false });
+        }
+      }
+    } catch {
+      // Gracefully handle partial DOM environments such as jsdom.
+    }
+  }, [actionLabel, mode, pickedLocation, pinnedEvents, selectedEventId, userLocation]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !selectedEventId) {
+      return;
+    }
+
+    const target = pinnedEvents.find((evt) => evt.id === selectedEventId);
+    if (!target) {
+      return;
+    }
+
+    const animate = !prefersReducedMotion();
+    try {
+      const currentZoom = typeof map.getZoom === 'function' ? map.getZoom() : DEFAULT_ZOOM;
+      const targetZoom = Math.max(currentZoom, FOCUSED_ZOOM);
+      map.setView([target.latitude, target.longitude], targetZoom, { animate });
+      const marker = markerMapRef.current.get(target.id);
+      marker?.openPopup();
+    } catch {
+      // Ignore layout failures in non-browser DOMs.
+    }
+  }, [focusNonce, pinnedEvents, selectedEventId]);
+
+  const selectedHasCoords = selectedEvent ? hasCoordinates(selectedEvent) : false;
+
+  return (
+    <div className="sc-leaflet-map min-w-0 w-full overflow-hidden rounded-card border border-rule bg-paper">
+      <div
+        ref={containerRef}
+        role="region"
+        aria-label={title}
+        data-testid="leaflet-map-canvas"
+        className={`w-full min-w-0 bg-paper-2 ${heightClassName}`}
+      />
+
+      <div
+        aria-live="polite"
+        className="flex flex-wrap items-center justify-between gap-3 border-t border-rule bg-paper-2 px-4 py-3 text-xs text-ink-2"
+      >
+        {mode === 'picker' ? (
+          pickedLocation ? (
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <MapPinIcon className="h-4 w-4 shrink-0 text-accent" />
+              <span className="font-semibold text-ink">Pinned venue coordinates:</span>
+              <span className="font-outlier text-ink tabular-nums">
+                {formatCoordinatePair(pickedLocation.lat, pickedLocation.lng)}
+              </span>
+              <span className="text-muted">Click the map to reposition.</span>
+            </div>
+          ) : (
+            <div className="flex min-w-0 items-center gap-2">
+              <MapPinIcon className="h-4 w-4 shrink-0 text-muted" />
+              <span>Click anywhere on the map to drop a venue pin, or pick a city preset.</span>
+            </div>
+          )
+        ) : selectedEvent ? (
+          <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0 space-y-0.5">
+              <p className="font-semibold text-ink">
+                {selectedEvent.name} at {selectedEvent.venue}
+              </p>
+              {selectedHasCoords && selectedEvent.latitude !== undefined && selectedEvent.longitude !== undefined ? (
+                <p className="text-ink-2">
+                  {selectedEvent.locationLabel ? `${selectedEvent.locationLabel}, ` : ''}
+                  <span className="font-outlier tabular-nums">
+                    {formatCoordinatePair(selectedEvent.latitude, selectedEvent.longitude)}
+                  </span>
+                  {typeof selectedEvent.distanceKm === 'number'
+                    ? `, ${formatDistanceKm(selectedEvent.distanceKm)}`
+                    : ''}
+                </p>
+              ) : (
+                <p className="text-muted">No coordinates pinned for this venue yet.</p>
+              )}
+            </div>
+
+            {actionLabel && onActionEvent ? (
+              <button
+                type="button"
+                onClick={() => onActionEvent(selectedEvent)}
+                className="sc-btn sc-btn-secondary sc-btn-sm shrink-0"
+              >
+                {actionLabel}
+              </button>
+            ) : actionLabel && actionHrefForEvent ? (
+              <Link
+                to={actionHrefForEvent(selectedEvent)}
+                className="sc-btn sc-btn-secondary sc-btn-sm shrink-0"
+              >
+                {actionLabel}
+              </Link>
+            ) : null}
+          </div>
+        ) : (
+          <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <MapPinIcon className="h-4 w-4 shrink-0 text-accent" />
+              <span>
+                {pinnedEvents.length} of {events.length}{' '}
+                {events.length === 1 ? 'event' : 'events'} pinned. Select a map marker or choose
+                Check on map to inspect exact coordinates.
+              </span>
+            </div>
+            {userLocation ? (
+              <span className="font-outlier text-ink tabular-nums">
+                Center: {formatCoordinatePair(userLocation.lat, userLocation.lng)}
+              </span>
+            ) : null}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
