@@ -95,6 +95,8 @@ export function AddSeatsDialog({
     }
   };
 
+  const preview = validatePositiveWholeNumber(rawSeats, 'Seats to add');
+
   return (
     <Dialog
       open={Boolean(event)}
@@ -106,19 +108,9 @@ export function AddSeatsDialog({
     >
       {event ? (
         <form noValidate onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-          <div className="rounded-control bg-accent-soft grid grid-cols-2 gap-3 px-4 py-3 text-sm">
-            <div>
-              <p className="text-xs text-muted">Current capacity</p>
-              <p className="mt-0.5 font-semibold text-ink tabular-nums">
-                Current capacity: {event.capacity}
-              </p>
-            </div>
-            <div>
-              <p className="text-xs text-muted">Currently available</p>
-              <p className="mt-0.5 font-semibold text-ink tabular-nums">
-                {event.seatsAvailable} seats
-              </p>
-            </div>
+          <div className="flex flex-wrap justify-between gap-2 text-sm font-semibold tabular-nums">
+            <p>Current capacity: {event.capacity}</p>
+            <p>{event.seatsAvailable} seats available</p>
           </div>
 
           {serverError ? (
@@ -158,6 +150,14 @@ export function AddSeatsDialog({
             </p>
           </div>
 
+          {preview.ok && !hasBadInput && event.capacity + preview.value <= LIMITS.capacityMax ? (
+            <div aria-live="polite" className="rounded-control bg-accent-soft p-4 text-sm text-accent-soft-ink">
+              <p>After adding {preview.value} {preview.value === 1 ? 'seat' : 'seats'}</p>
+              <p className="mt-1 text-xl font-bold tabular-nums">
+                {event.seatsAvailable + preview.value} of {event.capacity + preview.value} seats available
+              </p>
+            </div>
+          ) : null}
           <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
             <button
               type="button"

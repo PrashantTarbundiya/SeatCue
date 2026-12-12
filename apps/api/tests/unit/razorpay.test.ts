@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadAppConfig } from '../../src/config.js';
+import { loadRepoEnv } from '../../src/db/pool.js';
 import { AppError } from '../../src/domain/errors.js';
 import {
   validateCreateRazorpayOrderInput,
@@ -12,6 +13,7 @@ import {
 } from '../../src/services/razorpayClient.js';
 
 describe('Razorpay unit tests (config, validation, HTTP client, HMAC-SHA256 signature)', () => {
+  loadRepoEnv();
   const originalJwtSecret = process.env.JWT_SECRET;
   const originalRzpKeyId = process.env.RAZORPAY_KEY_ID;
   const originalRzpKeySecret = process.env.RAZORPAY_KEY_SECRET;
@@ -36,6 +38,7 @@ describe('Razorpay unit tests (config, validation, HTTP client, HMAC-SHA256 sign
   });
 
   it('loads optional Razorpay keys from env and allows explicit null overrides', () => {
+    loadRepoEnv();
     process.env.JWT_SECRET = 'test-jwt-secret-with-at-least-32-characters-long';
     delete process.env.RAZORPAY_KEY_ID;
     delete process.env.RAZORPAY_KEY_SECRET;

@@ -1,15 +1,34 @@
 import { ui } from '../../components/ui.ts';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { ApiError } from '../../api/client.ts';
+import { ApiError, UnknownOutcomeError } from '../../api/client.ts';
 import { useAuth } from '../../auth/AuthContext.tsx';
 import { Dialog } from '../../components/Dialog.tsx';
 import { FeedbackBanner } from '../../components/FeedbackBanner.tsx';
 import { copyTextToClipboard } from '../../lib/clipboard.ts';
 import { formatLocalDateTime, isEventUpcoming } from '../../lib/datetime.ts';
 import { computeTotalMinor, formatInrFromMinor } from '../../lib/money.ts';
+import {
+  isRazorpayUnconfiguredError,
+  runRazorpayCheckout,
+  type RazorpayCheckoutStep
+} from '../../lib/razorpay.ts';
 import { LIMITS, validatePositiveWholeNumber } from '../../lib/validation.ts';
-import type { BookEventResponse, EventItem } from '../../types/api.ts';
+import type {
+  BookEventResponse,
+  BookingItem,
+  EventItem,
+  RazorpayConfigResponse,
+  RazorpayPaymentSummary
+} from '../../types/api.ts';
+
+interface BookingDialogReceipt {
+  booking: BookingItem;
+  seatsAvailable: number;
+  payment: RazorpayPaymentSummary | null;
+}
+
+type BookingPaymentStep = 'idle' | 'confirming_free' | RazorpayCheckoutStep;
 
 export interface BookingDialogProps {
   event: EventItem | null;
@@ -26,30 +45,36 @@ export function BookingDialog({
   onBooked,
   onRefreshCatalogue
 }: BookingDialogProps) {
-  const { api, announce, setCachedBookings } = useAuth();
+  const { api, user, announce, setCachedBookings } = useAuth();
   const [rawQuantity, setRawQuantity] = useState('1');
   const [hasBadInput, setHasBadInput] = useState(false);
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [conflictError, setConflictError] = useState<string | null>(null);
+  const [dismissNotice, setDismissNotice] = useState<string | null>(null);
   const [closedByServer, setClosedByServer] = useState(false);
   const [unknownOutcome, setUnknownOutcome] = useState<string | null>(null);
-  const [receipt, setReceipt] = useState<BookEventResponse | null>(null);
+  const [razorpayConfig, setRazorpayConfig] = useState<RazorpayConfigResponse | null>(null);
+  const [paymentStep, setPaymentStep] = useState<BookingPaymentStep>('idle');
+  const [receipt, setReceipt] = useState<BookingDialogReceipt | null>(null);
   const [copiedReference, setCopiedReference] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const inFlightRef = useRef(false);
+  const isMountedRef = useRef(true);
+  const sessionSeqRef = useRef(0);
   const qtyInputRef = useRef<HTMLInputElement | null>(null);
   const doneButtonRef = useRef<HTMLButtonElement | null>(null);
   const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const qtyInputId = useId();
   const qtyErrId = useId();
   const lastEventIdRef = useRef<string | null>(null);
-  const receiptRef = useRef<BookEventResponse | null>(null);
-  const prevReceiptRef = useRef<BookEventResponse | null>(null);
+  const receiptRef = useRef<BookingDialogReceipt | null>(null);
+  const prevReceiptRef = useRef<BookingDialogReceipt | null>(null);
   receiptRef.current = receipt;
 
   useEffect(() => {
+    isMountedRef.current = true;
     return () => {
+      isMountedRef.current = false;
       if (copyTimeoutRef.current !== null) {
         globalThis.clearTimeout(copyTimeoutRef.current);
       }
@@ -71,21 +96,63 @@ export function BookingDialog({
     }
     if (nextId !== lastEventIdRef.current) {
       lastEventIdRef.current = nextId;
+      sessionSeqRef.current += 1;
       setRawQuantity('1');
       setHasBadInput(false);
       setFieldError(null);
       setConflictError(null);
+      setDismissNotice(null);
       setClosedByServer(false);
       setUnknownOutcome(null);
+      setRazorpayConfig(null);
+      setPaymentStep('idle');
       setReceipt(null);
       setCopiedReference(false);
       inFlightRef.current = false;
-      setIsSubmitting(false);
     }
   }, [event?.id]);
 
+  const eventIdForConfig = event?.id ?? null;
+  const eventPriceForConfig = event?.ticketPriceMinor ?? 0;
+
+  useEffect(() => {
+    if (!eventIdForConfig || eventPriceForConfig <= 0) {
+      setRazorpayConfig(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    const seq = sessionSeqRef.current;
+
+    api
+      .getRazorpayConfig({ signal: controller.signal })
+      .then((config) => {
+        if (controller.signal.aborted || !isMountedRef.current || seq !== sessionSeqRef.current) {
+          return;
+        }
+        setRazorpayConfig(config);
+      })
+      .catch((err: unknown) => {
+        if (controller.signal.aborted || !isMountedRef.current || seq !== sessionSeqRef.current) {
+          return;
+        }
+        if (isRazorpayUnconfiguredError(err)) {
+          setRazorpayConfig({ enabled: false, keyId: null });
+        }
+      });
+
+    return () => {
+      controller.abort();
+    };
+  }, [api, eventIdForConfig, eventPriceForConfig]);
+
   const handleClose = () => {
+    sessionSeqRef.current += 1;
     lastEventIdRef.current = null;
+    inFlightRef.current = false;
+    setPaymentStep('idle');
+    setRazorpayConfig(null);
+    setDismissNotice(null);
     setReceipt(null);
     setCopiedReference(false);
     onClose();
@@ -119,7 +186,78 @@ export function BookingDialog({
 
   const hasStarted = event ? !isEventUpcoming(event.startsAt, nowMs) : false;
   const isSoldOut = event ? event.seatsAvailable <= 0 : false;
-  const cannotSubmit = isSubmitting || hasStarted || isSoldOut || closedByServer || Boolean(unknownOutcome);
+  const isPaidEvent = event ? event.ticketPriceMinor > 0 : false;
+  const isGatewayDisabled = isPaidEvent && razorpayConfig?.enabled === false;
+  const isSubmitting = paymentStep !== 'idle';
+  const cannotSubmit =
+    isSubmitting ||
+    hasStarted ||
+    isSoldOut ||
+    closedByServer ||
+    Boolean(unknownOutcome) ||
+    isGatewayDisabled;
+
+  const formattedTotal =
+    estimatedTotal && estimatedTotal.ok ? formatInrFromMinor(estimatedTotal.value) : null;
+
+  const submitLabel = (() => {
+    if (!isPaidEvent) {
+      return paymentStep === 'confirming_free' ? 'Confirming…' : 'Confirm booking';
+    }
+    if (paymentStep === 'creating_order') return 'Preparing Razorpay order…';
+    if (paymentStep === 'checkout_open') return 'Waiting for Razorpay…';
+    if (paymentStep === 'verifying') return 'Verifying payment…';
+    return formattedTotal ? `Pay ${formattedTotal} with Razorpay` : 'Pay with Razorpay';
+  })();
+
+  const handleBookingApiError = (err: unknown) => {
+    if (isRazorpayUnconfiguredError(err)) {
+      setRazorpayConfig({ enabled: false, keyId: null });
+      setConflictError(null);
+      announce('Razorpay gateway is not configured on the API yet.');
+      return;
+    }
+
+    if (err instanceof UnknownOutcomeError || (err instanceof ApiError && err.status >= 500)) {
+      setCachedBookings(null);
+      const msg =
+        'We could not confirm your booking. Check My Bookings before trying again to avoid buying twice.';
+      setUnknownOutcome(msg);
+      announce(msg);
+      return;
+    }
+
+    if (err instanceof ApiError) {
+      if (
+        err.code === 'INSUFFICIENT_SEATS' ||
+        err.code === 'EVENT_STARTED' ||
+        err.code === 'EVENT_NOT_FOUND'
+      ) {
+        setConflictError(err.message);
+        setClosedByServer(err.code !== 'INSUFFICIENT_SEATS');
+        announce(err.message);
+        void onRefreshCatalogue();
+      } else if (err.code === 'VALIDATION_ERROR') {
+        const msg = err.fieldErrors?.tickets ?? err.message;
+        setFieldError(msg);
+        announce(msg);
+      } else {
+        setConflictError(err.message);
+        announce(err.message);
+      }
+      return;
+    }
+
+    if (err instanceof Error) {
+      setConflictError(err.message);
+      announce(err.message);
+      return;
+    }
+
+    const fallbackMsg = 'Unable to initiate Razorpay Checkout. Please try again.';
+    setConflictError(fallbackMsg);
+    announce(fallbackMsg);
+  };
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -140,44 +278,85 @@ export function BookingDialog({
 
     setFieldError(null);
     setConflictError(null);
+    setDismissNotice(null);
     setUnknownOutcome(null);
     inFlightRef.current = true;
-    setIsSubmitting(true);
 
-    try {
-      const response = await api.bookEvent(event.id, parsedQty.value);
-      setCachedBookings(null);
-      setReceipt(response);
-      onBooked(response);
-      announce(
-        `Booked ${response.booking.tickets} tickets for ${event.name}. Confirmed total ${formatInrFromMinor(response.booking.totalPriceMinor)}.`
-      );
-      void onRefreshCatalogue();
-    } catch (err) {
-      if (!(err instanceof ApiError) || err.status >= 500) {
+    const seq = sessionSeqRef.current;
+    const isActive = () => isMountedRef.current && sessionSeqRef.current === seq;
+
+    if (!isPaidEvent) {
+      setPaymentStep('confirming_free');
+      try {
+        const response = await api.bookEvent(event.id, parsedQty.value);
+        if (!isActive()) {
+          return;
+        }
         setCachedBookings(null);
-        setUnknownOutcome(
-          'We could not confirm your booking. Check My Bookings before trying again to avoid buying twice.'
+        setReceipt({
+          booking: response.booking,
+          seatsAvailable: response.seatsAvailable,
+          payment: null
+        });
+        onBooked(response);
+        announce(
+          `Booked ${response.booking.tickets} tickets for ${event.name}. Confirmed total ${formatInrFromMinor(response.booking.totalPriceMinor)}.`
         );
-      } else {
-        if (
-          err.code === 'INSUFFICIENT_SEATS' ||
-          err.code === 'EVENT_STARTED' ||
-          err.code === 'EVENT_NOT_FOUND'
-        ) {
-          setConflictError(err.message);
-          setClosedByServer(err.code !== 'INSUFFICIENT_SEATS');
-          void onRefreshCatalogue();
-        } else if (err.code === 'VALIDATION_ERROR') {
-          setFieldError(err.fieldErrors?.tickets ?? err.message);
-        } else {
-          setConflictError(err.message);
+        void onRefreshCatalogue();
+      } catch (err) {
+        if (!isActive()) {
+          return;
+        }
+        handleBookingApiError(err);
+      } finally {
+        inFlightRef.current = false;
+        if (isActive()) {
+          setPaymentStep('idle');
         }
       }
-    } finally {
-      inFlightRef.current = false;
-      setIsSubmitting(false);
+      return;
     }
+
+    await runRazorpayCheckout({
+      api,
+      eventId: event.id,
+      tickets: parsedQty.value,
+      userEmail: user?.email,
+      isActive,
+      onStepChange: (step) => {
+        if (step === 'idle') {
+          inFlightRef.current = false;
+        }
+        setPaymentStep(step);
+      },
+      onAnnounce: announce,
+      onSuccess: (verified) => {
+        setCachedBookings(null);
+        setReceipt({
+          booking: verified.booking,
+          seatsAvailable: verified.seatsAvailable,
+          payment: verified.payment
+        });
+        onBooked({
+          booking: verified.booking,
+          seatsAvailable: verified.seatsAvailable
+        });
+        announce(
+          `Payment verified and booked ${verified.booking.tickets} tickets for ${event.name}. Payment ID ${verified.payment.paymentId}.`
+        );
+        void onRefreshCatalogue();
+      },
+      onDismiss: () => {
+        const msg = 'Payment window was closed before completion. No seats were reserved.';
+        setDismissNotice(msg);
+        announce(msg);
+      },
+      onPaymentFailed: (reason) => {
+        setConflictError(reason);
+        announce(reason);
+      },
+      onError: handleBookingApiError
+    });
   };
 
   const receiptEvent = receipt?.booking.event ?? event;
@@ -187,6 +366,7 @@ export function BookingDialog({
       open={Boolean(event || receipt)}
       onClose={handleClose}
       preventClose={isSubmitting}
+      suspendFocusTrap={paymentStep === 'checkout_open'}
       initialFocusRef={qtyInputRef}
       title={receipt ? 'Booking confirmed' : event ? `Book ${event.name}` : 'Book tickets'}
       description={
@@ -230,6 +410,22 @@ export function BookingDialog({
                 {formatInrFromMinor(receipt.booking.totalPriceMinor)}
               </dd>
             </div>
+            {receipt.payment ? (
+              <>
+                <div>
+                  <dt className="text-xs text-muted">Razorpay payment ID</dt>
+                  <dd className="mt-0.5 break-all font-outlier text-xs text-ink tabular-nums">
+                    {receipt.payment.paymentId}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted">Razorpay order ID</dt>
+                  <dd className="mt-0.5 break-all font-outlier text-xs text-ink tabular-nums">
+                    {receipt.payment.orderId}
+                  </dd>
+                </div>
+              </>
+            ) : null}
           </dl>
 
           <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
@@ -274,9 +470,23 @@ export function BookingDialog({
             </div>
           </div>
 
+          {isGatewayDisabled ? (
+            <FeedbackBanner variant="warning">
+              <span>
+                Razorpay gateway is not configured on the API yet. Add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET to .env.
+              </span>
+            </FeedbackBanner>
+          ) : null}
+
           {conflictError ? (
             <FeedbackBanner variant="error">
               <span>{conflictError}</span>
+            </FeedbackBanner>
+          ) : null}
+
+          {dismissNotice ? (
+            <FeedbackBanner variant="info">
+              <span>{dismissNotice}</span>
             </FeedbackBanner>
           ) : null}
 
@@ -320,6 +530,8 @@ export function BookingDialog({
                 setRawQuantity(e.currentTarget.value);
                 setHasBadInput(e.currentTarget.validity.badInput);
                 setFieldError(null);
+                setConflictError(null);
+                setDismissNotice(null);
               }}
               aria-invalid={fieldError ? 'true' : undefined}
               aria-describedby={fieldError ? qtyErrId : undefined}
@@ -366,7 +578,7 @@ export function BookingDialog({
               disabled={cannotSubmit}
               className={`${ui.primary} disabled:border-rule disabled:bg-paper-3 disabled:text-muted disabled:opacity-100!`}
             >
-              {isSubmitting ? 'Confirming…' : 'Confirm booking'}
+              {submitLabel}
             </button>
           </div>
         </form>

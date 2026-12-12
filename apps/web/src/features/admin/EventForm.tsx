@@ -262,343 +262,353 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
   };
 
   return (
-    <form noValidate onSubmit={(e) => void handleSubmit(e)} className="space-y-5">
+    <form noValidate onSubmit={(e) => void handleSubmit(e)} className="space-y-6">
       {formError ? (
         <FeedbackBanner variant="error">
           <span>{formError}</span>
         </FeedbackBanner>
       ) : null}
-
-      {mode === 'edit' && initialEvent ? (
-        <div className="rounded-control bg-paper-2 grid grid-cols-1 gap-3 px-4 py-3 text-sm sm:grid-cols-2">
-          <div>
-            <p className="text-xs text-muted">Inventory capacity (read-only)</p>
-            <p className="mt-0.5 font-semibold text-ink tabular-nums">
-              Capacity: {initialEvent.capacity}
-            </p>
-          </div>
-          <div>
-            <p className="text-xs text-muted">Seats currently available (read-only)</p>
-            <p className="mt-0.5 font-semibold text-ink tabular-nums">
-              Available: {initialEvent.seatsAvailable}
-            </p>
-          </div>
-          <p className="text-xs text-ink-2 sm:col-span-2">
-            Use Add seats on the Admin events page to increase capacity. Start date and time cannot
-            be changed once bookings exist.
-          </p>
-        </div>
-      ) : null}
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div>
-          <label htmlFor={codeId} className="block text-sm font-semibold text-ink">
-            Event code
-          </label>
-          <input
-            ref={codeInputRef}
-            id={codeId}
-            name="code"
-            type="text"
-            maxLength={LIMITS.codeMax}
-            value={values.code}
-            onChange={(e) => setValues((prev) => ({ ...prev, code: e.target.value }))}
-            placeholder="MQ-01"
-            aria-invalid={fieldErrors.code ? 'true' : undefined}
-            aria-describedby={fieldErrors.code ? codeErrId : undefined}
-            className={`${ui.input} mt-1.5 font-outlier`}
-          />
-          <p
-            id={fieldErrors.code ? codeErrId : undefined}
-            className="mt-1 min-h-[1lh] text-xs font-semibold text-error"
-          >
-            {fieldErrors.code ?? ''}
-          </p>
-        </div>
-
-        <div>
-          <label htmlFor={categoryId} className="block text-sm font-semibold text-ink">
-            Category
-          </label>
-          <select
-            ref={categorySelectRef}
-            id={categoryId}
-            name="category"
-            value={values.category}
-            onChange={(e) => setValues((prev) => ({ ...prev, category: e.target.value }))}
-            aria-invalid={fieldErrors.category ? 'true' : undefined}
-            aria-describedby={fieldErrors.category ? categoryErrId : undefined}
-            className={`${ui.input} mt-1.5`}
-          >
-            {EVENT_CATEGORIES.map((cat) => (
-              <option key={cat} value={cat}>
-                {cat.charAt(0).toUpperCase() + cat.slice(1)}
-              </option>
-            ))}
-          </select>
-          <p
-            id={fieldErrors.category ? categoryErrId : undefined}
-            className="mt-1 min-h-[1lh] text-xs font-semibold text-error"
-          >
-            {fieldErrors.category ?? ''}
-          </p>
-        </div>
-      </div>
-
-      <div>
-        <label htmlFor={nameId} className="block text-sm font-semibold text-ink">
-          Event name
-        </label>
-        <input
-          ref={nameInputRef}
-          id={nameId}
-          name="name"
-          type="text"
-          maxLength={LIMITS.nameMax}
-          value={values.name}
-          onChange={(e) => setValues((prev) => ({ ...prev, name: e.target.value }))}
-          placeholder="Midnight Quartet"
-          aria-invalid={fieldErrors.name ? 'true' : undefined}
-          aria-describedby={fieldErrors.name ? nameErrId : undefined}
-          className={`${ui.input} mt-1.5`}
-        />
-        <p
-          id={fieldErrors.name ? nameErrId : undefined}
-          className="mt-1 min-h-[1lh] text-xs font-semibold text-error"
-        >
-          {fieldErrors.name ?? ''}
-        </p>
-      </div>
-
-      <div>
-        <label htmlFor={venueId} className="block text-sm font-semibold text-ink">
-          Venue
-        </label>
-        <input
-          ref={venueInputRef}
-          id={venueId}
-          name="venue"
-          type="text"
-          maxLength={LIMITS.venueMax}
-          value={values.venue}
-          onChange={(e) => setValues((prev) => ({ ...prev, venue: e.target.value }))}
-          placeholder="Harbour Hall"
-          aria-invalid={fieldErrors.venue ? 'true' : undefined}
-          aria-describedby={fieldErrors.venue ? venueErrId : undefined}
-          className={`${ui.input} mt-1.5`}
-        />
-        <p
-          id={fieldErrors.venue ? venueErrId : undefined}
-          className="mt-1 min-h-[1lh] text-xs font-semibold text-error"
-        >
-          {fieldErrors.venue ?? ''}
-        </p>
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div>
-          <label htmlFor={startsAtId} className="block text-sm font-semibold text-ink">
-            Start date and time
-          </label>
-          <input
-            ref={startsAtInputRef}
-            id={startsAtId}
-            name="startsAtLocal"
-            type="datetime-local"
-            value={values.startsAtLocal}
-            onChange={(e) => setValues((prev) => ({ ...prev, startsAtLocal: e.target.value }))}
-            aria-invalid={fieldErrors.startsAtLocal ? 'true' : undefined}
-            aria-describedby={startsAtDescribedBy || undefined}
-            className={`${ui.input} mt-1.5`}
-          />
-          {bookedSeatsCount > 0 ? (
-            <p
-              id={startsAtHintId}
-              className="mt-1 text-xs font-semibold text-warning-soft-ink"
-            >
-              Start date and time are locked because {bookedSeatsCount}{' '}
-              {bookedSeatsCount === 1 ? 'ticket is' : 'tickets are'} already booked.
-            </p>
+      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:gap-12">
+        <div className="min-w-0 space-y-5">
+          <h2 className={ui.itemTitle}>Event details</h2>
+          {mode === 'edit' && initialEvent ? (
+            <div className="grid grid-cols-1 gap-3 rounded-control bg-accent-soft p-4 text-sm sm:grid-cols-2">
+              <div>
+                <p className="text-xs text-muted">Inventory capacity (read-only)</p>
+                <p className="mt-0.5 font-semibold text-ink tabular-nums">
+                  Capacity: {initialEvent.capacity}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-muted">Seats currently available (read-only)</p>
+                <p className="mt-0.5 font-semibold text-ink tabular-nums">
+                  Available: {initialEvent.seatsAvailable}
+                </p>
+              </div>
+              <p className="text-xs text-ink-2 sm:col-span-2">
+                Use Add seats on the Admin events page to increase capacity. Start date and time cannot
+                be changed once bookings exist.
+              </p>
+            </div>
           ) : null}
-          <p
-            id={fieldErrors.startsAtLocal ? startsAtErrId : undefined}
-            className="mt-1 min-h-[1lh] text-xs font-semibold text-error"
-          >
-            {fieldErrors.startsAtLocal ?? ''}
-          </p>
-        </div>
 
-        <div>
-          <label htmlFor={priceId} className="block text-sm font-semibold text-ink">
-            Ticket price (INR)
-          </label>
-          <input
-            ref={priceInputRef}
-            id={priceId}
-            name="ticketPriceInr"
-            type="text"
-            inputMode="decimal"
-            value={values.ticketPriceInr}
-            onChange={(e) => setValues((prev) => ({ ...prev, ticketPriceInr: e.target.value }))}
-            placeholder="750 or 750.50"
-            aria-invalid={fieldErrors.ticketPriceInr ? 'true' : undefined}
-            aria-describedby={fieldErrors.ticketPriceInr ? priceErrId : undefined}
-            className={`${ui.input} mt-1.5 tabular-nums`}
-          />
-          <p
-            id={fieldErrors.ticketPriceInr ? priceErrId : undefined}
-            className="mt-1 min-h-[1lh] text-xs font-semibold text-error"
-          >
-            {fieldErrors.ticketPriceInr ?? ''}
-          </p>
-        </div>
-      </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor={codeId} className="block text-sm font-semibold text-ink">
+                Event code
+              </label>
+              <input
+                ref={codeInputRef}
+                id={codeId}
+                name="code"
+                type="text"
+                maxLength={LIMITS.codeMax}
+                value={values.code}
+                onChange={(e) => setValues((prev) => ({ ...prev, code: e.target.value }))}
+                placeholder="MQ-01"
+                aria-invalid={fieldErrors.code ? 'true' : undefined}
+                aria-describedby={fieldErrors.code ? codeErrId : undefined}
+                className={`${ui.input} mt-1.5 font-outlier`}
+              />
+              <p
+                id={fieldErrors.code ? codeErrId : undefined}
+                className="mt-1 text-xs font-semibold text-error empty:hidden"
+              >
+                {fieldErrors.code ?? ''}
+              </p>
+            </div>
 
-      {mode === 'create' ? (
-        <div>
-          <label htmlFor={capacityId} className="block text-sm font-semibold text-ink">
-            Starting capacity
-          </label>
-          <input
-            ref={capacityInputRef}
-            id={capacityId}
-            name="capacity"
-            type="number"
-            inputMode="numeric"
-            min={LIMITS.capacityMin}
-            max={LIMITS.capacityMax}
-            step={1}
-            value={values.capacity}
-            onChange={(e) => {
-              const nextCapacity = e.currentTarget.value;
-              const isBadInput = e.currentTarget.validity.badInput;
-              setValues((prev) => ({ ...prev, capacity: nextCapacity }));
-              setCapacityBadInput(isBadInput);
-            }}
-            placeholder="50"
-            aria-invalid={fieldErrors.capacity ? 'true' : undefined}
-            aria-describedby={fieldErrors.capacity ? capacityErrId : undefined}
-            className={`${ui.input} mt-1.5 tabular-nums sm:max-w-xs`}
-          />
-          <p
-            id={fieldErrors.capacity ? capacityErrId : undefined}
-            className="mt-1 min-h-[1lh] text-xs font-semibold text-error"
-          >
-            {fieldErrors.capacity ?? ''}
-          </p>
-        </div>
-      ) : null}
-
-      <fieldset className="min-w-0 space-y-4 rounded-card border border-rule bg-paper-2 p-5">
-        <legend className="px-1 text-sm font-semibold text-ink">Venue map pin (optional)</legend>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {CITY_PRESETS.map((city) => (
-            <button
-              key={city.id}
-              type="button"
-              onClick={() => handleSelectCityPreset(city)}
-              className={`${ui.secondary} min-h-9! px-3! py-1!`}
-            >
-              {city.name}
-            </button>
-          ))}
-          <button
-            type="button"
-            onClick={handleClearPin}
-            className={`${ui.danger} min-h-9! px-3! py-1!`}
-          >
-            Clear pin
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div>
-            <label htmlFor={latitudeId} className="block text-sm font-semibold text-ink">
-              Latitude
-            </label>
-            <input
-              ref={latitudeInputRef}
-              id={latitudeId}
-              name="latitude"
-              type="text"
-              inputMode="decimal"
-              value={values.latitude ?? ''}
-              onChange={(e) => setValues((prev) => ({ ...prev, latitude: e.target.value }))}
-              placeholder="18.9220"
-              aria-invalid={fieldErrors.latitude ? 'true' : undefined}
-              aria-describedby={fieldErrors.latitude ? latitudeErrId : undefined}
-              className={`${ui.input} mt-1.5 tabular-nums`}
-            />
-            <p
-              id={fieldErrors.latitude ? latitudeErrId : undefined}
-              className="mt-1 min-h-[1lh] text-xs font-semibold text-error"
-            >
-              {fieldErrors.latitude ?? ''}
-            </p>
+            <div>
+              <label htmlFor={categoryId} className="block text-sm font-semibold text-ink">
+                Category
+              </label>
+              <select
+                ref={categorySelectRef}
+                id={categoryId}
+                name="category"
+                value={values.category}
+                onChange={(e) => setValues((prev) => ({ ...prev, category: e.target.value }))}
+                aria-invalid={fieldErrors.category ? 'true' : undefined}
+                aria-describedby={fieldErrors.category ? categoryErrId : undefined}
+                className={`${ui.input} mt-1.5`}
+              >
+                {EVENT_CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat.charAt(0).toUpperCase() + cat.slice(1)}
+                  </option>
+                ))}
+              </select>
+              <p
+                id={fieldErrors.category ? categoryErrId : undefined}
+                className="mt-1 text-xs font-semibold text-error empty:hidden"
+              >
+                {fieldErrors.category ?? ''}
+              </p>
+            </div>
           </div>
 
           <div>
-            <label htmlFor={longitudeId} className="block text-sm font-semibold text-ink">
-              Longitude
+            <label htmlFor={nameId} className="block text-sm font-semibold text-ink">
+              Event name
             </label>
             <input
-              ref={longitudeInputRef}
-              id={longitudeId}
-              name="longitude"
+              ref={nameInputRef}
+              id={nameId}
+              name="name"
               type="text"
-              inputMode="decimal"
-              value={values.longitude ?? ''}
-              onChange={(e) => setValues((prev) => ({ ...prev, longitude: e.target.value }))}
-              placeholder="72.8347"
-              aria-invalid={fieldErrors.longitude ? 'true' : undefined}
-              aria-describedby={fieldErrors.longitude ? longitudeErrId : undefined}
-              className={`${ui.input} mt-1.5 tabular-nums`}
-            />
-            <p
-              id={fieldErrors.longitude ? longitudeErrId : undefined}
-              className="mt-1 min-h-[1lh] text-xs font-semibold text-error"
-            >
-              {fieldErrors.longitude ?? ''}
-            </p>
-          </div>
-
-          <div>
-            <label htmlFor={locationLabelId} className="block text-sm font-semibold text-ink">
-              Location label
-            </label>
-            <input
-              ref={locationLabelInputRef}
-              id={locationLabelId}
-              name="locationLabel"
-              type="text"
-              maxLength={LIMITS.locationLabelMax}
-              value={values.locationLabel ?? ''}
-              onChange={(e) => setValues((prev) => ({ ...prev, locationLabel: e.target.value }))}
-              placeholder="Colaba Waterfront, Mumbai"
-              aria-invalid={fieldErrors.locationLabel ? 'true' : undefined}
-              aria-describedby={fieldErrors.locationLabel ? locationLabelErrId : undefined}
+              maxLength={LIMITS.nameMax}
+              value={values.name}
+              onChange={(e) => setValues((prev) => ({ ...prev, name: e.target.value }))}
+              placeholder="Midnight Quartet"
+              aria-invalid={fieldErrors.name ? 'true' : undefined}
+              aria-describedby={fieldErrors.name ? nameErrId : undefined}
               className={`${ui.input} mt-1.5`}
             />
             <p
-              id={fieldErrors.locationLabel ? locationLabelErrId : undefined}
-              className="mt-1 min-h-[1lh] text-xs font-semibold text-error"
+              id={fieldErrors.name ? nameErrId : undefined}
+              className="mt-1 text-xs font-semibold text-error empty:hidden"
             >
-              {fieldErrors.locationLabel ?? ''}
+              {fieldErrors.name ?? ''}
             </p>
           </div>
+
+          <div>
+            <label htmlFor={venueId} className="block text-sm font-semibold text-ink">
+              Venue
+            </label>
+            <input
+              ref={venueInputRef}
+              id={venueId}
+              name="venue"
+              type="text"
+              maxLength={LIMITS.venueMax}
+              value={values.venue}
+              onChange={(e) => setValues((prev) => ({ ...prev, venue: e.target.value }))}
+              placeholder="Harbour Hall"
+              aria-invalid={fieldErrors.venue ? 'true' : undefined}
+              aria-describedby={fieldErrors.venue ? venueErrId : undefined}
+              className={`${ui.input} mt-1.5`}
+            />
+            <p
+              id={fieldErrors.venue ? venueErrId : undefined}
+              className="mt-1 text-xs font-semibold text-error empty:hidden"
+            >
+              {fieldErrors.venue ?? ''}
+            </p>
+          </div>
+
+          <h2 className={`${ui.itemTitle} border-t border-rule pt-5`}>Schedule and pricing</h2>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor={startsAtId} className="block text-sm font-semibold text-ink">
+                Start date and time
+              </label>
+              <input
+                ref={startsAtInputRef}
+                id={startsAtId}
+                name="startsAtLocal"
+                type="datetime-local"
+                value={values.startsAtLocal}
+                onChange={(e) => setValues((prev) => ({ ...prev, startsAtLocal: e.target.value }))}
+                aria-invalid={fieldErrors.startsAtLocal ? 'true' : undefined}
+                aria-describedby={startsAtDescribedBy || undefined}
+                className={`${ui.input} mt-1.5`}
+              />
+              {bookedSeatsCount > 0 ? (
+                <p
+                  id={startsAtHintId}
+                  className="mt-1 text-xs font-semibold text-warning-soft-ink"
+                >
+                  Start date and time are locked because {bookedSeatsCount}{' '}
+                  {bookedSeatsCount === 1 ? 'ticket is' : 'tickets are'} already booked.
+                </p>
+              ) : null}
+              <p
+                id={fieldErrors.startsAtLocal ? startsAtErrId : undefined}
+                className="mt-1 text-xs font-semibold text-error empty:hidden"
+              >
+                {fieldErrors.startsAtLocal ?? ''}
+              </p>
+            </div>
+
+            <div>
+              <label htmlFor={priceId} className="block text-sm font-semibold text-ink">
+                Ticket price (INR)
+              </label>
+              <input
+                ref={priceInputRef}
+                id={priceId}
+                name="ticketPriceInr"
+                type="text"
+                inputMode="decimal"
+                value={values.ticketPriceInr}
+                onChange={(e) => setValues((prev) => ({ ...prev, ticketPriceInr: e.target.value }))}
+                placeholder="750 or 750.50"
+                aria-invalid={fieldErrors.ticketPriceInr ? 'true' : undefined}
+                aria-describedby={fieldErrors.ticketPriceInr ? priceErrId : undefined}
+                className={`${ui.input} mt-1.5 tabular-nums`}
+              />
+              <p
+                id={fieldErrors.ticketPriceInr ? priceErrId : undefined}
+                className="mt-1 text-xs font-semibold text-error empty:hidden"
+              >
+                {fieldErrors.ticketPriceInr ?? ''}
+              </p>
+            </div>
+          </div>
+
+          {mode === 'create' ? (
+            <div>
+              <label htmlFor={capacityId} className="block text-sm font-semibold text-ink">
+                Starting capacity
+              </label>
+              <input
+                ref={capacityInputRef}
+                id={capacityId}
+                name="capacity"
+                type="number"
+                inputMode="numeric"
+                min={LIMITS.capacityMin}
+                max={LIMITS.capacityMax}
+                step={1}
+                value={values.capacity}
+                onChange={(e) => {
+                  const nextCapacity = e.currentTarget.value;
+                  const isBadInput = e.currentTarget.validity.badInput;
+                  setValues((prev) => ({ ...prev, capacity: nextCapacity }));
+                  setCapacityBadInput(isBadInput);
+                }}
+                placeholder="50"
+                aria-invalid={fieldErrors.capacity ? 'true' : undefined}
+                aria-describedby={fieldErrors.capacity ? capacityErrId : undefined}
+                className={`${ui.input} mt-1.5 tabular-nums sm:max-w-xs`}
+              />
+              <p
+                id={fieldErrors.capacity ? capacityErrId : undefined}
+                className="mt-1 text-xs font-semibold text-error empty:hidden"
+              >
+                {fieldErrors.capacity ?? ''}
+              </p>
+            </div>
+          ) : null}
         </div>
 
-        <EventLeafletMap
-          mode="picker"
-          pickedLocation={pickedLocation}
-          onPickCoordinates={handlePickMapCoordinates}
-          heightClassName="h-64"
-          title="Coordinate map picker"
-        />
-      </fieldset>
+        <fieldset className="min-w-0 space-y-4 rounded-card border border-rule bg-paper-2 p-4 sm:p-6">
+          <legend className="sr-only">Venue map pin (optional)</legend>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className={ui.itemTitle}>Venue map pin <span className="text-sm font-normal tracking-normal text-muted">(optional)</span></h2>
+            <span className={`${ui.tag} ${pickedLocation ? 'bg-accent-soft text-accent-soft-ink' : 'bg-paper-3 text-muted'}`}>
+              {pickedLocation ? 'Pinned' : 'No pin'}
+            </span>
+          </div>
+          <p className="text-sm text-ink-2">Pick a city, then click the map to set the exact entrance.</p>
+          <div className="flex flex-wrap items-center gap-2">
+            {CITY_PRESETS.map((city) => (
+              <button
+                key={city.id}
+                type="button"
+                onClick={() => handleSelectCityPreset(city)}
+                className={`${ui.secondary} min-h-10! px-3! py-1!`}
+              >
+                {city.name}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={handleClearPin}
+              className={`${ui.danger} min-h-10! px-3! py-1!`}
+            >
+              Clear pin
+            </button>
+          </div>
 
-      <div className="flex flex-wrap items-center justify-end gap-3 border-t border-rule pt-4">
+          <EventLeafletMap
+            mode="picker"
+            pickedLocation={pickedLocation}
+            onPickCoordinates={handlePickMapCoordinates}
+            heightClassName="h-64 xl:h-72"
+            title="Coordinate map picker"
+          />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor={latitudeId} className="block text-sm font-semibold text-ink">
+                Latitude
+              </label>
+              <input
+                ref={latitudeInputRef}
+                id={latitudeId}
+                name="latitude"
+                type="text"
+                inputMode="decimal"
+                value={values.latitude ?? ''}
+                onChange={(e) => setValues((prev) => ({ ...prev, latitude: e.target.value }))}
+                placeholder="18.9220"
+                aria-invalid={fieldErrors.latitude ? 'true' : undefined}
+                aria-describedby={fieldErrors.latitude ? latitudeErrId : undefined}
+                className={`${ui.input} mt-1.5 tabular-nums`}
+              />
+              <p
+                id={fieldErrors.latitude ? latitudeErrId : undefined}
+                className="mt-1 text-xs font-semibold text-error empty:hidden"
+              >
+                {fieldErrors.latitude ?? ''}
+              </p>
+            </div>
+
+            <div>
+              <label htmlFor={longitudeId} className="block text-sm font-semibold text-ink">
+                Longitude
+              </label>
+              <input
+                ref={longitudeInputRef}
+                id={longitudeId}
+                name="longitude"
+                type="text"
+                inputMode="decimal"
+                value={values.longitude ?? ''}
+                onChange={(e) => setValues((prev) => ({ ...prev, longitude: e.target.value }))}
+                placeholder="72.8347"
+                aria-invalid={fieldErrors.longitude ? 'true' : undefined}
+                aria-describedby={fieldErrors.longitude ? longitudeErrId : undefined}
+                className={`${ui.input} mt-1.5 tabular-nums`}
+              />
+              <p
+                id={fieldErrors.longitude ? longitudeErrId : undefined}
+                className="mt-1 text-xs font-semibold text-error empty:hidden"
+              >
+                {fieldErrors.longitude ?? ''}
+              </p>
+            </div>
+
+            <div className="sm:col-span-2">
+              <label htmlFor={locationLabelId} className="block text-sm font-semibold text-ink">
+                Location label
+              </label>
+              <input
+                ref={locationLabelInputRef}
+                id={locationLabelId}
+                name="locationLabel"
+                type="text"
+                maxLength={LIMITS.locationLabelMax}
+                value={values.locationLabel ?? ''}
+                onChange={(e) => setValues((prev) => ({ ...prev, locationLabel: e.target.value }))}
+                placeholder="Colaba Waterfront, Mumbai"
+                aria-invalid={fieldErrors.locationLabel ? 'true' : undefined}
+                aria-describedby={fieldErrors.locationLabel ? locationLabelErrId : undefined}
+                className={`${ui.input} mt-1.5`}
+              />
+              <p
+                id={fieldErrors.locationLabel ? locationLabelErrId : undefined}
+                className="mt-1 text-xs font-semibold text-error empty:hidden"
+              >
+                {fieldErrors.locationLabel ?? ''}
+              </p>
+            </div>
+          </div>
+        </fieldset>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-end gap-3 border-t border-ink pt-5 max-sm:[&>*]:grow">
         <Link to="/admin/events" className={ui.secondary}>
           Cancel
         </Link>

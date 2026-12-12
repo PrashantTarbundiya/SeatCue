@@ -3,6 +3,7 @@ import { AuthProvider, type AuthProviderProps } from './auth/AuthContext.tsx';
 import { GuestOnly, RequireAdmin, RequireAuth } from './auth/RouteGuards.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { Layout } from './components/Layout.tsx';
+import { AdminBookingsPage } from './pages/AdminBookingsPage.tsx';
 import { AdminEventFormPage } from './pages/AdminEventFormPage.tsx';
 import { AdminEventsPage } from './pages/AdminEventsPage.tsx';
 import { BookingsPage } from './pages/BookingsPage.tsx';
@@ -10,6 +11,7 @@ import { EventsPage } from './pages/EventsPage.tsx';
 import { LandingPage } from './pages/LandingPage.tsx';
 import { LoginPage } from './pages/LoginPage.tsx';
 import { NotFoundPage } from './pages/NotFoundPage.tsx';
+import { PaymentPage } from './pages/PaymentPage.tsx';
 import { RegisterPage } from './pages/RegisterPage.tsx';
 
 export function AppShell(props: Omit<AuthProviderProps, 'children'>) {
@@ -49,6 +51,22 @@ export function AppShell(props: Omit<AuthProviderProps, 'children'>) {
                 <RequireAuth>
                   <BookingsPage />
                 </RequireAuth>
+              }
+            />
+            <Route
+              path="/payment"
+              element={
+                <RequireAuth>
+                  <PaymentPage />
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="/admin/bookings"
+              element={
+                <RequireAdmin>
+                  <AdminBookingsPage />
+                </RequireAdmin>
               }
             />
             <Route

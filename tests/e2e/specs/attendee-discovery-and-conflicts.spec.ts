@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Route } from '@playwright/test';
 import type { Pool } from 'pg';
 import {
   API_URL,
@@ -12,6 +12,7 @@ import {
   signOutViaUi,
   toLocalDateInputValue
 } from '../support/harness';
+import { installRazorpayE2EMock } from '../support/razorpayMock';
 
 test.describe('Attendee Discovery Filters, Conflicts, Expiry & Error States (U02, U04, U06, U12)', () => {
   let pool: Pool;
@@ -98,6 +99,7 @@ test.describe('Attendee Discovery Filters, Conflicts, Expiry & Error States (U02
        VALUES ('PAST-SHOW', 'Past Quartet', 'Harbour Hall', 'concert', now() - interval '2 hours', 50000, 10, 10)`
     );
 
+    await installRazorpayE2EMock(page, { prefillEmail: 'asha@seatcue.local' });
     await loginViaUi(page, 'asha@seatcue.local', 'AshaSeatCue!2026');
     await expect(page.getByText('Midnight Quartet')).toBeVisible();
     await expect(page.getByText('100% Free_Showcase')).toBeVisible();
@@ -198,6 +200,7 @@ test.describe('Attendee Discovery Filters, Conflicts, Expiry & Error States (U02
     expect(raceRes.status()).toBe(201);
     const raceEventId = ((await raceRes.json()) as { event: { id: string } }).event.id;
 
+    await installRazorpayE2EMock(page, { prefillEmail: 'asha@seatcue.local' });
     await loginViaUi(page, 'asha@seatcue.local', 'AshaSeatCue!2026');
 
     // U04: Event starting soon dynamically flips to Started & disables Book button while page stays open
@@ -218,15 +221,15 @@ test.describe('Attendee Discovery Filters, Conflicts, Expiry & Error States (U02
     });
     expect(devBook.status()).toBe(201);
 
-    // Asha clicks Confirm booking -> conflict explained, availability refreshed to 1, input '2' preserved
-    await dialog.getByRole('button', { name: 'Confirm booking' }).click();
+    // Asha clicks Pay with Razorpay -> conflict explained, availability refreshed to 1, input '2' preserved
+    await dialog.getByRole('button', { name: 'Pay ₹1,200.00 with Razorpay' }).click();
     await expect(dialog.getByRole('alert').filter({ hasText: 'Only 1 ticket remains.' })).toBeVisible();
     await expect(dialog.getByText('1 of 2 seats left')).toBeVisible();
     await expect(dialog.getByLabel('Ticket quantity')).toHaveValue('2');
 
     // Correct quantity to 1 and succeed!
     await dialog.getByLabel('Ticket quantity').fill('1');
-    await dialog.getByRole('button', { name: 'Confirm booking' }).click();
+    await dialog.getByRole('button', { name: 'Pay ₹600.00 with Razorpay' }).click();
     await expect(dialog.getByText('Booking confirmed')).toBeVisible();
     await dialog.getByRole('button', { name: 'Done' }).click();
 
@@ -238,14 +241,15 @@ test.describe('Attendee Discovery Filters, Conflicts, Expiry & Error States (U02
     await page.getByRole('button', { name: 'Apply filters' }).click();
     await raceCard.getByRole('button', { name: 'Book tickets' }).click();
 
-    await page.route(`**/api/events/${raceEventId}/book`, async (route) => {
+    const abortOrderRoute = async (route: Route) => {
       await route.abort('failed');
-    });
+    };
+    await page.route('**/api/payments/razorpay/order', abortOrderRoute);
     await dialog.getByLabel('Ticket quantity').fill('1');
-    await dialog.getByRole('button', { name: 'Confirm booking' }).click();
+    await dialog.getByRole('button', { name: 'Pay ₹600.00 with Razorpay' }).click();
     await expect(dialog.getByRole('link', { name: 'Check My Bookings' })).toBeVisible();
-    await expect(dialog.getByRole('button', { name: 'Confirm booking' })).toBeDisabled();
-    await page.unroute(`**/api/events/${raceEventId}/book`);
+    await expect(dialog.getByRole('button', { name: 'Pay ₹600.00 with Razorpay' })).toBeDisabled();
+    await page.unroute('**/api/payments/razorpay/order', abortOrderRoute);
     await dialog.getByRole('button', { name: 'Cancel' }).click();
 
     // U12: 401 session expiry clears state and sends user to /login
@@ -266,6 +270,7 @@ test.describe('Attendee Discovery Filters, Conflicts, Expiry & Error States (U02
     await page.unroute('**/api/bookings/me');
 
     // Sign-out -> click Register link (SPA nav) -> Register -> Login notice check
+    await installRazorpayE2EMock(page, { prefillEmail: 'asha@seatcue.local' });
     await loginViaUi(page, 'asha@seatcue.local', 'AshaSeatCue!2026');
     await signOutViaUi(page);
     await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Register' }).click();

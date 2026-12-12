@@ -1,7 +1,9 @@
 import type {
+  AdminBookingsResponse,
   ApiErrorDetail,
   BookEventResponse,
   BookingItem,
+  BookingStatus,
   CancelBookingResponse,
   CreateEventPayload,
   EventItem,
@@ -9,6 +11,10 @@ import type {
   GeoCoordinates,
   LoginResponse,
   PublicEventsResponse,
+  RazorpayConfigResponse,
+  RazorpayOrderResponse,
+  RazorpayVerifyPayload,
+  RazorpayVerifyResponse,
   UpdateEventPayload,
   User
 } from '../types/api.ts';
@@ -60,7 +66,14 @@ export interface ApiClient {
   addSeats(eventId: string, seats: number): Promise<EventItem>;
   bookEvent(eventId: string, tickets: number): Promise<BookEventResponse>;
   getMyBookings(options?: RequestOptions): Promise<BookingItem[]>;
+  getAdminBookings(
+    filters?: { eventId?: string; status?: BookingStatus },
+    options?: RequestOptions
+  ): Promise<AdminBookingsResponse>;
   cancelBooking(bookingId: string): Promise<CancelBookingResponse>;
+  getRazorpayConfig(options?: RequestOptions): Promise<RazorpayConfigResponse>;
+  createRazorpayOrder(eventId: string, tickets: number): Promise<RazorpayOrderResponse>;
+  verifyRazorpayPayment(payload: RazorpayVerifyPayload): Promise<RazorpayVerifyResponse>;
 }
 
 const DEFAULT_TIMEOUT_MS = 15_000;
@@ -348,6 +361,19 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
       return data.bookings;
     },
 
+    async getAdminBookings(filters, reqOptions) {
+      const search = new URLSearchParams();
+      if (filters?.eventId) search.set('eventId', filters.eventId);
+      if (filters?.status) search.set('status', filters.status);
+      const qs = search.toString();
+      const path = qs ? `/admin/bookings?${qs}` : '/admin/bookings';
+      return request<AdminBookingsResponse>(path, {
+        method: 'GET',
+        requiresAuth: true,
+        signal: reqOptions?.signal
+      });
+    },
+
     async cancelBooking(bookingId) {
       return request<CancelBookingResponse>(
         `/bookings/${encodeURIComponent(bookingId)}/cancel`,
@@ -356,6 +382,55 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
           requiresAuth: true
         }
       );
+    },
+
+    async getRazorpayConfig(reqOptions) {
+      return request<RazorpayConfigResponse>('/payments/razorpay/config', {
+        method: 'GET',
+        requiresAuth: true,
+        signal: reqOptions?.signal
+      });
+    },
+
+    async createRazorpayOrder(eventId, tickets) {
+      const result = await request<RazorpayOrderResponse>('/payments/razorpay/order', {
+        method: 'POST',
+        body: { eventId, tickets },
+        requiresAuth: true
+      });
+      if (
+        !result.keyId ||
+        !result.orderId ||
+        !result.event?.id ||
+        !Number.isSafeInteger(result.amountMinor) ||
+        !Number.isSafeInteger(result.tickets)
+      ) {
+        throw new UnknownOutcomeError('The server returned an incomplete Razorpay order.');
+      }
+      return result;
+    },
+
+    async verifyRazorpayPayment(payload) {
+      const result = await request<RazorpayVerifyResponse>('/payments/razorpay/verify', {
+        method: 'POST',
+        body: payload,
+        requiresAuth: true
+      });
+      const { booking, payment } = result;
+      if (
+        !booking?.id ||
+        !booking.event ||
+        booking.status !== 'confirmed' ||
+        !Number.isSafeInteger(booking.totalPriceMinor) ||
+        !Number.isSafeInteger(booking.unitPriceMinor) ||
+        !Number.isSafeInteger(result.seatsAvailable) ||
+        !payment?.orderId ||
+        !payment?.paymentId ||
+        payment.status !== 'paid'
+      ) {
+        throw new UnknownOutcomeError('The server returned an incomplete payment verification receipt.');
+      }
+      return result;
     }
   };
 }

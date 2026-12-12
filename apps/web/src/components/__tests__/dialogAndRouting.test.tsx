@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { AppShell } from '../../App.tsx';
+import { Dialog } from '../Dialog.tsx';
 import type { User } from '../../types/api.ts';
 
 describe('App routing, 404, and accessible dialog keyboard/focus lifecycle (U10)', () => {
@@ -132,5 +133,42 @@ describe('App routing, 404, and accessible dialog keyboard/focus lifecycle (U10)
       '/bookings'
     );
     unmount();
+  });
+
+  it('suspends Escape close and Tab focus trapping when suspendFocusTrap is true', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+
+    const { rerender } = render(
+      <div>
+        <button type="button">Outside button</button>
+        <Dialog open onClose={onClose} title="Checkout dialog" suspendFocusTrap>
+          <button type="button">Inside action</button>
+        </Dialog>
+      </div>
+    );
+
+    const insideBtn = screen.getByRole('button', { name: 'Inside action' });
+    const outsideBtn = screen.getByRole('button', { name: 'Outside button' });
+    insideBtn.focus();
+
+    await user.keyboard('{Escape}');
+    expect(onClose).not.toHaveBeenCalled();
+
+    outsideBtn.focus();
+    await user.tab();
+    expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(false);
+
+    rerender(
+      <div>
+        <button type="button">Outside button</button>
+        <Dialog open onClose={onClose} title="Checkout dialog" suspendFocusTrap={false}>
+          <button type="button">Inside action</button>
+        </Dialog>
+      </div>
+    );
+
+    await user.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

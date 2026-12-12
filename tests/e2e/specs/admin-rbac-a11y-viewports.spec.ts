@@ -13,6 +13,7 @@ import {
   signOutViaUi,
   toLocalDateTimeInputValue
 } from '../support/harness';
+import { installRazorpayE2EMock } from '../support/razorpayMock';
 
 test.describe('Admin Flows, RBAC, Keyboard Accessibility & Mobile/Desktop Viewports (U07-U11)', () => {
   let pool: Pool;
@@ -42,13 +43,21 @@ test.describe('Admin Flows, RBAC, Keyboard Accessibility & Mobile/Desktop Viewpo
   }) => {
     const { reactErrors, pageErrors } = attachBrowserErrorListeners(page);
 
+    await installRazorpayE2EMock(page, { prefillEmail: 'asha@seatcue.local' });
     await registerViaUi(page, 'asha@seatcue.local', 'AshaSeatCue!2026');
     await loginViaUi(page, 'asha@seatcue.local', 'AshaSeatCue!2026');
 
     // U09: Admin nav hidden for regular attendee and SPA /admin/* routes denied
     await expect(page.getByRole('link', { name: 'Admin events' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Ticket sales' })).toHaveCount(0);
     await page.evaluate(() => {
       window.history.pushState({}, '', '/admin/events');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    await expect(page.getByRole('heading', { name: 'Access denied' })).toBeVisible();
+
+    await page.evaluate(() => {
+      window.history.pushState({}, '', '/admin/bookings');
       window.dispatchEvent(new PopStateEvent('popstate'));
     });
     await expect(page.getByRole('heading', { name: 'Access denied' })).toBeVisible();
@@ -85,6 +94,7 @@ test.describe('Admin Flows, RBAC, Keyboard Accessibility & Mobile/Desktop Viewpo
   }) => {
     const { reactErrors, pageErrors } = attachBrowserErrorListeners(page);
 
+    await installRazorpayE2EMock(page, { prefillEmail: 'asha@seatcue.local' });
     await registerViaUi(page, 'asha@seatcue.local', 'AshaSeatCue!2026');
     await loginViaUi(page, adminEmail, adminPassword);
 
@@ -132,6 +142,7 @@ test.describe('Admin Flows, RBAC, Keyboard Accessibility & Mobile/Desktop Viewpo
     }, editHref!);
     await expect(page.getByLabel('Event name')).toHaveValue('Symphony Night');
     await expect(page.getByText('Capacity: 10')).toBeVisible();
+    await saveEvidenceScreenshot(page, '14-edit-event.png');
 
     // Unavailable state for missing ID
     await page.evaluate(() => {
@@ -150,6 +161,8 @@ test.describe('Admin Flows, RBAC, Keyboard Accessibility & Mobile/Desktop Viewpo
     await expect(dialog.getByText(/between 1 and/i)).toBeVisible();
 
     await dialog.getByLabel('Seats to add').fill('25');
+    await expect(dialog.getByText('35 of 35 seats available')).toBeVisible();
+    await saveEvidenceScreenshot(page, '15-add-seats.png');
     await dialog.getByRole('button', { name: 'Confirm add seats' }).click();
     await expect(page.getByText('35 / 35 seats')).toBeVisible();
 
@@ -183,6 +196,7 @@ test.describe('Admin Flows, RBAC, Keyboard Accessibility & Mobile/Desktop Viewpo
     // Attempt to delete booked ADM-1 -> EVENT_HAS_BOOKINGS, event stays visible
     await page.locator('article', { hasText: 'ADM-1' }).getByRole('button', { name: 'Delete' }).click();
     await expect(dialog.getByRole('heading', { name: 'Delete Symphony Night' })).toBeVisible();
+    await saveEvidenceScreenshot(page, '16-delete-event.png');
     await expect(dialog.getByText('Symphony Night', { exact: true })).toBeVisible();
     await dialog.getByRole('button', { name: 'Confirm delete' }).click();
     await expect(dialog.getByText('Events with booking history cannot be deleted.')).toBeVisible();
@@ -194,6 +208,15 @@ test.describe('Admin Flows, RBAC, Keyboard Accessibility & Mobile/Desktop Viewpo
     await dialog.getByRole('button', { name: 'Confirm delete' }).click();
     await expect(page.getByRole('status').getByText('Deleted event Unused Show.')).toBeVisible();
     await expect(page.locator('article', { hasText: 'ADM-2' })).toHaveCount(0);
+
+    // Inspect ticket sales via View buyers on ADM-1
+    await page.locator('article', { hasText: 'ADM-1' }).getByRole('link', { name: 'View buyers' }).click();
+    await expect(page).toHaveURL(new RegExp(`/admin/bookings\\?eventId=${adm1Id}$`));
+    await expect(page.getByRole('heading', { name: 'Ticket sales' })).toBeVisible();
+    await expect(page.getByText('asha@seatcue.local')).toBeVisible();
+    const saleCard = page.locator('article', { hasText: 'asha@seatcue.local' });
+    await expect(saleCard.getByText('2 tickets')).toBeVisible();
+    await expect(saleCard.getByText('₹1,000.00')).toBeVisible();
 
     expect(reactErrors).toEqual([]);
     expect(pageErrors).toEqual([]);
@@ -222,6 +245,7 @@ test.describe('Admin Flows, RBAC, Keyboard Accessibility & Mobile/Desktop Viewpo
       }
     });
 
+    await installRazorpayE2EMock(page, { prefillEmail: 'asha@seatcue.local' });
     await registerViaUi(page, 'asha@seatcue.local', 'AshaSeatCue!2026');
     await loginViaUi(page, 'asha@seatcue.local', 'AshaSeatCue!2026');
 
@@ -275,6 +299,7 @@ test.describe('Admin Flows, RBAC, Keyboard Accessibility & Mobile/Desktop Viewpo
 
     await page.getByRole('link', { name: 'My Bookings' }).click();
     await expect(page).toHaveURL(/\/bookings$/);
+    await expect(page.getByRole('article').first()).toBeVisible();
     await assertNoHorizontalOverflow(page, 'Mobile /bookings');
     await saveEvidenceScreenshot(page, '09-mobile-bookings.png');
 
@@ -286,11 +311,21 @@ test.describe('Admin Flows, RBAC, Keyboard Accessibility & Mobile/Desktop Viewpo
 
     await loginViaUi(page, adminEmail, adminPassword);
     await page.getByRole('link', { name: 'Admin events' }).click();
+    await expect(page.getByLabel('Inventory overview')).toBeVisible();
     await assertNoHorizontalOverflow(page, 'Mobile /admin/events');
     await saveEvidenceScreenshot(page, '10-mobile-admin-events.png');
 
     await page.getByRole('link', { name: 'New event' }).click();
     await assertNoHorizontalOverflow(page, 'Mobile /admin/events/new');
+
+    await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Ticket sales' }).click();
+    await expect(page).toHaveURL(/\/admin\/bookings$/);
+    await expect(page.getByLabel('Sales summary')).toBeVisible();
+    await expect(page.getByText('asha@seatcue.local')).toBeVisible();
+    await assertNoHorizontalOverflow(page, 'Mobile /admin/bookings');
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await assertNoHorizontalOverflow(page, 'Desktop /admin/bookings');
 
     expect(reactErrors).toEqual([]);
     expect(pageErrors).toEqual([]);

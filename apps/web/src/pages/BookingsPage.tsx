@@ -1,3 +1,5 @@
+import { ListSearch } from '../components/ListSearch.tsx';
+import { TicketDate } from '../components/TicketDate.tsx';
 import { ui } from '../components/ui.ts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -17,6 +19,7 @@ type BookingStatusFilter = 'all' | 'confirmed' | 'cancelled';
 export function BookingsPage() {
   const { api, cachedBookings, setCachedBookings, announce } = useAuth();
   const [bookings, setBookings] = useState<BookingItem[] | null>(cachedBookings);
+  const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<BookingStatusFilter>('all');
   const [copiedBookingId, setCopiedBookingId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -130,15 +133,12 @@ export function BookingsPage() {
     };
   }, [bookings]);
 
-  const filteredBookings = useMemo(() => {
-    if (!bookings) {
-      return null;
-    }
-    if (statusFilter === 'all') {
-      return bookings;
-    }
-    return bookings.filter((b) => b.status === statusFilter);
-  }, [bookings, statusFilter]);
+  const query = search.trim().toLowerCase();
+  const filteredBookings = useMemo(() => bookings?.filter((booking) => {
+    if (statusFilter !== 'all' && booking.status !== statusFilter) return false;
+    const { name, venue, code } = booking.event;
+    return !query || [booking.id, name, venue, code].some((field) => field.toLowerCase().includes(query));
+  }) ?? null, [bookings, statusFilter, query]);
 
   const handleCopyReference = async (bookingId: string) => {
     const copied = await copyTextToClipboard(bookingId);
@@ -170,7 +170,7 @@ export function BookingsPage() {
             View your receipts or cancel before an event starts.
           </p>
         </div>
-        <Link to="/events" className={ui.secondary}>
+        <Link to="/events" className={ui.primary}>
           Browse events
         </Link>
       </div>
@@ -228,38 +228,53 @@ export function BookingsPage() {
 
       {bookings !== null && bookings.length > 0 ? (
         <div className="space-y-4">
-          <div
-            role="group"
-            aria-label="Filter bookings by status"
-            className="flex flex-wrap items-center gap-2"
-          >
-            <button
-              type="button"
-              aria-pressed={statusFilter === 'all'}
-              onClick={() => setStatusFilter('all')}
-              className={`${statusFilter === 'all' ? ui.primary : ui.secondary} px-3! tabular-nums`}
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div
+              role="group"
+              aria-label="Filter bookings by status"
+              className="flex flex-wrap items-center gap-2"
             >
-              All ({statusCounts.all})
-            </button>
-            <button
-              type="button"
-              aria-pressed={statusFilter === 'confirmed'}
-              onClick={() => setStatusFilter('confirmed')}
-              className={`${statusFilter === 'confirmed' ? ui.primary : ui.secondary} px-3! tabular-nums`}
-            >
-              Confirmed ({statusCounts.confirmed})
-            </button>
-            <button
-              type="button"
-              aria-pressed={statusFilter === 'cancelled'}
-              onClick={() => setStatusFilter('cancelled')}
-              className={`${statusFilter === 'cancelled' ? ui.primary : ui.secondary} px-3! tabular-nums`}
-            >
-              Cancelled ({statusCounts.cancelled})
-            </button>
+              <button
+                type="button"
+                aria-pressed={statusFilter === 'all'}
+                onClick={() => setStatusFilter('all')}
+                className={`${statusFilter === 'all' ? ui.primary : ui.secondary} px-3! tabular-nums`}
+              >
+                All ({statusCounts.all})
+              </button>
+              <button
+                type="button"
+                aria-pressed={statusFilter === 'confirmed'}
+                onClick={() => setStatusFilter('confirmed')}
+                className={`${statusFilter === 'confirmed' ? ui.primary : ui.secondary} px-3! tabular-nums`}
+              >
+                Confirmed ({statusCounts.confirmed})
+              </button>
+              <button
+                type="button"
+                aria-pressed={statusFilter === 'cancelled'}
+                onClick={() => setStatusFilter('cancelled')}
+                className={`${statusFilter === 'cancelled' ? ui.primary : ui.secondary} px-3! tabular-nums`}
+              >
+                Cancelled ({statusCounts.cancelled})
+              </button>
+            </div>
+            <ListSearch
+              label="Search bookings"
+              placeholder="Event, venue or booking reference"
+              value={search}
+              onChange={setSearch}
+            />
           </div>
 
-          {filteredBookings !== null && filteredBookings.length === 0 ? (
+          {filteredBookings !== null && filteredBookings.length === 0 && query ? (
+            <section className={ui.empty}>
+              <h2 className="font-bold">No matching bookings</h2>
+              <button type="button" className={`${ui.link} mt-4`} onClick={() => setSearch('')}>
+                Clear search
+              </button>
+            </section>
+          ) : filteredBookings !== null && filteredBookings.length === 0 ? (
             <section className={ui.empty}>
               <h2 className="mx-auto font-display text-base font-bold text-ink">
                 {statusFilter === 'confirmed' ? 'No confirmed bookings' : 'No cancelled bookings'}
@@ -289,9 +304,12 @@ export function BookingsPage() {
                     : 'border border-rule bg-paper-3 text-ink-2';
 
                 return (
-                  <article key={booking.id} className={`${ui.card} wrap-anywhere [&>div:first-child]:rounded-t-card [&>div:first-child]:bg-paper-2 [&>div:first-child]:p-[clamp(1rem,2.5vw,2rem)]`}>
-                    <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-                      <div className="min-w-0 space-y-2">
+                  <article key={booking.id} className={`${ui.card} overflow-hidden wrap-anywhere`}>
+                    <div className="grid grid-cols-[4.75rem_minmax(0,1fr)] sm:grid-cols-[7.5rem_minmax(0,1fr)_auto]">
+                      <div className={`grid place-items-center border-r border-dashed border-paper/40 py-5 ${canCancel ? 'bg-ink text-accent-soft' : 'bg-paper-3 text-muted'}`}>
+                        <TicketDate startsAt={booking.event.startsAt} />
+                      </div>
+                      <div className="min-w-0 space-y-2 p-4 sm:p-6">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className={`${ui.tag} border border-rule bg-paper font-outlier font-normal text-ink-2`}>
                             {booking.event.code}
@@ -322,10 +340,10 @@ export function BookingsPage() {
                         </div>
                       </div>
 
-                      <div className="flex shrink-0 flex-col items-start gap-2 md:items-end">
+                      <div className="col-span-full flex flex-wrap items-center justify-between gap-3 bg-paper-2 px-4 py-3 sm:col-auto sm:flex-col sm:items-end sm:justify-center sm:border-l sm:border-dashed sm:border-rule sm:px-6">
                         <div className="text-left md:text-right">
                           <p className="text-xs text-muted">Saved total paid</p>
-                          <p className="font-display text-xl font-bold text-ink tabular-nums">
+                          <p className="font-display text-2xl font-bold tracking-tight text-ink tabular-nums">
                             {formatInrFromMinor(booking.totalPriceMinor)}
                           </p>
                         </div>
@@ -347,7 +365,7 @@ export function BookingsPage() {
                       </div>
                     </div>
 
-                    <dl className="grid grid-cols-2 gap-3 border-t border-dashed border-muted p-[clamp(1rem,2.5vw,2rem)] text-sm lg:grid-cols-4 [&>div:has(.font-outlier)]:max-sm:col-span-full">
+                    <dl className="grid grid-cols-2 gap-4 border-t border-dashed border-rule bg-paper p-4 text-sm sm:px-6 sm:py-5 lg:grid-cols-[0.8fr_1fr_1.7fr_2fr]">
                       <div>
                         <dt className="text-muted">Quantity</dt>
                         <dd className="mt-0.5 font-semibold text-ink tabular-nums">
@@ -374,16 +392,16 @@ export function BookingsPage() {
                           </dd>
                         </div>
                       ) : null}
-                      <div className={booking.cancelledAt ? 'sm:col-span-2 lg:col-span-4' : undefined}>
+                      <div className={booking.cancelledAt ? 'col-span-full' : 'col-span-full lg:col-auto'}>
                         <dt className="text-muted">Booking reference</dt>
-                        <dd className="mt-0.5 break-all font-outlier text-ink-2 tabular-nums">
+                        <dd className="mt-1 break-all font-outlier text-xs text-ink-2 tabular-nums">
                           {booking.id}
                         </dd>
                         <dd className="mt-2">
                           <button
                             type="button"
                             onClick={() => void handleCopyReference(booking.id)}
-                            className={`${ui.secondary} min-h-9! px-3! py-1!`}
+                            className={`${ui.link} min-h-8 text-sm`}
                           >
                             {copiedBookingId === booking.id ? 'Copied reference' : 'Copy reference'}
                           </button>

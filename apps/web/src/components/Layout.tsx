@@ -63,9 +63,14 @@ export function Layout({ children }: { children: ReactNode }) {
                   My Bookings
                 </NavLink>
                 {user.role === 'admin' ? (
-                  <NavLink to="/admin/events" className={navLinkClass}>
-                    Admin events
-                  </NavLink>
+                  <>
+                    <NavLink to="/admin/events" className={navLinkClass}>
+                      Admin events
+                    </NavLink>
+                    <NavLink to="/admin/bookings" className={navLinkClass}>
+                      Ticket sales
+                    </NavLink>
+                  </>
                 ) : null}
                 <div className="max-lg:ml-auto max-sm:mt-2 max-sm:w-full max-sm:[&>span:first-child]:max-w-[43vw] max-sm:[&_button]:ml-auto flex flex-wrap items-center gap-2 sm:border-l sm:border-rule sm:pl-3">
                   <span className="max-w-44 truncate text-xs text-muted" title={user.email}>

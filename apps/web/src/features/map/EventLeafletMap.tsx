@@ -36,9 +36,20 @@ export interface EventLeafletMapProps {
   actionHrefForEvent?: (event: EventItem) => string;
   heightClassName?: string;
   title?: string;
+  numberedPins?: boolean;
+  overviewNonce?: number;
 }
 
-function createVenueIcon(isSelected: boolean): L.DivIcon {
+function createVenueIcon(isSelected: boolean, pinNumber?: number): L.DivIcon {
+  if (pinNumber !== undefined) {
+    return L.divIcon({
+      className: isSelected ? 'sc-map-pin sc-map-pin-selected' : 'sc-map-pin',
+      html: `<span class="grid size-9 place-items-center rounded-full border-2 border-paper bg-current shadow-md"><b class="font-body text-sm text-paper">${pinNumber}</b></span>`,
+      iconSize: [36, 36],
+      iconAnchor: [18, 18],
+      popupAnchor: [0, -15]
+    });
+  }
   return L.divIcon({
     className: isSelected ? 'sc-map-pin sc-map-pin-selected' : 'sc-map-pin',
     html: '<svg viewBox="0 0 24 32" width="28" height="36" aria-hidden="true"><path d="M12 1C6.48 1 2 5.48 2 11c0 7.5 10 19.5 10 19.5S22 18.5 22 11c0-5.52-4.48-10-10-10Z" fill="currentColor" stroke="var(--color-paper)" stroke-width="2"/><circle cx="12" cy="11" r="3.5" fill="var(--color-paper)"/></svg>',
@@ -69,7 +80,7 @@ function createPopupElement(
   actionHref?: string
 ): HTMLElement {
   const root = document.createElement('div');
-  root.className = 'grid gap-0.5 font-body text-ink';
+  root.className = 'grid gap-1 font-body text-ink wrap-anywhere';
 
   const title = document.createElement('p');
   title.className = 'm-0! text-sm font-bold leading-tight text-ink';
@@ -94,7 +105,7 @@ function createPopupElement(
   root.appendChild(timing);
 
   const pricing = document.createElement('p');
-  pricing.className = 'm-0! text-xs leading-snug text-ink-2';
+  pricing.className = 'm-0! text-xs leading-snug font-semibold text-accent';
   pricing.textContent = `${formatInrFromMinor(event.ticketPriceMinor)}, ${event.seatsAvailable} of ${event.capacity} seats left`;
   root.appendChild(pricing);
 
@@ -108,7 +119,7 @@ function createPopupElement(
   if (actionLabel && onAction) {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'mt-1 inline-flex cursor-pointer items-center justify-center rounded-control border border-rule bg-paper-2 px-3 py-1 text-xs font-semibold whitespace-nowrap text-ink! no-underline hover:bg-paper-3';
+    btn.className = `${ui.primary} mt-1 min-h-10! text-paper!`;
     btn.textContent = actionLabel;
     btn.addEventListener('click', () => onAction(event));
     root.appendChild(btn);
@@ -136,6 +147,8 @@ export function EventLeafletMap({
   onActionEvent,
   actionHrefForEvent,
   heightClassName = 'min-h-[400px] h-[400px] lg:h-[440px]',
+  numberedPins = false,
+  overviewNonce = 0,
   title = 'Event venue map'
 }: EventLeafletMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -269,12 +282,12 @@ export function EventLeafletMap({
         }).addTo(group);
       }
 
-      for (const evt of pinnedEvents) {
+      for (const [index, evt] of pinnedEvents.entries()) {
         const coords: [number, number] = [evt.latitude, evt.longitude];
         boundsPoints.push(coords);
 
         const marker = L.marker(coords, {
-          icon: createVenueIcon(evt.id === selectedEventIdRef.current),
+          icon: createVenueIcon(evt.id === selectedEventIdRef.current, numberedPins ? index + 1 : undefined),
           title: `${evt.name} at ${evt.venue}`,
           alt: `${evt.name} venue pin`
         }).addTo(group);
@@ -310,13 +323,15 @@ export function EventLeafletMap({
     } catch {
       // Gracefully handle partial DOM environments such as jsdom.
     }
-  }, [actionLabel, mode, pickedLocation, pinnedEvents, userLocation]);
+  }, [actionLabel, mode, pickedLocation, pinnedEvents, userLocation, numberedPins, overviewNonce]);
 
   useEffect(() => {
     const map = mapRef.current;
     try {
-      markerMapRef.current.forEach((marker, eventId) => {
-        marker.setIcon(createVenueIcon(eventId === selectedEventId));
+      // Keep the pin numbers aligned with the nearby or chronological list.
+      pinnedEvents.forEach((event, index) => {
+        const marker = markerMapRef.current.get(event.id);
+        marker?.setIcon(createVenueIcon(event.id === selectedEventId, numberedPins ? index + 1 : undefined));
       });
       if (!selectedEventId && map && typeof map.closePopup === 'function') {
         map.closePopup();
@@ -324,7 +339,7 @@ export function EventLeafletMap({
     } catch {
       // Ignore partial DOM failures in jsdom.
     }
-  }, [selectedEventId]);
+  }, [selectedEventId, pinnedEvents, numberedPins]);
 
   useEffect(() => {
     const map = mapRef.current;

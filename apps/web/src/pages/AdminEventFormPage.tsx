@@ -138,7 +138,7 @@ export function AdminEventFormPage({ mode }: { mode: 'create' | 'edit' }) {
   };
 
   return (
-    <div className="mx-auto max-w-4xl [&_legend]:px-2 [&_legend]:text-lg space-y-6">
+    <div className="mx-auto max-w-7xl space-y-7">
       <div className="border-b border-ink pb-4">
         <Link to="/admin/events" className={`${ui.link} text-sm`}>
           Back to Manage events
@@ -148,8 +148,8 @@ export function AdminEventFormPage({ mode }: { mode: 'create' | 'edit' }) {
         </h1>
         <p className={ui.intro}>
           {mode === 'create'
-            ? 'Set event identity, start schedule, INR ticket price, and initial seat capacity.'
-            : 'Update editable event details. Capacity and seat availability remain managed separately.'}
+            ? 'Set the time, venue, ticket price and number of seats.'
+            : 'Update the listing here. Use Add seats to change capacity.'}
         </p>
       </div>
 

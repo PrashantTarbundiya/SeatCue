@@ -1,10 +1,11 @@
 import { StrictMode } from 'react';
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from '../../auth/AuthContext.tsx';
 import { Layout } from '../../components/Layout.tsx';
+import type { RazorpayCheckoutOptions, RazorpayConstructor } from '../../lib/razorpay.ts';
 import { EventsPage } from '../EventsPage.tsx';
 import type { EventItem, User } from '../../types/api.ts';
 
@@ -52,6 +53,10 @@ function renderEventsPage(options: { initialEntry?: string; fetchFn: typeof fetc
 }
 
 describe('Events discovery, filters, and booking flows (U02, U03, U04, U06, U12)', () => {
+  afterEach(() => {
+    delete window.Razorpay;
+  });
+
   it('keeps an unfinished search when hiding filters to browse the programme', async () => {
     const user = userEvent.setup();
     renderEventsPage({ fetchFn: async () => Response.json({ events: [makeEvent()] }) });
@@ -205,31 +210,70 @@ describe('Events discovery, filters, and booking flows (U02, U03, U04, U06, U12)
     expect(screen.getByTestId('location-search').textContent).toContain('name=Trio');
   });
 
-  it('prevents double-submit, displays live INR estimate, and shows confirmed receipt (U03)', async () => {
+  it('prevents double-submit, displays live INR estimate, and shows confirmed receipt for paid Razorpay and free events (U03)', async () => {
     const user = userEvent.setup();
     const evt = makeEvent({ ticketPriceMinor: 75000, seatsAvailable: 3 });
 
-    let resolveBooking!: (res: Response) => void;
-    const bookingPromise = new Promise<Response>((resolve) => {
-      resolveBooking = resolve;
+    let capturedOptions: RazorpayCheckoutOptions | null = null;
+    window.Razorpay = vi.fn(function (this: unknown, options: RazorpayCheckoutOptions) {
+      capturedOptions = options;
+      return { open: vi.fn(), on: vi.fn() };
+    }) as unknown as RazorpayConstructor;
+
+    let resolveOrder!: (res: Response) => void;
+    const orderPromise = new Promise<Response>((resolve) => {
+      resolveOrder = resolve;
     });
 
-    let bookCalls = 0;
+    let orderCalls = 0;
     const fetchMock = vi.fn<typeof fetch>((input, init) => {
       const url = String(input);
       if (url.endsWith('/events') && (!init?.method || init.method === 'GET')) {
         return Promise.resolve(
           new Response(
             JSON.stringify({
-              events: [bookCalls === 0 ? evt : { ...evt, seatsAvailable: 1 }]
+              events: [orderCalls === 0 ? evt : { ...evt, seatsAvailable: 1 }]
             }),
             { status: 200, headers: { 'Content-Type': 'application/json' } }
           )
         );
       }
-      if (url.endsWith(`/events/${evt.id}/book`)) {
-        bookCalls += 1;
-        return bookingPromise;
+      if (url.endsWith('/payments/razorpay/config')) {
+        return Promise.resolve(Response.json({ enabled: true, keyId: 'rzp_test_1' }));
+      }
+      if (url.endsWith('/payments/razorpay/order')) {
+        orderCalls += 1;
+        return orderPromise;
+      }
+      if (url.endsWith('/payments/razorpay/verify')) {
+        return Promise.resolve(
+          Response.json({
+            booking: {
+              id: 'b-101',
+              userId: attendeeUser.id,
+              eventId: evt.id,
+              tickets: 2,
+              unitPriceMinor: 75000,
+              totalPriceMinor: 150000,
+              bookedAt: '2026-12-11T12:00:00.000Z',
+              status: 'confirmed',
+              cancelledAt: null,
+              event: {
+                id: evt.id,
+                code: evt.code,
+                name: evt.name,
+                venue: evt.venue,
+                startsAt: evt.startsAt
+              }
+            },
+            seatsAvailable: 1,
+            payment: {
+              orderId: 'order_u03_1',
+              paymentId: 'pay_u03_1',
+              status: 'paid'
+            }
+          })
+        );
       }
       return Promise.reject(new Error(`Unexpected fetch: ${url}`));
     });
@@ -253,43 +297,45 @@ describe('Events discovery, filters, and booking flows (U02, U03, U04, U06, U12)
     }).format(1500);
     expect(within(dialog).getByText(expectedEstimate)).toBeInTheDocument();
 
-    const confirmBtn = within(dialog).getByRole('button', { name: /confirm booking/i });
-    await user.click(confirmBtn);
-    expect(confirmBtn).toBeDisabled();
-    await user.click(confirmBtn);
-    expect(bookCalls).toBe(1);
+    const payBtn = within(dialog).getByRole('button', { name: /pay .*1,500\.00 with razorpay/i });
+    await user.click(payBtn);
+    expect(payBtn).toBeDisabled();
+    await user.click(payBtn);
+    expect(orderCalls).toBe(1);
 
-    resolveBooking(
-      new Response(
-        JSON.stringify({
-          booking: {
-            id: 'b-101',
-            userId: attendeeUser.id,
-            eventId: evt.id,
-            tickets: 2,
-            unitPriceMinor: 75000,
-            totalPriceMinor: 150000,
-            bookedAt: '2026-12-11T12:00:00.000Z',
-            status: 'confirmed',
-            cancelledAt: null,
-            event: {
-              id: evt.id,
-              code: evt.code,
-              name: evt.name,
-              venue: evt.venue,
-              startsAt: evt.startsAt
-            }
-          },
-          seatsAvailable: 1
-        }),
-        { status: 201, headers: { 'Content-Type': 'application/json' } }
+    resolveOrder(
+      Response.json(
+        {
+          keyId: 'rzp_test_1',
+          orderId: 'order_u03_1',
+          amountMinor: 150000,
+          currency: 'INR',
+          event: evt,
+          tickets: 2,
+          prefill: { email: attendeeUser.email }
+        },
+        { status: 201 }
       )
     );
+
+    await waitFor(() => {
+      expect(capturedOptions).not.toBeNull();
+    });
+
+    await act(async () => {
+      await capturedOptions!.handler({
+        razorpay_order_id: 'order_u03_1',
+        razorpay_payment_id: 'pay_u03_1',
+        razorpay_signature: 'sig_u03_1'
+      });
+    });
 
     await waitFor(() => {
       expect(within(dialog).getByText(/booking confirmed/i)).toBeInTheDocument();
     });
     expect(within(dialog).getByText('b-101')).toBeInTheDocument();
+    expect(within(dialog).getByText('pay_u03_1')).toBeInTheDocument();
+    expect(within(dialog).getByText('order_u03_1')).toBeInTheDocument();
     expect(within(dialog).getByText(expectedEstimate)).toBeInTheDocument();
   });
 
@@ -310,6 +356,9 @@ describe('Events discovery, filters, and booking flows (U02, U03, U04, U06, U12)
             { status: 200, headers: { 'Content-Type': 'application/json' } }
           )
         );
+      }
+      if (url.endsWith('/payments/razorpay/config')) {
+        return Promise.resolve(Response.json({ enabled: true, keyId: 'rzp_test_1' }));
       }
       return Promise.resolve(
         new Response(
@@ -336,7 +385,7 @@ describe('Events discovery, filters, and booking flows (U02, U03, U04, U06, U12)
 
     await user.clear(qtyInput);
     await user.type(qtyInput, '2');
-    await user.click(within(dialog).getByRole('button', { name: /confirm booking/i }));
+    await user.click(within(dialog).getByRole('button', { name: /pay .*1,500\.00 with razorpay/i }));
 
     await waitFor(() => {
       expect(within(dialog).getByRole('alert')).toHaveTextContent(/only 1 ticket remains/i);
@@ -350,7 +399,7 @@ describe('Events discovery, filters, and booking flows (U02, U03, U04, U06, U12)
 
   it('directs attendee to /bookings when booking outcome is unknown after network or 500 failure (U12)', async () => {
     const user = userEvent.setup();
-    const evt = makeEvent({ seatsAvailable: 3 });
+    const evt = makeEvent({ ticketPriceMinor: 0, seatsAvailable: 3 });
 
     const fetchMock = vi.fn<typeof fetch>((input) => {
       const url = String(input);
@@ -390,7 +439,7 @@ describe('Events discovery, filters, and booking flows (U02, U03, U04, U06, U12)
 
   it('handles 500 unknown booking outcome with /bookings guidance and handles EVENT_STARTED conflict refresh', async () => {
     const user = userEvent.setup();
-    const evt = makeEvent({ seatsAvailable: 5 });
+    const evt = makeEvent({ ticketPriceMinor: 0, seatsAvailable: 5 });
     let listCalls = 0;
 
     const fetchMock = vi.fn<typeof fetch>((input) => {
@@ -505,7 +554,7 @@ describe('Events discovery, filters, and booking flows (U02, U03, U04, U06, U12)
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       const user = userEvent.setup();
-      const evt = makeEvent({ ticketPriceMinor: 75000, seatsAvailable: 3 });
+      const evt = makeEvent({ ticketPriceMinor: 0, seatsAvailable: 3 });
 
       const fetchMock = vi.fn<typeof fetch>((input, init) => {
         const url = String(input);
@@ -526,8 +575,8 @@ describe('Events discovery, filters, and booking flows (U02, U03, U04, U06, U12)
                   userId: attendeeUser.id,
                   eventId: evt.id,
                   tickets: 1,
-                  unitPriceMinor: 75000,
-                  totalPriceMinor: 75000,
+                  unitPriceMinor: 0,
+                  totalPriceMinor: 0,
                   bookedAt: '2026-12-11T12:00:00.000Z',
                   status: 'confirmed',
                   cancelledAt: null,
@@ -572,7 +621,7 @@ describe('Events discovery, filters, and booking flows (U02, U03, U04, U06, U12)
 
   it('keeps the confirmation receipt dialog open and readable when post-booking refresh drops the event', async () => {
     const user = userEvent.setup();
-    const evt = makeEvent({ ticketPriceMinor: 75000, seatsAvailable: 3 });
+    const evt = makeEvent({ ticketPriceMinor: 0, seatsAvailable: 3 });
     let listCalls = 0;
 
     const fetchMock = vi.fn<typeof fetch>((input, init) => {
@@ -597,8 +646,8 @@ describe('Events discovery, filters, and booking flows (U02, U03, U04, U06, U12)
                 userId: attendeeUser.id,
                 eventId: evt.id,
                 tickets: 1,
-                unitPriceMinor: 75000,
-                totalPriceMinor: 75000,
+                unitPriceMinor: 0,
+                totalPriceMinor: 0,
                 bookedAt: '2026-12-11T12:00:00.000Z',
                 status: 'confirmed',
                 cancelledAt: null,
@@ -647,7 +696,7 @@ describe('Events discovery, filters, and booking flows (U02, U03, U04, U06, U12)
 
   it('moves focus to Done button on booking confirmation, keeps exact UUID in first <dd>, copies reference outside <dd>, and closes on Escape', async () => {
     const user = userEvent.setup();
-    const evt = makeEvent({ ticketPriceMinor: 75000, seatsAvailable: 3 });
+    const evt = makeEvent({ ticketPriceMinor: 0, seatsAvailable: 3 });
     const bookingUuid = '11111111-2222-4333-8444-555555555555';
 
     const fetchMock = vi.fn<typeof fetch>((input, init) => {
@@ -669,8 +718,8 @@ describe('Events discovery, filters, and booking flows (U02, U03, U04, U06, U12)
                 userId: attendeeUser.id,
                 eventId: evt.id,
                 tickets: 1,
-                unitPriceMinor: 75000,
-                totalPriceMinor: 75000,
+                unitPriceMinor: 0,
+                totalPriceMinor: 0,
                 bookedAt: '2026-12-11T12:00:00.000Z',
                 status: 'confirmed',
                 cancelledAt: null,

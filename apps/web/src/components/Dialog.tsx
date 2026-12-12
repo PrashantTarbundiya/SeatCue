@@ -17,6 +17,7 @@ export interface DialogProps {
   title: string;
   description?: string;
   preventClose?: boolean;
+  suspendFocusTrap?: boolean;
   initialFocusRef?: RefObject<HTMLElement | null>;
   children: ReactNode;
 }
@@ -27,6 +28,7 @@ export function Dialog({
   title,
   description,
   preventClose = false,
+  suspendFocusTrap = false,
   initialFocusRef,
   children
 }: DialogProps) {
@@ -40,6 +42,8 @@ export function Dialog({
   onCloseRef.current = onClose;
   const preventCloseRef = useRef(preventClose);
   preventCloseRef.current = preventClose;
+  const suspendFocusTrapRef = useRef(suspendFocusTrap);
+  suspendFocusTrapRef.current = suspendFocusTrap;
 
   useEffect(() => {
     if (open && !wasOpenRef.current) {
@@ -82,6 +86,9 @@ export function Dialog({
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (suspendFocusTrapRef.current) {
+        return;
+      }
       if (event.key === 'Escape') {
         if (!preventCloseRef.current) {
           event.preventDefault();

@@ -12,6 +12,7 @@ import {
   signOutViaUi,
   toLocalDateTimeInputValue
 } from '../support/harness';
+import { installRazorpayE2EMock } from '../support/razorpayMock';
 
 test.describe('First End-to-End Demo, Price Snapshot, Cancellation & Restart Persistence (B07, U01, U03, U05)', () => {
   let pool: Pool;
@@ -77,7 +78,8 @@ test.describe('First End-to-End Demo, Price Snapshot, Cancellation & Restart Per
 
     await signOutViaUi(page);
 
-    // 3. Asha logs in, sees Midnight Quartet, books 2 tickets and verifies INR 1,500 receipt (U03)
+    // 3. Asha logs in, sees Midnight Quartet, books 2 tickets via Razorpay and verifies INR 1,500 receipt (U03)
+    await installRazorpayE2EMock(page, { prefillEmail: 'asha@seatcue.local' });
     await loginViaUi(page, 'asha@seatcue.local', ashaPass);
     await expect(page.getByText('Midnight Quartet')).toBeVisible();
     await expect(page.getByText('3 of 3 seats left')).toBeVisible();
@@ -98,7 +100,7 @@ test.describe('First End-to-End Demo, Price Snapshot, Cancellation & Restart Per
     await expect(dialog.getByText('₹1,500.00')).toBeVisible();
     await saveEvidenceScreenshot(page, '03-booking-dialog.png');
 
-    await dialog.getByRole('button', { name: 'Confirm booking' }).click();
+    await dialog.getByRole('button', { name: 'Pay ₹1,500.00 with Razorpay' }).click();
     await expect(dialog.getByText('Booking confirmed')).toBeVisible();
     await expect(dialog.getByText('Reserved 2 tickets for Midnight Quartet.')).toBeVisible();
     await expect(dialog.getByText('₹1,500.00')).toBeVisible();
@@ -115,7 +117,7 @@ test.describe('First End-to-End Demo, Price Snapshot, Cancellation & Restart Per
     await expect(page.getByText('1 of 3 seats left')).toBeVisible();
     await page.getByRole('button', { name: 'Book tickets' }).click();
     await dialog.getByLabel('Ticket quantity').fill('2');
-    await dialog.getByRole('button', { name: 'Confirm booking' }).click();
+    await dialog.getByRole('button', { name: 'Pay ₹1,500.00 with Razorpay' }).click();
     await expect(dialog.getByRole('alert').filter({ hasText: 'Only 1 ticket remains.' })).toBeVisible();
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(page.getByText('1 of 3 seats left')).toBeVisible();

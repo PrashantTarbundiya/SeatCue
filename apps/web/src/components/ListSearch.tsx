@@ -1,0 +1,25 @@
+import { SearchIcon } from './Icons.tsx';
+import { ui } from './ui.ts';
+
+interface ListSearchProps {
+  label: string;
+  placeholder: string;
+  value: string;
+  onChange: (value: string) => void;
+}
+
+export function ListSearch({ label, placeholder, value, onChange }: ListSearchProps) {
+  return (
+    <label className="relative block w-full sm:max-w-sm">
+      <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-accent" />
+      <input
+        type="search"
+        aria-label={label}
+        placeholder={placeholder}
+        value={value}
+        onChange={(event) => onChange(event.currentTarget.value)}
+        className={`${ui.input} pl-10!`}
+      />
+    </label>
+  );
+}

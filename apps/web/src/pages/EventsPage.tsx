@@ -9,10 +9,13 @@ import { EventCard } from '../features/events/EventCard.tsx';
 import { EventFilters } from '../features/events/EventFilters.tsx';
 import type { FilterValues } from '../features/events/filterTypes.ts';
 import { EventLeafletMap } from '../features/map/EventLeafletMap.tsx';
+import { MapPinIcon } from '../components/Icons.tsx';
+import { formatInrFromMinor } from '../lib/money.ts';
 import { LocationToolbar } from '../features/map/LocationToolbar.tsx';
 import { useNow } from '../hooks/useNow.ts';
 import { useUserLocation } from '../hooks/useUserLocation.ts';
 import {
+  formatDistanceKm,
   hasCoordinates,
   haversineDistanceKm,
   sortEventsNearbyFirst,
@@ -75,6 +78,7 @@ export function EventsPage() {
   const [refreshNonce, setRefreshNonce] = useState(0);
   const [selectedEvent, setSelectedEvent] = useState<EventItem | null>(null);
   const [sortNearby, setSortNearby] = useState(true);
+  const [overviewNonce, setOverviewNonce] = useState(0);
   const [showVenueMap, setShowVenueMap] = useState(false);
   const [showFilters, setShowFilters] = useState(
     () => !window.matchMedia?.('(max-width: 63.99rem)').matches || filtersActive
@@ -186,12 +190,14 @@ export function EventsPage() {
 
   const handleApplyFilters = (next: FilterValues) => {
     const nextParams = buildSearchParamsFromFilters(next);
+    setSelectedMapEventId(null);
     setSearchParams(nextParams);
     setRefreshNonce((n) => n + 1);
     announce('Applying event filters.');
   };
 
   const handleClearFilters = () => {
+    setSelectedMapEventId(null);
     setSearchParams(new URLSearchParams());
     setRefreshNonce((n) => n + 1);
     announce('Cleared event filters.');
@@ -240,6 +246,7 @@ export function EventsPage() {
     );
   }, [events, sortNearby, userLocation]);
 
+  const mappedEvents = (displayedEvents ?? EMPTY_EVENTS).filter(hasCoordinates);
   const handleRequestBrowserLocation = () => {
     setSortNearby(true);
     setSelectedMapEventId(null);
@@ -265,6 +272,11 @@ export function EventsPage() {
     setSelectedMapEventId(evt.id);
     setMapFocusNonce((n) => n + 1);
     announce(`Centered venue map on ${evt.name} at ${evt.venue}.`);
+  };
+
+  // The map may only be mounted after a catalogue action opens it.
+  useEffect(() => {
+    if (!showVenueMap || !selectedMapEventId || !mapFocusNonce) return;
     const prefersReduced =
       typeof window !== 'undefined' &&
       typeof window.matchMedia === 'function' &&
@@ -272,10 +284,10 @@ export function EventsPage() {
     if (mapRegionRef.current && typeof mapRegionRef.current.scrollIntoView === 'function') {
       mapRegionRef.current.scrollIntoView({
         behavior: prefersReduced ? 'auto' : 'smooth',
-        block: 'nearest'
+        block: 'center'
       });
     }
-  };
+  }, [mapFocusNonce, showVenueMap, selectedMapEventId]);
 
   return (
     <div className="space-y-6">
@@ -342,6 +354,7 @@ export function EventsPage() {
               <button
                 type="button"
                 aria-expanded={showVenueMap}
+                aria-controls={showVenueMap ? 'events-venue-panel' : undefined}
                 onClick={() => setShowVenueMap((v) => !v)}
                 className={
                   showVenueMap
@@ -349,6 +362,7 @@ export function EventsPage() {
                     : ui.secondary
                 }
               >
+                <MapPinIcon className="size-4" />
                 {showVenueMap ? 'Hide venue map' : 'Show venue map'}
               </button>
             </>
@@ -356,18 +370,68 @@ export function EventsPage() {
         />
 
         {showVenueMap ? (
-          <div ref={mapRegionRef}>
-            <EventLeafletMap
-              events={displayedEvents ?? EMPTY_EVENTS}
-              userLocation={userLocation}
-              selectedEventId={selectedMapEventId}
-              focusNonce={mapFocusNonce}
-              onSelectEvent={(evt) => setSelectedMapEventId(evt.id)}
-              actionLabel="Book tickets"
-              onActionEvent={(chosen) => setSelectedEvent(chosen)}
-              heightClassName="min-h-[400px] h-[420px] lg:h-[440px]"
-              title="Upcoming events venue map"
-            />
+          <div id="events-venue-panel" className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(20rem,0.85fr)_minmax(0,1.65fr)]">
+            <section aria-label="Mapped events" className="flex min-w-0 flex-col overflow-hidden rounded-card border border-rule bg-paper">
+              <div className="flex flex-wrap items-center justify-between gap-2 bg-ink px-4 py-3 text-paper">
+                <h2 className="text-lg font-bold tracking-tight">Venue map</h2>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedMapEventId(null);
+                    setOverviewNonce((n) => n + 1);
+                  }}
+                  className="min-h-9 cursor-pointer text-sm font-semibold text-accent-soft underline-offset-4 hover:underline"
+                >
+                  Show all pins
+                </button>
+              </div>
+              {mappedEvents.length ? (
+                <ol className="max-h-48 divide-y divide-rule overflow-y-auto overscroll-contain lg:max-h-[26rem]">
+                  {mappedEvents.map((evt, index) => (
+                    <li key={evt.id}>
+                      <button
+                        type="button"
+                        aria-pressed={selectedMapEventId === evt.id}
+                        onClick={() => handleCheckOnMap(evt)}
+                        className="group flex w-full cursor-pointer items-start gap-3 p-4 text-left hover:bg-paper-2 focus-visible:-outline-offset-2 aria-pressed:bg-accent-soft"
+                      >
+                        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-sm font-bold text-paper group-aria-pressed:bg-accent">
+                          {index + 1}
+                        </span>
+                        <span className="grid min-w-0 flex-1 gap-1 wrap-anywhere">
+                          <strong className="leading-tight">{evt.name}</strong>
+                          <span className="text-sm text-ink-2">{evt.venue}</span>
+                          <span className="text-xs text-muted">
+                            {typeof evt.distanceKm === 'number' ? formatDistanceKm(evt.distanceKm) : evt.locationLabel}
+                          </span>
+                        </span>
+                        <span className="grid justify-items-end gap-1 text-sm font-semibold tabular-nums">
+                          {formatInrFromMinor(evt.ticketPriceMinor)}
+                          <span className="text-xs text-muted">{evt.seatsAvailable ? `${evt.seatsAvailable} left` : 'Sold out'}</span>
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p className="p-5 text-sm text-ink-2">No venues pinned for these results.</p>
+              )}
+            </section>
+            <div ref={mapRegionRef} className="min-w-0 scroll-my-4">
+              <EventLeafletMap
+                numberedPins
+                overviewNonce={overviewNonce}
+                events={displayedEvents ?? EMPTY_EVENTS}
+                userLocation={userLocation}
+                selectedEventId={selectedMapEventId}
+                focusNonce={mapFocusNonce}
+                onSelectEvent={(evt) => setSelectedMapEventId(evt.id)}
+                actionLabel="Book tickets"
+                onActionEvent={(chosen) => setSelectedEvent(chosen)}
+                heightClassName="min-h-[400px] h-[420px] lg:h-[440px]"
+                title="Upcoming events venue map"
+              />
+            </div>
           </div>
         ) : null}
       </section>

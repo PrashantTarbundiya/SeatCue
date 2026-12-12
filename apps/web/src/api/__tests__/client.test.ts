@@ -269,4 +269,135 @@ describe('API client', () => {
       'http://localhost:4000/api/public/events?lat=18.922&lng=72.8347'
     );
   });
+
+  it('calls GET /api/admin/bookings with auth header and optional eventId/status filters', async () => {
+    const payload = {
+      bookings: [],
+      summary: {
+        totalBookings: 0,
+        confirmedBookings: 0,
+        cancelledBookings: 0,
+        confirmedTickets: 0,
+        confirmedRevenueMinor: 0
+      }
+    };
+    const fetchMock = vi.fn<typeof fetch>(() =>
+      Promise.resolve(
+        new Response(JSON.stringify(payload), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' }
+        })
+      )
+    );
+
+    const client = createApiClient({
+      baseUrl: 'http://localhost:4000/api',
+      fetchFn: fetchMock,
+      getAccessToken: () => 'admin-jwt'
+    });
+
+    await client.getAdminBookings();
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('http://localhost:4000/api/admin/bookings');
+    const headers = new Headers(fetchMock.mock.calls[0]?.[1]?.headers);
+    expect(headers.get('Authorization')).toBe('Bearer admin-jwt');
+
+    await client.getAdminBookings({
+      eventId: '00000000-0000-4000-8000-000000000001',
+      status: 'confirmed'
+    });
+    expect(fetchMock.mock.calls[1]?.[0]).toBe(
+      'http://localhost:4000/api/admin/bookings?eventId=00000000-0000-4000-8000-000000000001&status=confirmed'
+    );
+  });
+
+  it('calls Razorpay config, order, and verify endpoints with auth and validates payloads', async () => {
+    const sampleEvent = {
+      id: 'evt-1',
+      code: 'MQ-01',
+      name: 'Midnight Quartet',
+      venue: 'Harbour Hall',
+      category: 'concert' as const,
+      startsAt: '2099-12-20T14:00:00.000Z',
+      ticketPriceMinor: 75000,
+      capacity: 10,
+      seatsAvailable: 5
+    };
+    const verifyResponse = {
+      booking: {
+        id: 'b-rzp-1',
+        userId: 'u-1',
+        eventId: 'evt-1',
+        tickets: 2,
+        unitPriceMinor: 75000,
+        totalPriceMinor: 150000,
+        bookedAt: '2026-12-12T10:00:00.000Z',
+        status: 'confirmed' as const,
+        cancelledAt: null,
+        event: {
+          id: 'evt-1',
+          code: 'MQ-01',
+          name: 'Midnight Quartet',
+          venue: 'Harbour Hall',
+          startsAt: '2099-12-20T14:00:00.000Z'
+        }
+      },
+      seatsAvailable: 3,
+      payment: {
+        orderId: 'order_123',
+        paymentId: 'pay_456',
+        status: 'paid' as const
+      }
+    };
+
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ enabled: true, keyId: 'rzp_test_abc' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' }
+        })
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            keyId: 'rzp_test_abc',
+            orderId: 'order_123',
+            amountMinor: 150000,
+            currency: 'INR',
+            event: sampleEvent,
+            tickets: 2,
+            prefill: { email: 'asha@seatcue.local' }
+          }),
+          { status: 201, headers: { 'Content-Type': 'application/json' } }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(verifyResponse), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' }
+        })
+      );
+
+    const client = createApiClient({
+      baseUrl: 'http://localhost:4000/api',
+      fetchFn: fetchMock,
+      getAccessToken: () => 'user-jwt'
+    });
+
+    const config = await client.getRazorpayConfig();
+    expect(config).toEqual({ enabled: true, keyId: 'rzp_test_abc' });
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('http://localhost:4000/api/payments/razorpay/config');
+
+    const order = await client.createRazorpayOrder('evt-1', 2);
+    expect(order.orderId).toBe('order_123');
+    expect(fetchMock.mock.calls[1]?.[0]).toBe('http://localhost:4000/api/payments/razorpay/order');
+
+    const verified = await client.verifyRazorpayPayment({
+      razorpay_order_id: 'order_123',
+      razorpay_payment_id: 'pay_456',
+      razorpay_signature: 'sig_789'
+    });
+    expect(verified.payment.paymentId).toBe('pay_456');
+    expect(fetchMock.mock.calls[2]?.[0]).toBe('http://localhost:4000/api/payments/razorpay/verify');
+  });
 });

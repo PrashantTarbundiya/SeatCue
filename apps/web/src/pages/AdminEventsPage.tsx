@@ -1,3 +1,5 @@
+import { ListSearch } from '../components/ListSearch.tsx';
+import { TicketDate } from '../components/TicketDate.tsx';
 import { ui } from '../components/ui.ts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -22,6 +24,8 @@ export function AdminEventsPage() {
   const navigate = useNavigate();
   const routeNotice = (location.state as AdminLocationState | null)?.notice ?? null;
 
+  const [search, setSearch] = useState('');
+  const [soldOutOnly, setSoldOutOnly] = useState(false);
   const [events, setEvents] = useState<EventItem[] | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -123,6 +127,17 @@ export function AdminEventsPage() {
     setRefreshNonce((n) => n + 1);
   };
 
+  const totals = useMemo(() => (events ?? []).reduce((sum, event) => ({
+    capacity: sum.capacity + event.capacity,
+    available: sum.available + event.seatsAvailable
+  }), { capacity: 0, available: 0 }), [events]);
+
+  const query = search.trim().toLowerCase();
+  const visibleEvents = (events ?? []).filter((event) => {
+    if (soldOutOnly && event.seatsAvailable > 0) return false;
+    return !query || [event.name, event.venue, event.code].some((field) => field.toLowerCase().includes(query));
+  });
+
   return (
     <div className="space-y-6">
       <div className={ui.heading}>
@@ -135,10 +150,15 @@ export function AdminEventsPage() {
           </p>
         </div>
 
-        <Link to="/admin/events/new" className={ui.primary}>
-          <PlusIcon className="h-4 w-4" />
-          <span>New event</span>
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link to="/admin/bookings" className={ui.secondary}>
+            Ticket sales
+          </Link>
+          <Link to="/admin/events/new" className={ui.primary}>
+            <PlusIcon className="h-4 w-4" />
+            <span>New event</span>
+          </Link>
+        </div>
       </div>
 
       {statusNotice ? (
@@ -149,7 +169,7 @@ export function AdminEventsPage() {
               type="button"
               onClick={() => setStatusNotice(null)}
               aria-label="Dismiss notice"
-              className={`${ui.secondary} min-h-9! px-3! py-1!`}
+              className={`${ui.secondary} px-3!`}
             >
               Dismiss
             </button>
@@ -178,7 +198,7 @@ export function AdminEventsPage() {
             <button
               type="button"
               onClick={handleRefreshCatalogue}
-              className={`${ui.danger} min-h-9! px-3! py-1!`}
+              className={`${ui.danger} px-3!`}
             >
               Retry
             </button>
@@ -205,12 +225,72 @@ export function AdminEventsPage() {
       ) : null}
 
       {events !== null && events.length > 0 ? (
-        <div className="space-y-3">
-          {events.map((evt) => {
+        <div>
+          <section aria-label="Inventory overview" className="grid gap-5 rounded-card bg-ink p-5 text-paper sm:grid-cols-[1fr_1fr_1.3fr] sm:items-center sm:gap-8 sm:px-8 sm:py-6">
+            <dl className="grid grid-cols-3 gap-3 sm:col-span-2 sm:gap-6">
+              {([
+                ['Events', events.length],
+                ['Seats booked', totals.capacity - totals.available],
+                ['Seats left', totals.available]
+              ] as const).map(([label, amount]) => (
+                <div key={label} className="grid gap-1">
+                  <dt className="text-xs text-paper-3 sm:text-sm">{label}</dt>
+                  <dd className="text-2xl leading-tight font-bold tracking-tight text-accent-soft tabular-nums sm:text-3xl">
+                    {amount.toLocaleString('en-IN')}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            <div>
+              <div className="mb-2 flex justify-between gap-2 text-sm">
+                <span>Capacity booked</span>
+                <strong className="tabular-nums">
+                  {totals.capacity ? Math.round(100 * (totals.capacity - totals.available) / totals.capacity) : 0}%
+                </strong>
+              </div>
+              <progress
+                aria-label="Booked seats across all events"
+                max={Math.max(1, totals.capacity)}
+                value={totals.capacity - totals.available}
+                className="block h-2.5 w-full overflow-hidden rounded-full bg-muted accent-accent-soft [&::-moz-progress-bar]:bg-accent-soft [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-accent-soft"
+              />
+              <p className="mt-2 text-xs text-paper-3">{totals.capacity.toLocaleString('en-IN')} seats in total</p>
+            </div>
+          </section>
+          <div className="flex flex-wrap items-center gap-3 border-b border-ink py-5">
+            <ListSearch label="Search events" placeholder="Event, venue or code" value={search} onChange={setSearch} />
+            <button
+              type="button"
+              aria-pressed={soldOutOnly}
+              className={soldOutOnly ? ui.primary : ui.secondary}
+              onClick={() => setSoldOutOnly((active) => !active)}
+            >
+              Sold out only
+            </button>
+            <p className="ml-auto text-sm text-muted tabular-nums" role="status">
+              Showing {visibleEvents.length} of {events.length}
+            </p>
+          </div>
+          {!visibleEvents.length ? (
+            <section className={`${ui.empty} mt-5`}>
+              <h2 className="font-bold">No matching events</h2>
+              <button
+                type="button"
+                className={`${ui.link} mt-4`}
+                onClick={() => { setSearch(''); setSoldOutOnly(false); }}
+              >
+                Clear filters
+              </button>
+            </section>
+          ) : null}
+          {visibleEvents.map((evt) => {
             const upcoming = isEventUpcoming(evt.startsAt, nowMs);
             return (
-              <article key={evt.id} className="mb-0! border-b border-rule px-1 py-6 wrap-anywhere first:pt-0">
-                <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+              <article key={evt.id} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-4 border-b border-rule py-6 wrap-anywhere lg:items-center lg:gap-x-6">
+                <div className="rounded-control bg-accent-soft py-3 text-accent-soft-ink sm:px-3">
+                  <TicketDate startsAt={evt.startsAt} />
+                </div>
+                <div className="contents lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-6">
                   <div className="min-w-0 space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className={`${ui.tag} border border-rule bg-paper font-outlier font-normal text-ink-2`}>
@@ -219,6 +299,9 @@ export function AdminEventsPage() {
                       <span className={`${ui.tag} border border-rule bg-paper-2 text-ink-2`}>
                         {evt.category.charAt(0).toUpperCase() + evt.category.slice(1)}
                       </span>
+                      {upcoming && evt.seatsAvailable === 0 ? (
+                        <span className={`${ui.tag} bg-warning-soft text-warning-soft-ink`}>Sold out</span>
+                      ) : null}
                       {!upcoming ? (
                         <span className={`${ui.tag} border border-rule bg-paper-3 text-ink-2`}>
                           Started
@@ -242,16 +325,16 @@ export function AdminEventsPage() {
                     </div>
                   </div>
 
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between lg:gap-6">
-                    <div className="flex flex-wrap items-baseline gap-5">
+                  <div className="col-span-full flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between lg:col-auto lg:gap-6">
+                    <div className="grid grid-cols-2 gap-5 sm:grid-cols-[8rem_9rem]">
                       <div>
                         <p className="text-xs text-muted">Price</p>
-                        <p className="text-sm font-semibold text-ink tabular-nums">
+                        <p className="text-base font-semibold text-ink tabular-nums">
                           {formatInrFromMinor(evt.ticketPriceMinor)}
                         </p>
                       </div>
                       <div>
-                        <p className="text-xs text-muted">Inventory</p>
+                        <p className="text-xs text-muted">Seats available</p>
                         <p className="text-sm font-semibold text-ink tabular-nums">
                           {evt.seatsAvailable} / {evt.capacity} seats
                         </p>
@@ -264,11 +347,17 @@ export function AdminEventsPage() {
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2 max-sm:[&>*]:grow">
+                      <Link
+                        to={`/admin/bookings?eventId=${encodeURIComponent(evt.id)}`}
+                        className={`${ui.secondary} px-3!`}
+                      >
+                        View buyers
+                      </Link>
                       <Link
                         to={`/admin/events/${evt.id}/edit`}
                         state={{ event: evt }}
-                        className={`${ui.secondary} min-h-9! px-3! py-1!`}
+                        className={`${ui.secondary} px-3!`}
                       >
                         Edit
                       </Link>
@@ -276,14 +365,14 @@ export function AdminEventsPage() {
                         type="button"
                         disabled={!upcoming}
                         onClick={() => setAddSeatsEventId(evt.id)}
-                        className={`${ui.secondary} min-h-9! px-3! py-1!`}
+                        className={`${ui.primary} px-3!`}
                       >
                         Add seats
                       </button>
                       <button
                         type="button"
                         onClick={() => setDeleteEventId(evt.id)}
-                        className={`${ui.danger} min-h-9! px-3! py-1!`}
+                        className={`${ui.danger} px-3!`}
                       >
                         Delete
                       </button>

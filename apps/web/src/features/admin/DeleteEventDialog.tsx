@@ -80,9 +80,11 @@ export function DeleteEventDialog({ event, onClose, onDeleted }: DeleteEventDial
     >
       {event ? (
         <div className="space-y-4">
-          <p className="text-sm leading-6 text-ink-2">
+          <p className="rounded-control bg-error-soft p-4 text-sm leading-6 text-error-soft-ink">
             Are you sure you want to permanently delete{' '}
             <span className="font-semibold text-ink">{event.name}</span> ({event.code})?
+          </p>
+          <p className="text-sm leading-6 text-ink-2">
             Events with any confirmed or cancelled booking history cannot be deleted.
           </p>
 

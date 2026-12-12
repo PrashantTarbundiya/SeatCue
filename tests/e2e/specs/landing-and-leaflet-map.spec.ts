@@ -279,6 +279,14 @@ test.describe('Landing Page, Leaflet Venue Map, Nearby-First Sorting & Admin Pin
 
     await assertNoHorizontalOverflow(page, 'Desktop /events with venue map');
 
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.getByRole('button', { name: 'Hide venue map' }).click();
+    await mumbaiCard.getByRole('button', { name: 'Check on map' }).click();
+    await expect(eventsPopup).toBeInViewport();
+    await expect(venues.getByRole('button', { name: /Midnight Quartet/ })).toHaveAttribute('aria-pressed', 'true');
+    await assertNoHorizontalOverflow(page, 'Mobile /events with venue map');
+    await saveEvidenceScreenshot(page, '17-mobile-events-map.png');
+
     expect(reactErrors).toEqual([]);
     expect(pageErrors).toEqual([]);
     expect(consoleErrors).toEqual([]);

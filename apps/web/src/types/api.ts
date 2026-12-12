@@ -63,6 +63,23 @@ export interface BookingItem {
   event: BookingEventSummary;
 }
 
+export interface AdminBookingItem extends BookingItem {
+  customerEmail: string;
+}
+
+export interface AdminBookingsSummary {
+  totalBookings: number;
+  confirmedBookings: number;
+  cancelledBookings: number;
+  confirmedTickets: number;
+  confirmedRevenueMinor: number;
+}
+
+export interface AdminBookingsResponse {
+  bookings: AdminBookingItem[];
+  summary: AdminBookingsSummary;
+}
+
 export interface EventSearchParams {
   name?: string;
   venue?: string;
@@ -106,6 +123,41 @@ export interface BookEventResponse {
 export interface CancelBookingResponse {
   booking: BookingItem;
   seatsAvailable: number;
+}
+
+export interface RazorpayConfigResponse {
+  enabled: boolean;
+  keyId: string | null;
+}
+
+export interface RazorpayOrderResponse {
+  keyId: string;
+  orderId: string;
+  amountMinor: number;
+  currency: 'INR';
+  event: EventItem;
+  tickets: number;
+  prefill: {
+    email: string;
+  };
+}
+
+export interface RazorpayVerifyPayload {
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
+}
+
+export interface RazorpayPaymentSummary {
+  orderId: string;
+  paymentId: string;
+  status: 'paid';
+}
+
+export interface RazorpayVerifyResponse {
+  booking: BookingItem;
+  seatsAvailable: number;
+  payment: RazorpayPaymentSummary;
 }
 
 export interface ApiErrorDetail {
