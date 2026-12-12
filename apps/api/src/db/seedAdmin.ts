@@ -2,7 +2,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import argon2 from 'argon2';
 import { Client } from 'pg';
-import { loadRepoEnv, resolveDatabaseUrl } from './pool.js';
+import { buildPgConnectionConfig, loadRepoEnv, resolveDatabaseUrl } from './pool.js';
 
 export interface SeedAdminOptions {
   connectionString?: string;
@@ -39,7 +39,7 @@ export async function seedAdmin(options: SeedAdminOptions = {}): Promise<SeedAdm
 
   const passwordHash = await argon2.hash(rawPassword, { type: argon2.argon2id });
   const connectionString = options.connectionString ?? resolveDatabaseUrl('dev');
-  const client = new Client({ connectionString });
+  const client = new Client(buildPgConnectionConfig(connectionString));
   await client.connect();
 
   try {

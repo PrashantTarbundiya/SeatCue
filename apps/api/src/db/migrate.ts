@@ -2,7 +2,12 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Client } from 'pg';
-import { assertDistinctDatabaseUrls, loadRepoEnv, resolveDatabaseUrl } from './pool.js';
+import {
+  assertDistinctDatabaseUrls,
+  buildPgConnectionConfig,
+  loadRepoEnv,
+  resolveDatabaseUrl
+} from './pool.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_MIGRATIONS_DIR = path.resolve(__dirname, '../../migrations');
@@ -43,7 +48,7 @@ export async function runMigrations(options: MigrateOptions = {}): Promise<Migra
     .map((entry) => entry.name)
     .sort((a, b) => a.localeCompare(b));
 
-  const client = new Client({ connectionString });
+  const client = new Client(buildPgConnectionConfig(connectionString));
   await client.connect();
 
   const applied: string[] = [];

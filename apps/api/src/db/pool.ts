@@ -6,8 +6,16 @@ import { Pool, type PoolClient } from 'pg';
 import { defaultLogger } from '../middleware/errorHandler.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const CONNECTION_TIMEOUT_MS = 5000;
+const LOCAL_PG_HOSTS = new Set(['localhost', '127.0.0.1', '::1', 'postgres']);
 let envLoaded = false;
 let sharedPool: Pool | null = null;
+
+export interface PgConnectionConfig {
+  connectionString: string;
+  connectionTimeoutMillis: number;
+  ssl?: { rejectUnauthorized: false };
+}
 
 /**
  * Loads environment variables from the nearest repository `.env` file without
@@ -112,11 +120,90 @@ export function resolveDatabaseUrl(target: 'dev' | 'test' = 'dev'): string {
   return trimmedDev;
 }
 
+function resolveTlsStrategy(
+  parsed: URL | null,
+  databaseSsl: boolean
+): { useTls: boolean; needsLibpqCompat: boolean } {
+  if (!parsed) {
+    return { useTls: databaseSsl, needsLibpqCompat: false };
+  }
+
+  const sslMode = parsed.searchParams.get('sslmode')?.trim().toLowerCase() ?? '';
+  if (sslMode === 'disable') {
+    return { useTls: false, needsLibpqCompat: false };
+  }
+
+  if (sslMode === 'require') {
+    return {
+      useTls: true,
+      needsLibpqCompat: !parsed.searchParams.has('uselibpqcompat')
+    };
+  }
+
+  if (sslMode === 'no-verify') {
+    return { useTls: true, needsLibpqCompat: false };
+  }
+
+  const hostname = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (LOCAL_PG_HOSTS.has(hostname) && !sslMode) {
+    return { useTls: false, needsLibpqCompat: false };
+  }
+
+  if (sslMode === 'verify-ca' || sslMode === 'verify-full') {
+    return { useTls: false, needsLibpqCompat: false };
+  }
+
+  const isSupabaseHost =
+    hostname.endsWith('.supabase.co') || hostname.endsWith('.pooler.supabase.com');
+
+  return {
+    useTls: databaseSsl || isSupabaseHost,
+    needsLibpqCompat: false
+  };
+}
+
+/**
+ * Builds pg Pool/Client connection settings with TLS enabled for Supabase,
+ * sslmode=require/no-verify, or DATABASE_SSL=true, while keeping local
+ * Postgres hosts and sslmode=disable unencrypted.
+ */
+export function buildPgConnectionConfig(connectionString: string): PgConnectionConfig {
+  const trimmed = connectionString.trim();
+  const databaseSsl = process.env.DATABASE_SSL?.trim().toLowerCase() === 'true';
+
+  let parsed: URL | null = null;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    parsed = null;
+  }
+
+  const { useTls, needsLibpqCompat } = resolveTlsStrategy(parsed, databaseSsl);
+  if (!useTls) {
+    return {
+      connectionString: trimmed,
+      connectionTimeoutMillis: CONNECTION_TIMEOUT_MS
+    };
+  }
+
+  let finalConnectionString = trimmed;
+  if (parsed && needsLibpqCompat) {
+    // pg-connection-string >=2.13 overrides explicit ssl options on sslmode=require
+    // unless uselibpqcompat=true is present.
+    parsed.searchParams.set('uselibpqcompat', 'true');
+    finalConnectionString = parsed.toString();
+  }
+
+  return {
+    connectionString: finalConnectionString,
+    connectionTimeoutMillis: CONNECTION_TIMEOUT_MS,
+    ssl: { rejectUnauthorized: false }
+  };
+}
+
 export function createPool(connectionString?: string): Pool {
-  const pool = new Pool({
-    connectionString: connectionString ?? resolveDatabaseUrl('dev'),
-    connectionTimeoutMillis: 5000
-  });
+  const resolvedConnectionString = connectionString ?? resolveDatabaseUrl('dev');
+  const pool = new Pool(buildPgConnectionConfig(resolvedConnectionString));
 
   pool.on('error', (error: unknown) => {
     const errorName = error instanceof Error ? error.name : 'UnknownError';
