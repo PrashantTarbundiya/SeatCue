@@ -76,6 +76,29 @@ function formatInr(rupees: number): string {
 }
 
 describe('Admin Ticket sales (/admin/bookings)', () => {
+  it('sorts purchases by the original booking total without requesting new sales data', async () => {
+    const user = userEvent.setup();
+    const bookings = [
+      makeAdminBooking(),
+      makeAdminBooking({ id: 'large', tickets: 4, totalPriceMinor: 300000, bookedAt: '2026-12-01T10:00:00Z' })
+    ];
+    const fetchFn = vi.fn(async (url: RequestInfo | URL) => String(url).includes('/admin/bookings')
+      ? Response.json({ bookings, summary: summarize(bookings) })
+      : Response.json({ events: [makeEvent()] }));
+    render(
+      <MemoryRouter initialEntries={['/admin/bookings']}>
+        <AppShell initialSession={{ user: adminUser, accessToken: 'tok-admin' }} fetchFn={fetchFn} />
+      </MemoryRouter>
+    );
+    const sort = await screen.findByRole('combobox', { name: 'Sort purchases' });
+    const calls = fetchFn.mock.calls.length;
+    await user.selectOptions(sort, 'Highest total');
+    expect(screen.getAllByRole('article')[0]).toHaveTextContent('large');
+    await user.selectOptions(sort, 'Newest first');
+    expect(screen.getAllByRole('article')[0]).toHaveTextContent(bookings[0]!.id);
+    expect(fetchFn).toHaveBeenCalledTimes(calls);
+  });
+
   it('denies access to regular users on /admin/bookings and hides Ticket sales nav link', () => {
     render(
       <MemoryRouter initialEntries={['/admin/bookings']}>

@@ -51,6 +51,20 @@ function renderAdminApp(
 }
 
 describe('Admin events catalogue, create, edit, add-seats and delete flows (U07, U08)', () => {
+  it('prioritises events with the fewest available seats without changing the catalogue', async () => {
+    const user = userEvent.setup();
+    const events = [
+      makeEvent(),
+      makeEvent({ id: 'last', code: 'LAST', seatsAvailable: 1, startsAt: '2099-12-21T14:00:00Z' })
+    ];
+    renderAdminApp('/admin/events', async () => Response.json({ events }));
+    const sort = await screen.findByRole('combobox', { name: 'Sort events' });
+    await user.selectOptions(sort, 'Fewest seats left');
+    expect(screen.getAllByRole('article')[0]).toHaveTextContent('LAST');
+    await user.selectOptions(sort, 'Soonest first');
+    expect(screen.getAllByRole('article')[0]).toHaveTextContent('MQ-01');
+  });
+
   it('filters inventory by venue and sold-out status without changing totals', async () => {
     const user = userEvent.setup();
     const events = [

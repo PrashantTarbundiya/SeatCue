@@ -60,6 +60,26 @@ describe('My Bookings page and cancellation flow (U05, U12)', () => {
     vi.useRealTimers();
   });
 
+  it('shows only upcoming confirmed tickets in event order and keeps the search', async () => {
+    const user = userEvent.setup();
+    const event = makeBooking().event;
+    const bookings = [
+      makeBooking({ id: 'late' }),
+      makeBooking({ id: 'cancelled', status: 'cancelled' }),
+      makeBooking({ id: 'past', event: { ...event, startsAt: '2020-01-01T14:00:00Z' } }),
+      makeBooking({ id: 'soon', event: { ...event, startsAt: '2099-01-01T14:00:00Z' } })
+    ];
+    renderBookings(async () => Response.json({ bookings }));
+    const search = await screen.findByRole('searchbox', { name: 'Search bookings' });
+    await user.type(search, 'hall');
+    await user.click(screen.getByRole('button', { name: 'Upcoming (2)' }));
+    const cards = screen.getAllByRole('article');
+    expect(cards).toHaveLength(2);
+    expect(cards[0]).toHaveTextContent('soon');
+    expect(cards[1]).toHaveTextContent('late');
+    expect(search).toHaveValue('hall');
+  });
+
   it('finds a receipt by booking reference and combines search with status', async () => {
     const user = userEvent.setup();
     const bookings = [makeBooking(), makeBooking({ id: 'BQ-778', status: 'cancelled' })];
