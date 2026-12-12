@@ -1,8 +1,9 @@
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiError, UnknownOutcomeError } from '../../api/client.ts';
 import { FeedbackBanner } from '../../components/FeedbackBanner.tsx';
 import { isoToLocalDateTimeInput } from '../../lib/datetime.ts';
+import { CITY_PRESETS, type CityPreset } from '../../lib/geo.ts';
 import { formatMinorToDecimalInput } from '../../lib/money.ts';
 import {
   EVENT_CATEGORIES,
@@ -12,7 +13,8 @@ import {
   type EventFormValues,
   type ParsedEventPayload
 } from '../../lib/validation.ts';
-import type { EventItem } from '../../types/api.ts';
+import type { EventItem, GeoCoordinates } from '../../types/api.ts';
+import { EventLeafletMap } from '../map/EventLeafletMap.tsx';
 
 export interface EventFormProps {
   mode: 'create' | 'edit';
@@ -29,7 +31,10 @@ function buildInitialValues(initialEvent?: EventItem): EventFormValues {
       category: 'concert',
       startsAtLocal: '',
       ticketPriceInr: '',
-      capacity: ''
+      capacity: '',
+      latitude: '',
+      longitude: '',
+      locationLabel: ''
     };
   }
 
@@ -40,7 +45,10 @@ function buildInitialValues(initialEvent?: EventItem): EventFormValues {
     category: initialEvent.category,
     startsAtLocal: isoToLocalDateTimeInput(initialEvent.startsAt),
     ticketPriceInr: formatMinorToDecimalInput(initialEvent.ticketPriceMinor),
-    capacity: String(initialEvent.capacity)
+    capacity: String(initialEvent.capacity),
+    latitude: initialEvent.latitude !== undefined ? String(initialEvent.latitude) : '',
+    longitude: initialEvent.longitude !== undefined ? String(initialEvent.longitude) : '',
+    locationLabel: initialEvent.locationLabel ?? ''
   };
 }
 
@@ -55,6 +63,9 @@ function mapApiFieldErrors(err: ApiError): EventFormErrors {
   if (fe.startsAt) mapped.startsAtLocal = fe.startsAt;
   if (fe.ticketPriceMinor) mapped.ticketPriceInr = fe.ticketPriceMinor;
   if (fe.capacity) mapped.capacity = fe.capacity;
+  if (fe.latitude) mapped.latitude = fe.latitude;
+  if (fe.longitude) mapped.longitude = fe.longitude;
+  if (fe.locationLabel) mapped.locationLabel = fe.locationLabel;
 
   if (err.code === 'EVENT_CODE_EXISTS') {
     mapped.code = err.message;
@@ -82,6 +93,9 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
   const startsAtInputRef = useRef<HTMLInputElement | null>(null);
   const priceInputRef = useRef<HTMLInputElement | null>(null);
   const capacityInputRef = useRef<HTMLInputElement | null>(null);
+  const latitudeInputRef = useRef<HTMLInputElement | null>(null);
+  const longitudeInputRef = useRef<HTMLInputElement | null>(null);
+  const locationLabelInputRef = useRef<HTMLInputElement | null>(null);
 
   const codeId = useId();
   const codeErrId = useId();
@@ -98,10 +112,22 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
   const priceErrId = useId();
   const capacityId = useId();
   const capacityErrId = useId();
+  const latitudeId = useId();
+  const latitudeErrId = useId();
+  const longitudeId = useId();
+  const longitudeErrId = useId();
+  const locationLabelId = useId();
+  const locationLabelErrId = useId();
 
   const initialStartsAtLocal = initialEvent
     ? isoToLocalDateTimeInput(initialEvent.startsAt)
     : '';
+  const hadInitialCoordinates = Boolean(
+    initialEvent && initialEvent.latitude !== undefined && initialEvent.longitude !== undefined
+  );
+  const hadInitialLocationLabel = Boolean(
+    initialEvent && initialEvent.locationLabel !== undefined
+  );
   const bookedSeatsCount =
     mode === 'edit' && initialEvent && initialEvent.seatsAvailable < initialEvent.capacity
       ? initialEvent.capacity - initialEvent.seatsAvailable
@@ -113,6 +139,63 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
     .filter(Boolean)
     .join(' ');
 
+  const pickedLocation = useMemo<GeoCoordinates | null>(() => {
+    const latStr = (values.latitude ?? '').trim();
+    const lngStr = (values.longitude ?? '').trim();
+    if (!latStr || !lngStr) {
+      return null;
+    }
+    const lat = Number(latStr);
+    const lng = Number(lngStr);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+      return null;
+    }
+    return { lat, lng };
+  }, [values.latitude, values.longitude]);
+
+  const handleSelectCityPreset = (city: CityPreset) => {
+    setValues((prev) => ({
+      ...prev,
+      latitude: String(city.lat),
+      longitude: String(city.lng),
+      locationLabel: (prev.locationLabel ?? '').trim() ? prev.locationLabel : city.label
+    }));
+    setFieldErrors((prev) => ({
+      ...prev,
+      latitude: undefined,
+      longitude: undefined,
+      locationLabel: undefined
+    }));
+  };
+
+  const handlePickMapCoordinates = (lat: number, lng: number) => {
+    setValues((prev) => ({
+      ...prev,
+      latitude: String(lat),
+      longitude: String(lng)
+    }));
+    setFieldErrors((prev) => ({
+      ...prev,
+      latitude: undefined,
+      longitude: undefined
+    }));
+  };
+
+  const handleClearPin = () => {
+    setValues((prev) => ({
+      ...prev,
+      latitude: '',
+      longitude: '',
+      locationLabel: ''
+    }));
+    setFieldErrors((prev) => ({
+      ...prev,
+      latitude: undefined,
+      longitude: undefined,
+      locationLabel: undefined
+    }));
+  };
+
   const focusFirstInvalidField = (errors: EventFormErrors) => {
     if (errors.code) codeInputRef.current?.focus();
     else if (errors.category) categorySelectRef.current?.focus();
@@ -121,6 +204,9 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
     else if (errors.startsAtLocal) startsAtInputRef.current?.focus();
     else if (errors.ticketPriceInr) priceInputRef.current?.focus();
     else if (errors.capacity) capacityInputRef.current?.focus();
+    else if (errors.latitude) latitudeInputRef.current?.focus();
+    else if (errors.longitude) longitudeInputRef.current?.focus();
+    else if (errors.locationLabel) locationLabelInputRef.current?.focus();
   };
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
@@ -134,7 +220,10 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
         ? initialEvent.startsAt
         : undefined;
 
-    const validation = validateEventForm(values, mode, Date.now(), preservedStartsAt);
+    const validation = validateEventForm(values, mode, Date.now(), preservedStartsAt, {
+      hadCoordinates: hadInitialCoordinates,
+      hadLocationLabel: hadInitialLocationLabel
+    });
     const nextErrors: EventFormErrors = { ...validation.errors };
     const hasCapacityBadInput =
       mode === 'create' &&
@@ -398,6 +487,115 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
           </p>
         </div>
       ) : null}
+
+      <fieldset className="sc-well space-y-4 px-4 py-4">
+        <legend className="px-1 text-sm font-semibold text-ink">Venue map pin (optional)</legend>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {CITY_PRESETS.map((city) => (
+            <button
+              key={city.id}
+              type="button"
+              onClick={() => handleSelectCityPreset(city)}
+              className="sc-btn sc-btn-secondary sc-btn-sm"
+            >
+              {city.name}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={handleClearPin}
+            className="sc-btn sc-btn-danger-outline sc-btn-sm"
+          >
+            Clear pin
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div>
+            <label htmlFor={latitudeId} className="block text-sm font-semibold text-ink">
+              Latitude
+            </label>
+            <input
+              ref={latitudeInputRef}
+              id={latitudeId}
+              name="latitude"
+              type="text"
+              inputMode="decimal"
+              value={values.latitude ?? ''}
+              onChange={(e) => setValues((prev) => ({ ...prev, latitude: e.target.value }))}
+              placeholder="18.9220"
+              aria-invalid={fieldErrors.latitude ? 'true' : undefined}
+              aria-describedby={fieldErrors.latitude ? latitudeErrId : undefined}
+              className="sc-input mt-1.5 tabular-nums"
+            />
+            <p
+              id={fieldErrors.latitude ? latitudeErrId : undefined}
+              className="mt-1 min-h-[1lh] text-xs font-semibold text-error"
+            >
+              {fieldErrors.latitude ?? ''}
+            </p>
+          </div>
+
+          <div>
+            <label htmlFor={longitudeId} className="block text-sm font-semibold text-ink">
+              Longitude
+            </label>
+            <input
+              ref={longitudeInputRef}
+              id={longitudeId}
+              name="longitude"
+              type="text"
+              inputMode="decimal"
+              value={values.longitude ?? ''}
+              onChange={(e) => setValues((prev) => ({ ...prev, longitude: e.target.value }))}
+              placeholder="72.8347"
+              aria-invalid={fieldErrors.longitude ? 'true' : undefined}
+              aria-describedby={fieldErrors.longitude ? longitudeErrId : undefined}
+              className="sc-input mt-1.5 tabular-nums"
+            />
+            <p
+              id={fieldErrors.longitude ? longitudeErrId : undefined}
+              className="mt-1 min-h-[1lh] text-xs font-semibold text-error"
+            >
+              {fieldErrors.longitude ?? ''}
+            </p>
+          </div>
+
+          <div>
+            <label htmlFor={locationLabelId} className="block text-sm font-semibold text-ink">
+              Location label
+            </label>
+            <input
+              ref={locationLabelInputRef}
+              id={locationLabelId}
+              name="locationLabel"
+              type="text"
+              maxLength={LIMITS.locationLabelMax}
+              value={values.locationLabel ?? ''}
+              onChange={(e) => setValues((prev) => ({ ...prev, locationLabel: e.target.value }))}
+              placeholder="Colaba Waterfront, Mumbai"
+              aria-invalid={fieldErrors.locationLabel ? 'true' : undefined}
+              aria-describedby={fieldErrors.locationLabel ? locationLabelErrId : undefined}
+              className="sc-input mt-1.5"
+            />
+            <p
+              id={fieldErrors.locationLabel ? locationLabelErrId : undefined}
+              className="mt-1 min-h-[1lh] text-xs font-semibold text-error"
+            >
+              {fieldErrors.locationLabel ?? ''}
+            </p>
+          </div>
+        </div>
+
+        <EventLeafletMap
+          mode="picker"
+          pickedLocation={pickedLocation}
+          onPickCoordinates={handlePickMapCoordinates}
+          heightClassName="h-64"
+          title="Coordinate map picker"
+        />
+      </fieldset>
 
       <div className="flex flex-wrap items-center justify-end gap-3 border-t border-rule pt-4">
         <Link to="/admin/events" className="sc-btn sc-btn-secondary">

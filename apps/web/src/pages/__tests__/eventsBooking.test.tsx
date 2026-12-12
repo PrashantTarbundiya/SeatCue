@@ -843,8 +843,9 @@ describe('Events discovery, filters, and booking flows (U02, U03, U04, U06, U12)
     const goaCard = screen.getByText('Goa Sunset Play').closest('article')!;
     await user.click(within(goaCard).getByRole('button', { name: /check on map/i }));
 
-    expect(screen.getByTestId('leaflet-map-canvas')).toBeInTheDocument();
-    expect(screen.getByText(/Goa Sunset Play at Campal Stage/i)).toBeInTheDocument();
-    expect(screen.getByText(/15\.4989, 73\.8165/)).toBeInTheDocument();
+    const main = screen.getByRole('main');
+    expect(within(main).getByTestId('leaflet-map-canvas')).toBeInTheDocument();
+    expect(within(main).getByText(/Goa Sunset Play at Campal Stage/i)).toBeInTheDocument();
+    expect(within(main).getAllByText(/15\.4989, 73\.8165/).length).toBeGreaterThan(0);
   });
 });

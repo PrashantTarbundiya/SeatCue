@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import { CalendarIcon, MapPinIcon } from '../../components/Icons.tsx';
 import { formatLocalDateTime, isEventUpcoming } from '../../lib/datetime.ts';
+import { formatDistanceKm, hasCoordinates } from '../../lib/geo.ts';
 import { formatInrFromMinor } from '../../lib/money.ts';
 import type { EventItem } from '../../types/api.ts';
 
@@ -8,17 +9,19 @@ export interface EventCardProps {
   event: EventItem;
   nowMs: number;
   onBook: (event: EventItem) => void;
+  onCheckOnMap?: (event: EventItem) => void;
 }
 
 function formatCategoryLabel(category: string): string {
   return category.charAt(0).toUpperCase() + category.slice(1);
 }
 
-export function EventCard({ event, nowMs, onBook }: EventCardProps) {
+export function EventCard({ event, nowMs, onBook, onCheckOnMap }: EventCardProps) {
   const reasonId = useId();
   const hasStarted = !isEventUpcoming(event.startsAt, nowMs);
   const isSoldOut = event.seatsAvailable <= 0;
   const isDisabled = hasStarted || isSoldOut;
+  const isPinned = hasCoordinates(event);
 
   let statusLabel = 'Available';
   let statusBadgeClass = 'bg-accent-soft text-accent-soft-ink';
@@ -57,7 +60,10 @@ export function EventCard({ event, nowMs, onBook }: EventCardProps) {
           <div className="flex items-start gap-2">
             <dt className="sr-only">Venue</dt>
             <MapPinIcon className="mt-0.5 shrink-0 text-muted" />
-            <dd className="min-w-0 break-words">{event.venue}</dd>
+            <dd className="min-w-0 break-words">
+              {event.venue}
+              {event.locationLabel ? `, ${event.locationLabel}` : ''}
+            </dd>
           </div>
           <div className="flex items-start gap-2">
             <dt className="sr-only">Start time</dt>
@@ -65,6 +71,14 @@ export function EventCard({ event, nowMs, onBook }: EventCardProps) {
             <dd className="tabular-nums">{formatLocalDateTime(event.startsAt)}</dd>
           </div>
         </dl>
+
+        {typeof event.distanceKm === 'number' ? (
+          <p className="mt-3">
+            <span className="sc-tag bg-accent-soft text-accent-soft-ink tabular-nums">
+              {formatDistanceKm(event.distanceKm)}
+            </span>
+          </p>
+        ) : null}
       </div>
 
       <div className="mt-5 border-t border-rule pt-4">
@@ -93,6 +107,15 @@ export function EventCard({ event, nowMs, onBook }: EventCardProps) {
           >
             Book tickets
           </button>
+          {isPinned && onCheckOnMap ? (
+            <button
+              type="button"
+              onClick={() => onCheckOnMap(event)}
+              className="sc-btn sc-btn-secondary"
+            >
+              Check on map
+            </button>
+          ) : null}
           {disabledReason ? (
             <p id={reasonId} className="text-xs font-semibold text-ink-2">
               {disabledReason}

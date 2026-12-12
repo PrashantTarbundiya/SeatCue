@@ -7,7 +7,16 @@ import { BookingDialog } from '../features/events/BookingDialog.tsx';
 import { EventCard } from '../features/events/EventCard.tsx';
 import { EventFilters } from '../features/events/EventFilters.tsx';
 import type { FilterValues } from '../features/events/filterTypes.ts';
+import { EventLeafletMap } from '../features/map/EventLeafletMap.tsx';
+import { LocationToolbar } from '../features/map/LocationToolbar.tsx';
 import { useNow } from '../hooks/useNow.ts';
+import { useUserLocation } from '../hooks/useUserLocation.ts';
+import {
+  hasCoordinates,
+  haversineDistanceKm,
+  sortEventsNearbyFirst,
+  type CityPreset
+} from '../lib/geo.ts';
 import { validateFilterRange, type FilterRangeErrors } from '../lib/validation.ts';
 import type { BookEventResponse, EventItem } from '../types/api.ts';
 
@@ -62,9 +71,25 @@ export function EventsPage() {
   const [rangeErrors, setRangeErrors] = useState<FilterRangeErrors | undefined>(undefined);
   const [refreshNonce, setRefreshNonce] = useState(0);
   const [selectedEvent, setSelectedEvent] = useState<EventItem | null>(null);
+  const [sortNearby, setSortNearby] = useState(true);
+  const [showVenueMap, setShowVenueMap] = useState(false);
+  const [selectedMapEventId, setSelectedMapEventId] = useState<string | null>(null);
+  const [mapFocusNonce, setMapFocusNonce] = useState(0);
+
+  const {
+    userLocation,
+    activeCityId,
+    locationLabel,
+    isLocating,
+    locationError,
+    requestBrowserLocation,
+    selectCityPreset,
+    resetLocation
+  } = useUserLocation();
 
   const requestSeqRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
+  const mapRegionRef = useRef<HTMLDivElement | null>(null);
 
   const deadlines = useMemo(
     () => (events ?? []).map((evt) => evt.startsAt),
@@ -186,6 +211,64 @@ export function EventsPage() {
     [events, selectedEvent]
   );
 
+  const displayedEvents = useMemo(() => {
+    if (!events) {
+      return null;
+    }
+    if (!userLocation) {
+      return events;
+    }
+    if (sortNearby) {
+      return sortEventsNearbyFirst(events, userLocation);
+    }
+    return events.map((item) =>
+      hasCoordinates(item)
+        ? {
+            ...item,
+            distanceKm: haversineDistanceKm(userLocation, {
+              lat: item.latitude,
+              lng: item.longitude
+            })
+          }
+        : item
+    );
+  }, [events, sortNearby, userLocation]);
+
+  const handleRequestBrowserLocation = () => {
+    setSortNearby(true);
+    requestBrowserLocation();
+  };
+
+  const handleSelectCity = (city: CityPreset) => {
+    setSortNearby(true);
+    selectCityPreset(city);
+    announce(`Selected ${city.name} for nearby sorting.`);
+  };
+
+  const handleResetLocation = () => {
+    resetLocation();
+    setSortNearby(true);
+    setSelectedMapEventId(null);
+    announce('Cleared location filter.');
+  };
+
+  const handleCheckOnMap = (evt: EventItem) => {
+    setShowVenueMap(true);
+    setSelectedMapEventId(evt.id);
+    setMapFocusNonce((n) => n + 1);
+    announce(`Centered venue map on ${evt.name} at ${evt.venue}.`);
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (mapRegionRef.current && typeof mapRegionRef.current.scrollIntoView === 'function') {
+      mapRegionRef.current.scrollIntoView({
+        behavior: prefersReduced ? 'auto' : 'smooth',
+        block: 'nearest'
+      });
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-ink pb-4">
@@ -197,12 +280,74 @@ export function EventsPage() {
             Browse scheduled performances, check live seat availability, and book tickets.
           </p>
         </div>
-        {events && events.length > 0 ? (
+        {displayedEvents && displayedEvents.length > 0 ? (
           <p className="text-sm font-semibold text-ink-2 tabular-nums">
-            Showing {events.length} {events.length === 1 ? 'event' : 'events'}
+            Showing {displayedEvents.length} {displayedEvents.length === 1 ? 'event' : 'events'}
           </p>
         ) : null}
       </div>
+
+      <section
+        aria-label="Location and map controls"
+        className="space-y-4 rounded-card border border-rule bg-paper-2 p-4 sm:p-5"
+      >
+        <LocationToolbar
+          userLocation={userLocation}
+          activeCityId={activeCityId}
+          locationLabel={locationLabel}
+          isLocating={isLocating}
+          locationError={locationError}
+          onRequestBrowserLocation={handleRequestBrowserLocation}
+          onSelectCity={handleSelectCity}
+          onReset={handleResetLocation}
+          extraControls={
+            <>
+              {userLocation ? (
+                <button
+                  type="button"
+                  aria-pressed={sortNearby}
+                  onClick={() => setSortNearby((v) => !v)}
+                  className={
+                    sortNearby
+                      ? 'sc-btn min-h-11 border-ink bg-accent-soft text-accent-soft-ink'
+                      : 'sc-btn sc-btn-secondary min-h-11'
+                  }
+                >
+                  Sort nearby first
+                </button>
+              ) : null}
+              <button
+                type="button"
+                aria-expanded={showVenueMap}
+                onClick={() => setShowVenueMap((v) => !v)}
+                className={
+                  showVenueMap
+                    ? 'sc-btn min-h-11 border-ink bg-ink text-paper'
+                    : 'sc-btn sc-btn-secondary min-h-11'
+                }
+              >
+                {showVenueMap ? 'Hide venue map' : 'Show venue map'}
+              </button>
+            </>
+          }
+        />
+
+        {showVenueMap ? (
+          <div ref={mapRegionRef}>
+            <EventLeafletMap
+              events={displayedEvents ?? []}
+              userLocation={userLocation}
+              selectedEventId={selectedMapEventId}
+              focusNonce={mapFocusNonce}
+              onSelectEvent={(evt) => setSelectedMapEventId(evt.id)}
+              actionLabel="Book tickets"
+              onActionEvent={(chosen) => setSelectedEvent(chosen)}
+              heightClassName="h-72 sm:h-80"
+              title="Upcoming events venue map"
+            />
+          </div>
+        ) : null}
+      </section>
 
       <EventFilters
         appliedFilters={appliedFilters}
@@ -240,7 +385,7 @@ export function EventsPage() {
         </FeedbackBanner>
       ) : null}
 
-      {!isLoading && !loadError && events !== null && events.length === 0 ? (
+      {!isLoading && !loadError && displayedEvents !== null && displayedEvents.length === 0 ? (
         <section className="sc-card p-8 text-center">
           <h2 className="mx-auto font-display text-base font-bold text-ink">
             {filtersActive
@@ -266,14 +411,15 @@ export function EventsPage() {
         </section>
       ) : null}
 
-      {events !== null && events.length > 0 ? (
+      {displayedEvents !== null && displayedEvents.length > 0 ? (
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {events.map((evt) => (
+          {displayedEvents.map((evt) => (
             <EventCard
               key={evt.id}
               event={evt}
               nowMs={nowMs}
               onBook={(chosen) => setSelectedEvent(chosen)}
+              onCheckOnMap={handleCheckOnMap}
             />
           ))}
         </div>

@@ -86,6 +86,15 @@ export function AdminEventFormPage({ mode }: { mode: 'create' | 'edit' }) {
   }, [api, id, matchedStateEvent, mode]);
 
   const handleSubmitPayload = async (payload: ParsedEventPayload) => {
+    const geoFields = {
+      ...(payload.latitude !== undefined && payload.longitude !== undefined
+        ? { latitude: payload.latitude, longitude: payload.longitude }
+        : {}),
+      ...(payload.locationLabel !== undefined
+        ? { locationLabel: payload.locationLabel }
+        : {})
+    };
+
     if (mode === 'create') {
       const created = await api.createEvent({
         code: payload.code,
@@ -94,7 +103,8 @@ export function AdminEventFormPage({ mode }: { mode: 'create' | 'edit' }) {
         category: payload.category,
         startsAt: payload.startsAt,
         ticketPriceMinor: payload.ticketPriceMinor,
-        capacity: payload.capacity ?? 0
+        capacity: payload.capacity ?? 0,
+        ...geoFields
       });
       setCachedEvents(null);
       announce(`Created event ${created.name}.`);
@@ -115,7 +125,8 @@ export function AdminEventFormPage({ mode }: { mode: 'create' | 'edit' }) {
       venue: payload.venue,
       category: payload.category,
       startsAt: payload.startsAt,
-      ticketPriceMinor: payload.ticketPriceMinor
+      ticketPriceMinor: payload.ticketPriceMinor,
+      ...geoFields
     });
     setCachedEvents(null);
     announce(`Saved changes to ${updated.name}.`);
