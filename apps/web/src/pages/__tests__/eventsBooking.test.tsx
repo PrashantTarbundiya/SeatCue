@@ -57,6 +57,36 @@ describe('Events discovery, filters, and booking flows (U02, U03, U04, U06, U12)
     delete window.Razorpay;
   });
 
+  it('switches layouts and limits both the catalogue and the map to bookable events without another request', async () => {
+    const user = userEvent.setup();
+    const events = [
+      makeEvent({ latitude: 18.922, longitude: 72.8347 }),
+      makeEvent({ id: 'sold', name: 'Full house', seatsAvailable: 0, latitude: 19, longitude: 73 }),
+      makeEvent({ id: 'past', name: 'Past show', startsAt: '2020-01-01T10:00:00Z' })
+    ];
+    const fetchFn = vi.fn(async () => Response.json({ events }));
+    renderEventsPage({ fetchFn });
+    await screen.findByText('Midnight Quartet');
+    await user.type(screen.getByLabelText('Event name'), 'Quart');
+    const list = screen.getByRole('button', { name: 'List view' });
+    await user.click(list);
+    expect(list).toHaveAttribute('aria-pressed', 'true');
+    const available = screen.getByRole('checkbox', { name: 'Available only' });
+    await user.click(available);
+    expect(screen.getAllByRole('article')).toHaveLength(1);
+    expect(screen.getByText('Showing 1 event')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Show venue map' }));
+    const venues = screen.getByRole('region', { name: 'Mapped events' });
+    expect(within(venues).queryByText('Full house')).toBeNull();
+    await user.click(available);
+    expect(within(venues).getByText('Full house')).toBeVisible();
+    expect(screen.getAllByRole('article')).toHaveLength(3);
+    await user.click(screen.getByRole('button', { name: 'Grid view' }));
+    expect(list).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByLabelText('Event name')).toHaveValue('Quart');
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps an unfinished search when hiding filters to browse the programme', async () => {
     const user = userEvent.setup();
     renderEventsPage({ fetchFn: async () => Response.json({ events: [makeEvent()] }) });
