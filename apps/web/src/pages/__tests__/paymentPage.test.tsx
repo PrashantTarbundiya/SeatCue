@@ -144,12 +144,23 @@ describe('PaymentPage and Razorpay Checkout integration', () => {
     });
 
     expect(screen.getByRole('alert')).toHaveTextContent(
-      /Razorpay gateway is not configured on the API yet\. Add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET to \.env, or use direct booking\./i
+      /Online payments are unavailable right now/i
     );
 
     const payButton = screen.getByRole('button', { name: /pay .* with razorpay/i });
     expect(payButton).toBeDisabled();
     await user.click(payButton);
+    expect(orderCalls).toBe(0);
+    expect(screen.queryByText(/RAZORPAY_KEY_SECRET/)).not.toBeInTheDocument();
+    const less = screen.getByRole('button', { name: 'Remove one ticket' });
+    const more = screen.getByRole('button', { name: 'Add one ticket' });
+    expect(less).toBeDisabled();
+    for (let i = 1; i < paidEvent.seatsAvailable; i++) await user.click(more);
+    expect(more).toBeDisabled();
+    expect(screen.getByRole('spinbutton')).toHaveValue(4);
+    expect(screen.getByText('₹3,000.00')).toBeInTheDocument();
+    await user.click(less);
+    expect(screen.getByRole('spinbutton')).toHaveValue(3);
     expect(orderCalls).toBe(0);
   });
 
@@ -194,7 +205,7 @@ describe('PaymentPage and Razorpay Checkout integration', () => {
       expect(activeButton).toBeDisabled();
     });
     expect(screen.getByRole('alert')).toHaveTextContent(
-      /Razorpay gateway is not configured on the API yet\. Add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET to \.env, or use direct booking\./i
+      /Online payments are unavailable right now/i
     );
   });
 
@@ -653,7 +664,7 @@ describe('PaymentPage and Razorpay Checkout integration', () => {
     let dialog = screen.getByRole('dialog');
     await waitFor(() => {
       expect(within(dialog).getByRole('alert')).toHaveTextContent(
-        /Razorpay gateway is not configured on the API yet/i
+        /Online payments are unavailable right now/i
       );
     });
     expect(within(dialog).getByRole('button', { name: /pay .* with razorpay/i })).toBeDisabled();
@@ -666,6 +677,8 @@ describe('PaymentPage and Razorpay Checkout integration', () => {
     expect(within(dialog).queryByRole('link', { name: 'Pay on Razorpay page' })).toBeNull();
 
     const qtyInput = within(dialog).getByLabelText(/ticket quantity/i);
+    await user.click(within(dialog).getByRole('button', { name: 'Add one ticket' }));
+    expect(qtyInput).toHaveValue(2);
     await user.clear(qtyInput);
     await user.type(qtyInput, '2');
 

@@ -261,6 +261,7 @@ describe('Admin Ticket sales (/admin/bookings)', () => {
 
     const searchInput = screen.getByRole('searchbox', { name: 'Search purchases' });
     await user.type(searchInput, '22222222');
+    expect(within(screen.getByLabelText('Sales summary')).getByText(formatInr(0))).toBeInTheDocument();
     expect(screen.getByText('vikram@seatcue.local')).toBeInTheDocument();
     expect(screen.queryByText('asha@seatcue.local')).not.toBeInTheDocument();
 
