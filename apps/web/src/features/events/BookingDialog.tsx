@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { ApiError, UnknownOutcomeError } from '../../api/client.ts';
+import { ApiError } from '../../api/client.ts';
 import { useAuth } from '../../auth/AuthContext.tsx';
 import { Dialog } from '../../components/Dialog.tsx';
 import { FeedbackBanner } from '../../components/FeedbackBanner.tsx';
@@ -30,6 +30,7 @@ export function BookingDialog({
   const [hasBadInput, setHasBadInput] = useState(false);
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [conflictError, setConflictError] = useState<string | null>(null);
+  const [closedByServer, setClosedByServer] = useState(false);
   const [unknownOutcome, setUnknownOutcome] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<BookEventResponse | null>(null);
   const [copiedReference, setCopiedReference] = useState(false);
@@ -73,6 +74,7 @@ export function BookingDialog({
       setHasBadInput(false);
       setFieldError(null);
       setConflictError(null);
+      setClosedByServer(false);
       setUnknownOutcome(null);
       setReceipt(null);
       setCopiedReference(false);
@@ -116,7 +118,7 @@ export function BookingDialog({
 
   const hasStarted = event ? !isEventUpcoming(event.startsAt, nowMs) : false;
   const isSoldOut = event ? event.seatsAvailable <= 0 : false;
-  const cannotSubmit = isSubmitting || hasStarted || isSoldOut;
+  const cannotSubmit = isSubmitting || hasStarted || isSoldOut || closedByServer || Boolean(unknownOutcome);
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -151,27 +153,25 @@ export function BookingDialog({
       );
       void onRefreshCatalogue();
     } catch (err) {
-      if (err instanceof UnknownOutcomeError || (err instanceof ApiError && err.status >= 500)) {
+      if (!(err instanceof ApiError) || err.status >= 500) {
+        setCachedBookings(null);
         setUnknownOutcome(
-          'Your booking outcome could not be confirmed because the server or network timed out. Check My Bookings to see if the purchase went through before trying again.'
+          'We could not confirm your booking. Check My Bookings before trying again to avoid buying twice.'
         );
-      } else if (err instanceof ApiError) {
+      } else {
         if (
           err.code === 'INSUFFICIENT_SEATS' ||
           err.code === 'EVENT_STARTED' ||
           err.code === 'EVENT_NOT_FOUND'
         ) {
           setConflictError(err.message);
+          setClosedByServer(err.code !== 'INSUFFICIENT_SEATS');
           void onRefreshCatalogue();
         } else if (err.code === 'VALIDATION_ERROR') {
           setFieldError(err.fieldErrors?.tickets ?? err.message);
         } else {
           setConflictError(err.message);
         }
-      } else {
-        setUnknownOutcome(
-          'Your booking outcome could not be confirmed. Check My Bookings before trying again.'
-        );
       }
     } finally {
       inFlightRef.current = false;
@@ -308,6 +308,7 @@ export function BookingDialog({
               ref={qtyInputRef}
               id={qtyInputId}
               name="tickets"
+              disabled={closedByServer || Boolean(unknownOutcome) || isSubmitting}
               type="number"
               inputMode="numeric"
               min={LIMITS.ticketsMin}

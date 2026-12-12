@@ -16,7 +16,11 @@ export function formatInrFromMinor(minor: number): string {
   if (!Number.isSafeInteger(minor) || minor < 0) {
     return INR_CURRENCY_FORMATTER.format(0);
   }
-  return INR_CURRENCY_FORMATTER.format(minor / 100);
+  // Format the two paise digits separately to avoid rounding large receipts.
+  const paise = String(minor % 100).padStart(2, '0');
+  return INR_CURRENCY_FORMATTER.formatToParts(Math.floor(minor / 100))
+    .map((part) => part.type === 'fraction' ? paise : part.value)
+    .join('');
 }
 
 /**

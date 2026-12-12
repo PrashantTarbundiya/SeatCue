@@ -128,8 +128,8 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
       headers.set('Content-Type', 'application/json');
     }
 
+    const token = init.requiresAuth ? options.getAccessToken?.() : null;
     if (init.requiresAuth) {
-      const token = options.getAccessToken?.() ?? null;
       if (!token) {
         options.onUnauthorized?.();
         throw new ApiError(401, {
@@ -161,6 +161,7 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
     }, timeoutMs);
 
     let response: Response;
+    let body: string;
     try {
       response = await fetchImpl(`${baseUrl}${path}`, {
         method: init.method ?? 'GET',
@@ -168,6 +169,11 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
         body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
         signal: controller.signal
       });
+      // Fetch resolves at the headers. Keep cancellation active through the receipt.
+      body = await response.text();
+      if (controller.signal.aborted) {
+        throw new DOMException('Aborted', 'AbortError');
+      }
     } catch (err) {
       if (init.signal?.aborted && !timedOut) {
         throw err instanceof Error ? err : new DOMException('Aborted', 'AbortError');
@@ -184,42 +190,30 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
       init.signal?.removeEventListener('abort', onCallerAbort);
     }
 
-    if (response.status === 204) {
+    if (response.status === 204 && init.method === 'DELETE') {
       return undefined as T;
     }
 
-    const contentType = response.headers.get('content-type') ?? '';
     let parsedBody: unknown = null;
-
-    if (contentType.includes('application/json')) {
-      try {
-        parsedBody = await response.json();
-      } catch {
-        if (response.ok) {
-          throw new UnknownOutcomeError('Received an unreadable response from the server.');
-        }
-      }
-    } else {
-      const text = await response.text().catch(() => '');
-      if (text.trim().length > 0) {
-        try {
-          parsedBody = JSON.parse(text);
-        } catch {
-          if (response.ok) {
-            throw new UnknownOutcomeError('Received an unexpected response format from the server.');
-          }
-        }
+    try {
+      parsedBody = JSON.parse(body);
+    } catch {
+      if (response.ok) {
+        throw new UnknownOutcomeError('Received an unreadable response from the server.');
       }
     }
 
     if (!response.ok) {
       const detail = parseErrorPayload(parsedBody, response.status);
-      if (init.requiresAuth && response.status === 401) {
+      if (init.requiresAuth && response.status === 401 && token === options.getAccessToken?.()) {
         options.onUnauthorized?.();
       }
       throw new ApiError(response.status, detail);
     }
 
+    if (!parsedBody || typeof parsedBody !== 'object' || Array.isArray(parsedBody)) {
+      throw new UnknownOutcomeError('Received an incomplete response from the server.');
+    }
     return parsedBody as T;
   }
 
@@ -327,11 +321,22 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
     },
 
     async bookEvent(eventId, tickets) {
-      return request<BookEventResponse>(`/events/${encodeURIComponent(eventId)}/book`, {
+      const result = await request<BookEventResponse>(`/events/${encodeURIComponent(eventId)}/book`, {
         method: 'POST',
         body: { tickets },
         requiresAuth: true
       });
+      const { booking } = result;
+      if (
+        !booking?.id || !booking.event || booking.status !== 'confirmed' ||
+        booking.eventId !== eventId || booking.tickets !== tickets ||
+        !Number.isSafeInteger(booking.totalPriceMinor) ||
+        !Number.isSafeInteger(booking.unitPriceMinor) ||
+        !Number.isSafeInteger(result.seatsAvailable)
+      ) {
+        throw new UnknownOutcomeError('The server returned an incomplete booking receipt.');
+      }
+      return result;
     },
 
     async getMyBookings(reqOptions) {
