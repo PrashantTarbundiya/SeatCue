@@ -1,3 +1,4 @@
+import { TicketQuantity } from '../../components/TicketQuantity.tsx';
 import { ui } from '../../components/ui.ts';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
@@ -13,7 +14,7 @@ import {
   runRazorpayCheckout,
   type RazorpayCheckoutStep
 } from '../../lib/razorpay.ts';
-import { LIMITS, validatePositiveWholeNumber } from '../../lib/validation.ts';
+import { validatePositiveWholeNumber } from '../../lib/validation.ts';
 import type {
   BookEventResponse,
   BookingItem,
@@ -214,7 +215,7 @@ export function BookingDialog({
     if (isRazorpayUnconfiguredError(err)) {
       setRazorpayConfig({ enabled: false, keyId: null });
       setConflictError(null);
-      announce('Razorpay gateway is not configured on the API yet.');
+      announce('Online payments are unavailable right now.');
       return;
     }
 
@@ -428,7 +429,7 @@ export function BookingDialog({
             ) : null}
           </dl>
 
-          <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
+          <div className="flex flex-wrap items-center justify-end gap-3 pt-2 max-sm:[&>*]:grow">
             <button
               type="button"
               onClick={() => void handleCopyReference(receipt.booking.id)}
@@ -455,7 +456,7 @@ export function BookingDialog({
         </div>
       ) : event ? (
         <form noValidate onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-          <div className="rounded-control bg-accent-soft flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
             <div>
               <p className="text-xs text-muted">Unit price</p>
               <p className="font-semibold text-ink tabular-nums">
@@ -473,7 +474,7 @@ export function BookingDialog({
           {isGatewayDisabled ? (
             <FeedbackBanner variant="warning">
               <span>
-                Razorpay gateway is not configured on the API yet. Add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET to .env.
+                Online payments are unavailable right now. Please try again later.
               </span>
             </FeedbackBanner>
           ) : null}
@@ -515,27 +516,20 @@ export function BookingDialog({
             <label htmlFor={qtyInputId} className="block text-sm font-semibold text-ink">
               Ticket quantity
             </label>
-            <input
-              ref={qtyInputRef}
+            <TicketQuantity
+              inputRef={qtyInputRef}
               id={qtyInputId}
-              name="tickets"
+              available={event.seatsAvailable}
               disabled={closedByServer || Boolean(unknownOutcome) || isSubmitting}
-              type="number"
-              inputMode="numeric"
-              min={LIMITS.ticketsMin}
-              max={LIMITS.ticketsMax}
-              step={1}
               value={rawQuantity}
-              onChange={(e) => {
-                setRawQuantity(e.currentTarget.value);
-                setHasBadInput(e.currentTarget.validity.badInput);
+              errorId={fieldError ? qtyErrId : undefined}
+              onChange={(value, badInput) => {
+                setRawQuantity(value);
+                setHasBadInput(badInput);
                 setFieldError(null);
                 setConflictError(null);
                 setDismissNotice(null);
               }}
-              aria-invalid={fieldError ? 'true' : undefined}
-              aria-describedby={fieldError ? qtyErrId : undefined}
-              className={`${ui.input} mt-1.5 tabular-nums`}
             />
             {fieldError ? (
               <p id={qtyErrId} className="mt-1 min-h-[1lh] text-xs font-semibold text-error">
@@ -555,16 +549,16 @@ export function BookingDialog({
             )}
           </div>
 
-          <div className="rounded-control bg-accent-soft flex items-center justify-between px-4 py-3">
-            <span className="text-sm text-ink-2">Estimated total</span>
-            <span className="font-display text-lg font-bold text-ink tabular-nums">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-control bg-ink px-4 py-4 text-accent-soft">
+            <span className="text-sm text-paper">Estimated total</span>
+            <span aria-live="polite" className="font-display text-xl font-bold tracking-tight tabular-nums">
               {estimatedTotal && estimatedTotal.ok
                 ? formatInrFromMinor(estimatedTotal.value)
                 : 'Not available'}
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
+          <div className="flex flex-wrap items-center justify-end gap-3 pt-2 max-sm:[&>*]:grow">
             <button
               type="button"
               disabled={isSubmitting}
@@ -576,7 +570,7 @@ export function BookingDialog({
             <button
               type="submit"
               disabled={cannotSubmit}
-              className={`${ui.primary} disabled:border-rule disabled:bg-paper-3 disabled:text-muted disabled:opacity-100!`}
+              className={`${ui.primary} whitespace-normal! disabled:border-rule disabled:bg-paper-3 disabled:text-muted disabled:opacity-100!`}
             >
               {submitLabel}
             </button>

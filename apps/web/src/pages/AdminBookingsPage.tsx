@@ -160,6 +160,22 @@ export function AdminBookingsPage() {
     );
   }, [data?.bookings, query]);
 
+  // Event and status filters are server-side. Text search narrows that result locally.
+  const summary = useMemo(() => {
+    if (!data || !query) return data?.summary;
+    const result = { confirmedBookings: 0, cancelledBookings: 0, confirmedTickets: 0, confirmedRevenueMinor: 0 };
+    for (const booking of visibleBookings) {
+      if (booking.status === 'confirmed') {
+        result.confirmedBookings++;
+        result.confirmedTickets += booking.tickets;
+        result.confirmedRevenueMinor += booking.totalPriceMinor;
+      } else {
+        result.cancelledBookings++;
+      }
+    }
+    return result;
+  }, [data, query, visibleBookings]);
+
   const handleEventChange = (nextEventId: string) => {
     const nextParams = new URLSearchParams(searchParams);
     if (nextEventId) {
@@ -214,7 +230,7 @@ export function AdminBookingsPage() {
         <div>
           <h1 className={ui.title}>Ticket sales</h1>
           <p className={ui.intro}>
-            Watch attendee purchases, ticket counts, event breakdowns and confirmed revenue.
+            Find a buyer, check a booking reference or review revenue by event.
           </p>
         </div>
 
@@ -272,22 +288,22 @@ export function AdminBookingsPage() {
         </FeedbackBanner>
       ) : null}
 
-      {data !== null ? (
+      {data !== null && summary ? (
         <div className="space-y-5">
           <section
             aria-label="Sales summary"
             className="rounded-card bg-ink p-5 text-paper sm:px-8 sm:py-6"
           >
-            <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4 sm:gap-6">
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-[1fr_0.85fr_1.35fr_0.8fr] sm:divide-x sm:divide-paper/20 sm:[&>div+div]:pl-5">
               {(
                 [
-                  ['Confirmed bookings', data.summary.confirmedBookings.toLocaleString('en-IN')],
-                  ['Tickets sold', data.summary.confirmedTickets.toLocaleString('en-IN')],
-                  ['Confirmed revenue', formatInrFromMinor(data.summary.confirmedRevenueMinor)],
-                  ['Cancelled', data.summary.cancelledBookings.toLocaleString('en-IN')]
+                  ['Confirmed bookings', summary.confirmedBookings.toLocaleString('en-IN')],
+                  ['Tickets sold', summary.confirmedTickets.toLocaleString('en-IN')],
+                  ['Confirmed revenue', formatInrFromMinor(summary.confirmedRevenueMinor)],
+                  ['Cancelled', summary.cancelledBookings.toLocaleString('en-IN')]
                 ] as const
               ).map(([label, amount]) => (
-                <div key={label} className="grid min-w-0 gap-1">
+                <div key={label} className="grid min-w-0 content-start gap-2">
                   <dt className="text-xs text-paper-3 sm:text-sm">{label}</dt>
                   <dd className="text-xl leading-tight font-bold tracking-tight text-accent-soft tabular-nums wrap-anywhere sm:text-2xl lg:text-3xl">
                     {amount}
@@ -297,8 +313,8 @@ export function AdminBookingsPage() {
             </dl>
           </section>
 
-          <div className="flex flex-wrap items-center gap-3 border-b border-ink pb-5">
-            <div className="w-full sm:w-auto sm:min-w-60">
+          <div className="grid grid-cols-1 items-center gap-3 border-b border-ink pb-5 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.3fr)_auto]">
+            <div className="w-full min-w-0">
               <label htmlFor="admin-bookings-event-filter" className="sr-only">
                 Filter by event
               </label>
@@ -324,7 +340,7 @@ export function AdminBookingsPage() {
             <div
               role="group"
               aria-label="Filter purchases by status"
-              className="flex flex-wrap items-center gap-2"
+              className={ui.segmented}
             >
               {(
                 [
@@ -347,12 +363,12 @@ export function AdminBookingsPage() {
 
             <ListSearch
               label="Search purchases"
-              placeholder="Buyer email, booking ID or event code"
+              placeholder="Buyer, reference or event"
               value={search}
               onChange={setSearch}
             />
 
-            <p className="ml-auto text-sm text-muted tabular-nums" role="status">
+            <p className="text-sm text-muted tabular-nums sm:text-right" role="status">
               Showing {visibleBookings.length} of {data.bookings.length}
             </p>
           </div>
@@ -441,7 +457,7 @@ export function AdminBookingsPage() {
 
                       <div className="col-span-full flex flex-wrap items-center justify-between gap-3 bg-paper-2 px-4 py-3 sm:col-auto sm:flex-col sm:items-end sm:justify-center sm:border-l sm:border-dashed sm:border-rule sm:px-6">
                         <div className="text-left sm:text-right">
-                          <p className="text-xs text-muted">Total paid</p>
+                          <p className="text-xs text-muted">{booking.status === 'cancelled' ? 'Original total' : 'Total paid'}</p>
                           <p className="font-display text-2xl font-bold tracking-tight text-ink tabular-nums">
                             {formatInrFromMinor(booking.totalPriceMinor)}
                           </p>

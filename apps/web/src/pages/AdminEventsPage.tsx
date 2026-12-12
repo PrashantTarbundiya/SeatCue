@@ -146,7 +146,7 @@ export function AdminEventsPage() {
             Manage events
           </h1>
           <p className={ui.intro}>
-            Manage performances, ticket prices and seat availability.
+            Check capacity, update listings and find buyers for each event.
           </p>
         </div>
 
@@ -227,13 +227,13 @@ export function AdminEventsPage() {
       {events !== null && events.length > 0 ? (
         <div>
           <section aria-label="Inventory overview" className="grid gap-5 rounded-card bg-ink p-5 text-paper sm:grid-cols-[1fr_1fr_1.3fr] sm:items-center sm:gap-8 sm:px-8 sm:py-6">
-            <dl className="grid grid-cols-3 gap-3 sm:col-span-2 sm:gap-6">
+            <dl className="grid grid-cols-3 gap-3 wrap-anywhere sm:col-span-2 sm:gap-6 sm:divide-x sm:divide-paper/20 sm:[&>div+div]:pl-5">
               {([
                 ['Events', events.length],
                 ['Seats booked', totals.capacity - totals.available],
                 ['Seats left', totals.available]
               ] as const).map(([label, amount]) => (
-                <div key={label} className="grid gap-1">
+                <div key={label} className="grid content-start gap-2">
                   <dt className="text-xs text-paper-3 sm:text-sm">{label}</dt>
                   <dd className="text-2xl leading-tight font-bold tracking-tight text-accent-soft tabular-nums sm:text-3xl">
                     {amount.toLocaleString('en-IN')}
@@ -325,7 +325,7 @@ export function AdminEventsPage() {
                     </div>
                   </div>
 
-                  <div className="col-span-full flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between lg:col-auto lg:gap-6">
+                  <div className="col-span-full flex flex-col gap-4 md:flex-row md:items-center md:justify-between lg:col-auto lg:flex-col lg:items-end xl:flex-row xl:items-center xl:gap-6">
                     <div className="grid grid-cols-2 gap-5 sm:grid-cols-[8rem_9rem]">
                       <div>
                         <p className="text-xs text-muted">Price</p>
@@ -339,7 +339,7 @@ export function AdminEventsPage() {
                           {evt.seatsAvailable} / {evt.capacity} seats
                         </p>
                         <meter
-                          className="block h-3 w-full [&::-webkit-meter-bar]:border-0 [&::-webkit-meter-bar]:bg-paper-3 [&::-webkit-meter-optimum-value]:bg-accent"
+                          className="block h-2 w-full appearance-none overflow-hidden rounded-full bg-paper-3 [&::-moz-meter-bar]:bg-accent [&::-webkit-meter-bar]:border-0 [&::-webkit-meter-bar]:bg-paper-3 [&::-webkit-meter-optimum-value]:bg-accent"
                           aria-label="Seats available"
                           value={evt.seatsAvailable}
                           max={Math.max(evt.capacity, 1)}
@@ -347,7 +347,7 @@ export function AdminEventsPage() {
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 max-sm:[&>*]:grow">
+                    <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
                       <Link
                         to={`/admin/bookings?eventId=${encodeURIComponent(evt.id)}`}
                         className={`${ui.secondary} px-3!`}

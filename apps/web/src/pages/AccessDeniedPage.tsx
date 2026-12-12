@@ -12,14 +12,14 @@ export function AccessDeniedPage() {
       aria-labelledby="access-denied-heading"
       className={ui.status}
     >
-      <div className="flex items-start gap-3.5 border-b border-ink pb-4">
-        <ShieldIcon className="mt-1 h-5 w-5 shrink-0 text-error" />
+      <div className="grid justify-items-start gap-5 border-b border-dashed border-rule pb-6">
+        <ShieldIcon className="size-14 rounded-full bg-accent-soft p-3 text-accent-soft-ink" />
         <div className="min-w-0">
           <h1 id="access-denied-heading" className={`${ui.title} text-[clamp(2rem,3.25vw,3rem)]!`}>
             Access denied
           </h1>
           <p className={ui.intro}>
-            Only administrators can manage events and add seats.
+            Only administrators can manage events and view ticket sales.
           </p>
           {user ? (
             <p className="mt-2 text-xs text-muted">

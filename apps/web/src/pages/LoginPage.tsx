@@ -109,8 +109,8 @@ export function LoginPage() {
 
   return (
     <div className={ui.auth}>
-      <section aria-labelledby="login-heading" className="min-w-0 p-[clamp(1.5rem,3.5vw,4rem)] lg:col-start-1 lg:row-start-1">
-        <div className="border-b border-ink pb-4">
+      <section aria-labelledby="login-heading" className="min-w-0 self-center p-[clamp(1.25rem,3.5vw,4rem)] lg:col-start-1 lg:row-start-1">
+        <div className="border-b border-rule pb-5">
           <h1 id="login-heading" className={`${ui.title} text-[clamp(2rem,3.25vw,3rem)]!`}>
             Sign in to SeatCue
           </h1>
@@ -131,7 +131,7 @@ export function LoginPage() {
           </FeedbackBanner>
         ) : null}
 
-        <form noValidate onSubmit={(e) => void handleSubmit(e)} className="mt-5 space-y-4">
+        <form noValidate onSubmit={(e) => void handleSubmit(e)} className="mt-5 space-y-5">
           <div>
             <label htmlFor={emailId} className="block text-sm font-semibold text-ink">
               Email address
@@ -153,7 +153,7 @@ export function LoginPage() {
             />
             <p
               id={fieldErrors.email ? emailErrId : undefined}
-              className="mt-1 min-h-[1lh] text-xs font-semibold text-error"
+              className="mt-1 text-xs font-semibold text-error empty:hidden"
             >
               {fieldErrors.email ?? ''}
             </p>
@@ -189,7 +189,7 @@ export function LoginPage() {
             </label>
             <p
               id={fieldErrors.password ? passwordErrId : undefined}
-              className="mt-1 min-h-[1lh] text-xs font-semibold text-error"
+              className="mt-1 text-xs font-semibold text-error empty:hidden"
             >
               {fieldErrors.password ?? ''}
             </p>
@@ -204,7 +204,7 @@ export function LoginPage() {
           </button>
         </form>
 
-        <p className="mt-6 border-t border-rule pt-4 text-sm text-ink-2">
+        <p className="mt-6 border-t border-dashed border-rule pt-5 text-center text-sm text-ink-2">
           Need an account?{' '}
           <Link to="/register" className={ui.link}>
             Register

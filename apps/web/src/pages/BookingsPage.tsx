@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom';
 import { ApiError, UnknownOutcomeError } from '../api/client.ts';
 import { useAuth } from '../auth/AuthContext.tsx';
 import { FeedbackBanner } from '../components/FeedbackBanner.tsx';
-import { CalendarIcon, MapPinIcon } from '../components/Icons.tsx';
+import { CalendarIcon, MapPinIcon, TicketIcon } from '../components/Icons.tsx';
 import { CancelBookingDialog } from '../features/bookings/CancelBookingDialog.tsx';
 import { useNow } from '../hooks/useNow.ts';
 import { copyTextToClipboard } from '../lib/clipboard.ts';
@@ -160,7 +160,7 @@ export function BookingsPage() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl max-sm:[&_[role=group]]:gap-1 max-sm:[&_[role=group]_button]:px-2! space-y-6">
+    <div className="mx-auto max-w-6xl space-y-6">
       <div className={ui.heading}>
         <div>
           <h1 className={ui.title}>
@@ -212,6 +212,7 @@ export function BookingsPage() {
 
       {!isLoading && !loadError && bookings !== null && bookings.length === 0 ? (
         <section className={ui.empty}>
+          <TicketIcon className="mx-auto mb-5 size-12 -rotate-12 text-accent" />
           <h2 className="mx-auto font-display text-base font-bold text-ink">
             No bookings yet
           </h2>
@@ -232,7 +233,7 @@ export function BookingsPage() {
             <div
               role="group"
               aria-label="Filter bookings by status"
-              className="flex flex-wrap items-center gap-2"
+              className={ui.segmented}
             >
               <button
                 type="button"
@@ -304,12 +305,12 @@ export function BookingsPage() {
                     : 'border border-rule bg-paper-3 text-ink-2';
 
                 return (
-                  <article key={booking.id} className={`${ui.card} overflow-hidden wrap-anywhere`}>
+                  <article key={booking.id} className={`${ui.card} overflow-hidden wrap-anywhere focus-within:border-accent`}>
                     <div className="grid grid-cols-[4.75rem_minmax(0,1fr)] sm:grid-cols-[7.5rem_minmax(0,1fr)_auto]">
                       <div className={`grid place-items-center border-r border-dashed border-paper/40 py-5 ${canCancel ? 'bg-ink text-accent-soft' : 'bg-paper-3 text-muted'}`}>
                         <TicketDate startsAt={booking.event.startsAt} />
                       </div>
-                      <div className="min-w-0 space-y-2 p-4 sm:p-6">
+                      <div className="min-w-0 space-y-3 p-4 sm:p-6">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className={`${ui.tag} border border-rule bg-paper font-outlier font-normal text-ink-2`}>
                             {booking.event.code}
@@ -342,7 +343,7 @@ export function BookingsPage() {
 
                       <div className="col-span-full flex flex-wrap items-center justify-between gap-3 bg-paper-2 px-4 py-3 sm:col-auto sm:flex-col sm:items-end sm:justify-center sm:border-l sm:border-dashed sm:border-rule sm:px-6">
                         <div className="text-left md:text-right">
-                          <p className="text-xs text-muted">Saved total paid</p>
+                          <p className="text-xs text-muted">{booking.status === 'cancelled' ? 'Original total' : 'Total paid'}</p>
                           <p className="font-display text-2xl font-bold tracking-tight text-ink tabular-nums">
                             {formatInrFromMinor(booking.totalPriceMinor)}
                           </p>

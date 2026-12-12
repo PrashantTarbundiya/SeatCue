@@ -270,7 +270,7 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
       ) : null}
       <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:gap-12">
         <div className="min-w-0 space-y-5">
-          <h2 className={ui.itemTitle}>Event details</h2>
+          <h2 className={`${ui.itemTitle} border-b border-rule pb-4`}>Event details</h2>
           {mode === 'edit' && initialEvent ? (
             <div className="grid grid-cols-1 gap-3 rounded-control bg-accent-soft p-4 text-sm sm:grid-cols-2">
               <div>
@@ -493,7 +493,7 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
           ) : null}
         </div>
 
-        <fieldset className="min-w-0 space-y-4 rounded-card border border-rule bg-paper-2 p-4 sm:p-6">
+        <fieldset className="min-w-0 space-y-4 rounded-card bg-paper-2 p-4 sm:p-6">
           <legend className="sr-only">Venue map pin (optional)</legend>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className={ui.itemTitle}>Venue map pin <span className="text-sm font-normal tracking-normal text-muted">(optional)</span></h2>
@@ -501,7 +501,7 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
               {pickedLocation ? 'Pinned' : 'No pin'}
             </span>
           </div>
-          <p className="text-sm text-ink-2">Pick a city, then click the map to set the exact entrance.</p>
+          <p className="text-sm text-ink-2">Choose a city, then select the entrance on the map or enter coordinates below.</p>
           <div className="flex flex-wrap items-center gap-2">
             {CITY_PRESETS.map((city) => (
               <button

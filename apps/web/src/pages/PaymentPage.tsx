@@ -1,3 +1,4 @@
+import { TicketQuantity } from '../components/TicketQuantity.tsx';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ApiError, UnknownOutcomeError } from '../api/client.ts';
@@ -15,7 +16,7 @@ import {
   runRazorpayCheckout,
   type RazorpayCheckoutStep
 } from '../lib/razorpay.ts';
-import { LIMITS, validatePositiveWholeNumber } from '../lib/validation.ts';
+import { validatePositiveWholeNumber } from '../lib/validation.ts';
 import type {
   BookingItem,
   EventItem,
@@ -69,6 +70,7 @@ export function PaymentPage() {
   const [copiedReference, setCopiedReference] = useState(false);
 
   const eventSelectId = useId();
+  const checkoutFormId = useId();
   const qtyInputId = useId();
   const qtyErrorId = useId();
   const inFlightRef = useRef(false);
@@ -251,7 +253,7 @@ export function PaymentPage() {
       if (isRazorpayUnconfiguredError(err)) {
         setRazorpayConfig({ enabled: false, keyId: null });
         const msg =
-          'Razorpay gateway is not configured on the API yet. Add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET to .env, or use direct booking.';
+          'Online payments are unavailable right now. Please try again later.';
         setPaymentError(null);
         announce(msg);
         return;
@@ -448,7 +450,7 @@ export function PaymentPage() {
         <div>
           <h1 className={ui.title}>Checkout &amp; Payment</h1>
           <p className={ui.intro}>
-            Review your ticket ledger and complete your reservation via Razorpay.
+            {receipt ? 'Your receipt is saved in My Bookings.' : 'Choose your tickets and review the total before confirming.'}
           </p>
         </div>
         <Link to="/events" className={ui.secondary}>
@@ -612,12 +614,12 @@ export function PaymentPage() {
               variant="warning"
               action={
                 <Link to="/events" className={ui.secondary}>
-                  Use direct booking
+                  Browse other events
                 </Link>
               }
             >
               <span>
-                Razorpay gateway is not configured on the API yet. Add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET to .env, or use direct booking.
+                Online payments are unavailable right now. Please try again later.
               </span>
             </FeedbackBanner>
           ) : null}
@@ -649,15 +651,16 @@ export function PaymentPage() {
 
           <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
             <form
+              id={checkoutFormId}
               noValidate
               onSubmit={handleSubmit}
-              className={`${ui.card} space-y-5 p-5 sm:p-6`}
+              className="min-w-0 space-y-6 wrap-anywhere lg:pr-6 lg:pt-3"
             >
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rule pb-4">
                 <h2 className={ui.itemTitle}>Ticket selection</h2>
                 <span className={`${ui.tag} border border-rule bg-paper-2 text-ink-2`}>
                   <ShieldIcon className="mr-1.5 size-3.5 text-accent" />
-                  Razorpay
+                  {isFreeEvent ? 'Free entry' : 'Razorpay'}
                 </span>
               </div>
 
@@ -694,26 +697,19 @@ export function PaymentPage() {
                 <label htmlFor={qtyInputId} className="block text-sm font-semibold text-ink">
                   Ticket quantity
                 </label>
-                <input
+                <TicketQuantity
                   id={qtyInputId}
-                  name="tickets"
-                  type="number"
-                  inputMode="numeric"
+                  available={selectedEvent?.seatsAvailable ?? 0}
                   disabled={isBusy || !selectedEvent || Boolean(unknownOutcome)}
-                  min={LIMITS.ticketsMin}
-                  max={LIMITS.ticketsMax}
-                  step={1}
                   value={rawQuantity}
-                  onChange={(e) => {
-                    setRawQuantity(e.currentTarget.value);
-                    setHasBadInput(e.currentTarget.validity.badInput);
+                  errorId={fieldError ? qtyErrorId : undefined}
+                  onChange={(value, badInput) => {
+                    setRawQuantity(value);
+                    setHasBadInput(badInput);
                     setFieldError(null);
                     setPaymentError(null);
                     setDismissNotice(null);
                   }}
-                  aria-invalid={fieldError ? 'true' : undefined}
-                  aria-describedby={fieldError ? qtyErrorId : undefined}
-                  className={`${ui.input} mt-1.5 tabular-nums`}
                 />
                 {fieldError ? (
                   <p id={qtyErrorId} className="mt-1 min-h-[1lh] text-xs font-semibold text-error">
@@ -733,7 +729,7 @@ export function PaymentPage() {
                   </p>
                 ) : (
                   <p className="mt-1 min-h-[1lh] text-xs text-muted">
-                    Enter a whole number of tickets.
+                    Type a quantity or use the buttons to adjust it.
                   </p>
                 )}
               </div>
@@ -748,22 +744,10 @@ export function PaymentPage() {
                 </p>
               ) : null}
 
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-rule pt-4">
-                <p className="text-xs text-muted">
-                  Receipt for <span className="font-semibold text-ink-2">{user?.email}</span>
-                </p>
-                <button
-                  type="submit"
-                  disabled={!canPay}
-                  className={`${ui.primary} disabled:border-rule disabled:bg-paper-3 disabled:text-muted disabled:opacity-100!`}
-                >
-                  {payButtonLabel}
-                </button>
-              </div>
             </form>
 
             {selectedEvent ? (
-              <aside aria-label="Order summary" className={`${ui.card} overflow-hidden wrap-anywhere`}>
+              <aside aria-label="Order summary" className={`${ui.card} overflow-hidden wrap-anywhere lg:col-start-2 lg:row-span-2 lg:row-start-1`}>
                 <div className="grid grid-cols-[4.75rem_minmax(0,1fr)] border-b border-dashed border-rule">
                   <div className="grid place-items-center border-r border-dashed border-paper/40 bg-ink py-5 text-accent-soft">
                     <TicketDate startsAt={selectedEvent.startsAt} />
@@ -813,9 +797,9 @@ export function PaymentPage() {
                       {parsedQty.ok ? parsedQty.value : '—'}
                     </dd>
                   </div>
-                  <div className="flex items-baseline justify-between gap-3 border-t border-dashed border-rule pt-3">
-                    <dt className="font-semibold text-ink">Total INR</dt>
-                    <dd className="font-display text-2xl font-bold tracking-tight text-ink tabular-nums">
+                  <div className="-mx-4 -mb-4 flex flex-wrap items-center justify-between gap-3 bg-ink px-4 py-5 text-paper sm:-mx-5 sm:-mb-5 sm:px-5">
+                    <dt className="font-semibold">Total INR</dt>
+                    <dd aria-live="polite" className="font-display text-2xl font-bold tracking-tight text-accent-soft tabular-nums">
                       {formattedTotal ?? 'Not available'}
                     </dd>
                   </div>
@@ -836,6 +820,19 @@ export function PaymentPage() {
                 </div>
               </section>
             )}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-rule pt-4 wrap-anywhere lg:col-start-1 lg:row-start-2 lg:pr-6">
+              <p className="text-xs text-muted">
+                Receipt for <span className="font-semibold text-ink-2">{user?.email}</span>
+              </p>
+              <button
+                form={checkoutFormId}
+                type="submit"
+                disabled={!canPay}
+                className={`${ui.primary} min-h-12! w-full whitespace-normal! disabled:border-rule disabled:bg-paper-3 disabled:text-muted disabled:opacity-100!`}
+              >
+                {payButtonLabel}
+              </button>
+            </div>
           </div>
         </div>
       ) : null}

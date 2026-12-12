@@ -11,13 +11,13 @@ export function NotFoundPage() {
       aria-labelledby="not-found-heading"
       className={ui.status}
     >
-      <div className="border-b border-ink pb-4">
-        <p className="font-outlier text-sm text-muted">404</p>
+      <div className="border-b border-dashed border-rule pb-6">
+        <p className="font-outlier text-3xl font-semibold leading-none text-accent">404</p>
         <h1 id="not-found-heading" className={`${ui.title} mt-3 text-[clamp(2rem,3.25vw,3rem)]!`}>
           Page not found
         </h1>
         <p className={ui.intro}>
-          The SeatCue address you opened does not exist.
+          Check the address or use one of the links below.
         </p>
         <p className="mt-2 text-xs text-muted">
           Requested path: <span className="font-outlier text-ink-2">{location.pathname}</span>

@@ -59,7 +59,7 @@ export function EventCard({ event, nowMs, onBook, onCheckOnMap }: EventCardProps
           {event.name}
         </h2>
 
-        <dl className="mt-3 space-y-2 text-sm text-ink-2">
+        <dl className="mt-3 space-y-2 text-sm text-ink-2 [&_svg]:text-accent">
           <div className="flex items-start gap-2">
             <dt className="sr-only">Venue</dt>
             <MapPinIcon className="mt-0.5 shrink-0 text-muted" />
@@ -100,7 +100,7 @@ export function EventCard({ event, nowMs, onBook, onCheckOnMap }: EventCardProps
           </div>
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center gap-3">
+        <div className="mt-4 flex flex-wrap items-center gap-2 [&_button]:grow">
           <button
             type="button"
             disabled={isDisabled}
@@ -116,6 +116,7 @@ export function EventCard({ event, nowMs, onBook, onCheckOnMap }: EventCardProps
               onClick={() => onCheckOnMap(event)}
               className={ui.secondary}
             >
+              <MapPinIcon className="size-4 text-accent" />
               Check on map
             </button>
           ) : null}

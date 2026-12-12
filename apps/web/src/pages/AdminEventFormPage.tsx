@@ -139,11 +139,11 @@ export function AdminEventFormPage({ mode }: { mode: 'create' | 'edit' }) {
 
   return (
     <div className="mx-auto max-w-7xl space-y-7">
-      <div className="border-b border-ink pb-4">
-        <Link to="/admin/events" className={`${ui.link} text-sm`}>
+      <div className="border-b border-ink pb-6">
+        <Link to="/admin/events" className={`${ui.link} inline-flex min-h-10 items-center text-sm`}>
           Back to Manage events
         </Link>
-        <h1 className={`${ui.title} mt-3`}>
+        <h1 className={`${ui.title} mt-2`}>
           {mode === 'create' ? 'Create event' : 'Edit event'}
         </h1>
         <p className={ui.intro}>

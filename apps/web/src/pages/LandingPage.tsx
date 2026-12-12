@@ -1,3 +1,4 @@
+import { TicketDate } from '../components/TicketDate.tsx';
 import { ui } from '../components/ui.ts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -53,8 +54,8 @@ function FeaturedTicket({ event }: { event?: EventItem }) {
       <div className="relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 p-4 before:absolute before:-top-3 before:-left-3 before:size-6 before:rounded-full before:bg-paper after:absolute after:-top-3 after:-right-3 after:size-6 after:rounded-full after:bg-paper sm:grid-cols-[auto_minmax(0,1fr)_auto_auto] sm:gap-[clamp(0.65rem,1.4vw,1.5rem)] sm:px-[clamp(1.25rem,2vw,2rem)] sm:py-5 [&_time]:row-span-2 [&_time]:border-r [&_time]:border-dashed [&_time]:border-muted [&_time]:pr-3 [&_time]:text-accent-soft sm:[&_time]:row-span-1 sm:[&_time]:pr-5">
         <ShowDate startsAt={event.startsAt} />
         <div className="grid gap-1 wrap-anywhere [&_strong]:text-[clamp(1rem,1.45vw,1.375rem)] [&_strong]:leading-tight [&_strong]:tracking-tight [&_span]:text-[0.8125rem] [&_span]:text-paper-3 sm:[&_span]:text-sm group-hover:[&_strong]:underline group-focus-visible:[&_strong]:underline">
-          <strong>{event.name} · {city || event.venue}</strong>
-          <span>{city && `${event.venue} · `}{time.format(new Date(event.startsAt))}</span>
+          <strong>{event.name} in {city || event.venue}</strong>
+          <span>{city && `${event.venue}, `}{time.format(new Date(event.startsAt))}</span>
         </div>
         <span className="text-[0.9375rem] leading-tight font-bold tracking-tight text-accent-soft sm:text-[clamp(1rem,1.45vw,1.375rem)] sm:text-paper">{price}</span>
         <svg className="text-accent-soft motion-safe:transition-transform motion-safe:group-hover:translate-x-1 max-sm:col-start-3 max-sm:row-span-2 max-sm:row-start-1" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -290,10 +291,12 @@ export function LandingPage() {
                   key={evt.id}
                   id={`show-${evt.id}`}
                   tabIndex={-1}
-                  className="grid scroll-my-4 grid-cols-[2.5rem_minmax(0,1fr)] items-start gap-3.5 border-t border-rule py-5 target:border-accent target:bg-paper-2 data-[selected=true]:border-accent data-[selected=true]:bg-paper-2 sm:grid-cols-[3.25rem_minmax(0,1fr)_auto] sm:gap-x-5 sm:px-1 sm:py-6"
+                  className="grid scroll-my-4 grid-cols-[3.5rem_minmax(0,1fr)] items-start gap-3.5 border-t border-rule py-5 target:border-accent target:bg-paper-2 data-[selected=true]:border-accent data-[selected=true]:bg-paper-2 sm:grid-cols-[4.5rem_minmax(0,1fr)_auto] sm:gap-x-5 sm:px-1 sm:py-6"
                   data-selected={selectedEventId === evt.id}
                 >
-                  <ShowDate startsAt={evt.startsAt} />
+                  <div className="rounded-control bg-accent-soft py-3 text-accent-soft-ink">
+                    <TicketDate startsAt={evt.startsAt} />
+                  </div>
                   <div className="grid gap-2 text-sm text-ink-2 wrap-anywhere [&_p]:flex [&_p]:items-baseline [&_p]:gap-2 [&_svg]:mt-0.5 [&_svg]:shrink-0 [&_svg]:self-start">
                     <p className="flex-wrap text-[0.8125rem] font-semibold [&_span]:text-xs [&_span]:font-normal">
                       {formatCategoryLabel(evt.category)}
@@ -380,13 +383,13 @@ export function LandingPage() {
             </p>
           </div>
           <div className="min-w-0 border-t border-ink pt-4">
-            <h3 className="font-display text-lg font-bold text-ink">Row-locked seat count</h3>
+            <h3 className="font-display text-lg font-bold text-ink">One booking for the last seat</h3>
             <p className="mt-2 text-sm leading-relaxed text-ink-2">
-              When two people try to book the last seat, only one booking can go through.
+              If two people request the same last seat, only one gets a confirmation.
             </p>
           </div>
           <div className="min-w-0 border-t border-ink pt-4">
-            <h3 className="font-display text-lg font-bold text-ink">Pre-start cancellation</h3>
+            <h3 className="font-display text-lg font-bold text-ink">Cancel before the show</h3>
             <p className="mt-2 text-sm leading-relaxed text-ink-2">
               Cancel before the event starts and your seats go straight back on sale.
             </p>
@@ -401,32 +404,32 @@ export function LandingPage() {
         >
           How booking works
         </h2>
-        <ol className="divide-y divide-rule border-t border-b border-ink">
-          <li className="grid grid-cols-1 gap-2 py-5 sm:grid-cols-12 sm:items-baseline sm:gap-6">
-            <span className="font-outlier text-sm text-accent sm:col-span-1">01</span>
-            <h3 className="font-display text-lg font-bold text-ink sm:col-span-4">
-              Inspect venues on the map
+        <ol className="grid gap-6 rounded-card bg-ink p-6 text-paper sm:grid-cols-3 sm:gap-8 sm:p-9">
+          <li className="grid content-start gap-2 border-t border-dashed border-paper/30 pt-4">
+            <span className="font-outlier text-sm text-accent-soft">01</span>
+            <h3 className="text-lg leading-tight font-bold tracking-tight">
+              Find a venue
             </h3>
-            <p className="text-sm text-ink-2 sm:col-span-7">
+            <p className="text-sm leading-relaxed text-paper-3">
               Choose a city or use your location to see the closest venues first.
             </p>
           </li>
-          <li className="grid grid-cols-1 gap-2 py-5 sm:grid-cols-12 sm:items-baseline sm:gap-6">
-            <span className="font-outlier text-sm text-accent sm:col-span-1">02</span>
-            <h3 className="font-display text-lg font-bold text-ink sm:col-span-4">
+          <li className="grid content-start gap-2 border-t border-dashed border-paper/30 pt-4">
+            <span className="font-outlier text-sm text-accent-soft">02</span>
+            <h3 className="text-lg leading-tight font-bold tracking-tight">
               Reserve your seats
             </h3>
-            <p className="text-sm text-ink-2 sm:col-span-7">
-              Sign in, choose your ticket quantity, and receive a unique booking reference.
+            <p className="text-sm leading-relaxed text-paper-3">
+              Choose how many tickets you need. For paid events, complete checkout with Razorpay.
             </p>
           </li>
-          <li className="grid grid-cols-1 gap-2 py-5 sm:grid-cols-12 sm:items-baseline sm:gap-6">
-            <span className="font-outlier text-sm text-accent sm:col-span-1">03</span>
-            <h3 className="font-display text-lg font-bold text-ink sm:col-span-4">
-              Manage anytime before start
+          <li className="grid content-start gap-2 border-t border-dashed border-paper/30 pt-4">
+            <span className="font-outlier text-sm text-accent-soft">03</span>
+            <h3 className="text-lg leading-tight font-bold tracking-tight">
+              Keep your receipt
             </h3>
-            <p className="text-sm text-ink-2 sm:col-span-7">
-              Review locked receipts in My Bookings or cancel before the event begins.
+            <p className="text-sm leading-relaxed text-paper-3">
+              Find your reference in My Bookings. You can cancel before the event starts.
             </p>
           </li>
         </ol>
@@ -436,7 +439,7 @@ export function LandingPage() {
         <div className="min-w-0">
           <p className="font-display text-base font-bold text-ink">SeatCue</p>
           <p className="mt-1 text-xs text-muted">
-            Box office ticketing and live venue seat inventory.
+            Live events and ticket booking.
           </p>
         </div>
 

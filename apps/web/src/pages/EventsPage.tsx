@@ -99,6 +99,7 @@ export function EventsPage() {
 
   const requestSeqRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
+  const venueListRef = useRef<HTMLOListElement | null>(null);
   const mapRegionRef = useRef<HTMLDivElement | null>(null);
 
   const deadlines = useMemo(
@@ -274,6 +275,21 @@ export function EventsPage() {
     announce(`Centered venue map on ${evt.name} at ${evt.venue}.`);
   };
 
+  // Keep the active numbered venue visible without scrolling the page away from the map.
+  useEffect(() => {
+    const list = venueListRef.current;
+    if (!list) return;
+    const active = list.querySelector('button[aria-pressed="true"]');
+    if (!active) {
+      list.scrollTop = 0;
+      return;
+    }
+    const row = active.getBoundingClientRect();
+    const bounds = list.getBoundingClientRect();
+    if (row.top < bounds.top) list.scrollTop += row.top - bounds.top;
+    else if (row.bottom > bounds.bottom) list.scrollTop += row.bottom - bounds.bottom;
+  }, [showVenueMap, selectedMapEventId, displayedEvents]);
+
   // The map may only be mounted after a catalogue action opens it.
   useEffect(() => {
     if (!showVenueMap || !selectedMapEventId || !mapFocusNonce) return;
@@ -297,10 +313,10 @@ export function EventsPage() {
             Upcoming events
           </h1>
           <p className={ui.intro}>
-            Find nearby events or search by date and price.
+            Choose a city, explore the map or filter by date and price.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-4">
+        <div className="flex flex-wrap items-center gap-3 max-sm:w-full max-sm:justify-between">
           {displayedEvents && displayedEvents.length > 0 ? (
             <p className="text-sm font-semibold text-ink-2 tabular-nums">
               Showing {displayedEvents.length} {displayedEvents.length === 1 ? 'event' : 'events'}
@@ -386,7 +402,7 @@ export function EventsPage() {
                 </button>
               </div>
               {mappedEvents.length ? (
-                <ol className="max-h-48 divide-y divide-rule overflow-y-auto overscroll-contain lg:max-h-[26rem]">
+                <ol ref={venueListRef} className="max-h-48 divide-y divide-rule overflow-y-auto overscroll-contain lg:max-h-[24rem]">
                   {mappedEvents.map((evt, index) => (
                     <li key={evt.id}>
                       <button
@@ -405,7 +421,7 @@ export function EventsPage() {
                             {typeof evt.distanceKm === 'number' ? formatDistanceKm(evt.distanceKm) : evt.locationLabel}
                           </span>
                         </span>
-                        <span className="grid justify-items-end gap-1 text-sm font-semibold tabular-nums">
+                        <span className="grid max-w-[42%] justify-items-end gap-1 text-right text-sm font-semibold tabular-nums wrap-anywhere">
                           {formatInrFromMinor(evt.ticketPriceMinor)}
                           <span className="text-xs text-muted">{evt.seatsAvailable ? `${evt.seatsAvailable} left` : 'Sold out'}</span>
                         </span>
@@ -428,7 +444,7 @@ export function EventsPage() {
                 onSelectEvent={(evt) => setSelectedMapEventId(evt.id)}
                 actionLabel="Book tickets"
                 onActionEvent={(chosen) => setSelectedEvent(chosen)}
-                heightClassName="min-h-[400px] h-[420px] lg:h-[440px]"
+                heightClassName="h-[clamp(19rem,55dvh,26.25rem)] lg:h-[440px]"
                 title="Upcoming events venue map"
               />
             </div>

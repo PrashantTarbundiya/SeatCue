@@ -6,7 +6,7 @@ import { LogOutIcon, TicketIcon } from './Icons.tsx';
 
 function navLinkClass({ isActive }: { isActive: boolean }): string {
   return [
-    'inline-flex min-h-9 items-center rounded-control px-3 py-1.5 text-sm font-semibold whitespace-nowrap transition-transform duration-[var(--dur-micro)] ease-out active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
+    'inline-flex min-h-10 items-center rounded-control px-3 py-1.5 text-sm font-semibold whitespace-nowrap transition-transform duration-[var(--dur-micro)] ease-out active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
     isActive
       ? 'bg-accent-soft text-accent-soft-ink'
       : 'text-ink-2 hover:bg-paper-2 hover:text-ink'
@@ -35,7 +35,7 @@ export function Layout({ children }: { children: ReactNode }) {
       </a>
 
       <header className="[&_nav_a]:max-sm:px-2 [&_nav_a]:max-[23rem]:px-1.5 [&_nav_a]:max-[23rem]:text-[0.8125rem] border-b border-ink bg-paper">
-        <div className="mx-auto flex max-w-[var(--container)] flex-wrap items-center justify-between gap-2 px-4 sm:gap-4 py-3.5 sm:px-6 lg:px-10">
+        <div className={`mx-auto max-w-[var(--container)] items-center gap-x-2 gap-y-2 px-4 py-3 sm:px-6 lg:px-10 ${isAuthenticated ? 'grid grid-cols-[auto_minmax(0,1fr)] xl:grid-cols-[auto_minmax(0,1fr)_auto]' : 'flex flex-wrap justify-between'}`}>
           <div className="flex min-w-0 items-center gap-3">
             <Link
               to="/"
@@ -44,13 +44,9 @@ export function Layout({ children }: { children: ReactNode }) {
               <TicketIcon className="size-5 shrink-0 text-accent sm:size-6" />
               <span>SeatCue</span>
             </Link>
-            <span className="hidden h-4 w-px bg-rule sm:inline-block" aria-hidden="true" />
-            <span className="hidden text-xs text-muted sm:inline">
-              Box office &amp; seat inventory
-            </span>
           </div>
 
-          <nav aria-label="Primary" className="flex flex-wrap items-center gap-0.5 sm:gap-2 max-lg:has-[button]:w-full">
+          <nav aria-label="Primary" className={`flex flex-wrap items-center gap-1 sm:gap-2 max-[23rem]:gap-0 ${isAuthenticated ? 'col-span-full row-start-2 border-t border-rule pt-2 xl:col-span-1 xl:col-start-2 xl:row-start-1 xl:justify-center xl:border-0 xl:pt-0 max-sm:justify-between' : ''}`}>
             <NavLink to="/" end className={navLinkClass}>
               Home
             </NavLink>
@@ -63,33 +59,15 @@ export function Layout({ children }: { children: ReactNode }) {
                   My Bookings
                 </NavLink>
                 {user.role === 'admin' ? (
-                  <>
+                  <div className="flex items-center gap-1 border-rule max-[32rem]:w-full max-[32rem]:border-t max-[32rem]:pt-1 min-[32rem]:ml-1 min-[32rem]:border-l min-[32rem]:pl-2 sm:gap-2">
                     <NavLink to="/admin/events" className={navLinkClass}>
                       Admin events
                     </NavLink>
                     <NavLink to="/admin/bookings" className={navLinkClass}>
                       Ticket sales
                     </NavLink>
-                  </>
+                  </div>
                 ) : null}
-                <div className="max-lg:ml-auto max-sm:mt-2 max-sm:w-full max-sm:[&>span:first-child]:max-w-[43vw] max-sm:[&_button]:ml-auto flex flex-wrap items-center gap-2 sm:border-l sm:border-rule sm:pl-3">
-                  <span className="max-w-44 truncate text-xs text-muted" title={user.email}>
-                    {user.email}
-                  </span>
-                  {user.role === 'admin' ? (
-                    <span className={`${ui.tag} border border-rule bg-paper-2 text-ink-2`}>
-                      Admin
-                    </span>
-                  ) : null}
-                  <button
-                    type="button"
-                    onClick={handleSignOut}
-                    className={`${ui.secondary} min-h-9! px-3! py-1!`}
-                  >
-                    <LogOutIcon className="h-4 w-4 text-muted" />
-                    <span>Sign out</span>
-                  </button>
-                </div>
               </>
             ) : (
               <>
@@ -102,6 +80,26 @@ export function Layout({ children }: { children: ReactNode }) {
               </>
             )}
           </nav>
+          {isAuthenticated && user ? (
+            <div className="flex min-w-0 items-center gap-2 justify-self-end sm:gap-3">
+              <span className="hidden max-w-36 truncate sm:inline xl:max-w-44 text-xs text-muted" title={user.email}>
+                {user.email}
+              </span>
+              {user.role === 'admin' ? (
+                <span className={`${ui.tag} bg-accent-soft text-accent-soft-ink max-[22rem]:hidden`}>
+                  Admin
+                </span>
+              ) : null}
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className={`${ui.secondary} min-h-9! px-3! py-1!`}
+              >
+                <LogOutIcon className="h-4 w-4 text-muted" />
+                <span>Sign out</span>
+              </button>
+            </div>
+          ) : null}
         </div>
       </header>
 
