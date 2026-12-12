@@ -12,6 +12,7 @@ import { copyTextToClipboard } from '../lib/clipboard.ts';
 import { formatLocalDateTime, isEventUpcoming } from '../lib/datetime.ts';
 import { computeTotalMinor, formatInrFromMinor } from '../lib/money.ts';
 import {
+  isReservationOnly,
   isRazorpayUnconfiguredError,
   runRazorpayCheckout,
   type RazorpayCheckoutStep
@@ -30,7 +31,7 @@ interface PaymentReceipt {
   payment: RazorpayPaymentSummary | null;
 }
 
-type PaymentStep = 'idle' | 'confirming_free' | RazorpayCheckoutStep;
+type PaymentStep = 'idle' | 'confirming_booking' | RazorpayCheckoutStep;
 
 export function PaymentPage() {
   const {
@@ -209,7 +210,8 @@ export function PaymentPage() {
   const hasStarted = selectedEvent ? !isEventUpcoming(selectedEvent.startsAt, nowMs) : false;
   const isSoldOut = selectedEvent ? selectedEvent.seatsAvailable <= 0 : false;
   const isFreeEvent = selectedEvent ? selectedEvent.ticketPriceMinor === 0 : false;
-  const isGatewayDisabled = !isFreeEvent && (!razorpayConfig || !razorpayConfig.enabled);
+  const reservationOnly = !isFreeEvent && isReservationOnly(razorpayConfig);
+  const isGatewayDisabled = !isFreeEvent && !reservationOnly && (!razorpayConfig || !razorpayConfig.enabled);
   const isBusy = paymentStep !== 'idle';
 
   const canPay =
@@ -292,7 +294,8 @@ export function PaymentPage() {
     [announce, setCachedBookings]
   );
 
-  const handleConfirmFreeBooking = async () => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
     if (!selectedEvent || inFlightRef.current || !canPay) return;
 
     if (!parsedQty.ok) {
@@ -311,50 +314,32 @@ export function PaymentPage() {
     setDismissNotice(null);
     setUnknownOutcome(null);
     inFlightRef.current = true;
-    setPaymentStep('confirming_free');
+    if (isFreeEvent || reservationOnly) {
+      setPaymentStep('confirming_booking');
 
-    try {
-      const response = await api.bookEvent(selectedEvent.id, parsedQty.value);
-      if (!isMountedRef.current) return;
-      updateCachesAfterBooking(response.booking, response.seatsAvailable);
-      setReceipt({
-        booking: response.booking,
-        seatsAvailable: response.seatsAvailable,
-        payment: null
-      });
-      announce(
-        `Booking confirmed for ${selectedEvent.name}. Reference ${response.booking.id}.`
-      );
-    } catch (err) {
-      if (!isMountedRef.current) return;
-      handleBookingApiError(err);
-    } finally {
-      inFlightRef.current = false;
-      if (isMountedRef.current) {
-        setPaymentStep('idle');
+      try {
+        const response = await api.bookEvent(selectedEvent.id, parsedQty.value);
+        if (!isMountedRef.current) return;
+        updateCachesAfterBooking(response.booking, response.seatsAvailable);
+        setReceipt({
+          booking: response.booking,
+          seatsAvailable: response.seatsAvailable,
+          payment: null
+        });
+        announce(
+          `Booking confirmed for ${selectedEvent.name}. Reference ${response.booking.id}.`
+        );
+      } catch (err) {
+        if (!isMountedRef.current) return;
+        handleBookingApiError(err);
+      } finally {
+        inFlightRef.current = false;
+        if (isMountedRef.current) {
+          setPaymentStep('idle');
+        }
       }
-    }
-  };
-
-  const handleRazorpayPay = async () => {
-    if (!selectedEvent || inFlightRef.current || !canPay) return;
-
-    if (!parsedQty.ok) {
-      setFieldError(parsedQty.error);
       return;
     }
-
-    const totalCheck = computeTotalMinor(selectedEvent.ticketPriceMinor, parsedQty.value);
-    if (!totalCheck.ok) {
-      setFieldError(totalCheck.error);
-      return;
-    }
-
-    setFieldError(null);
-    setPaymentError(null);
-    setDismissNotice(null);
-    setUnknownOutcome(null);
-    inFlightRef.current = true;
 
     await runRazorpayCheckout({
       api,
@@ -404,15 +389,6 @@ export function PaymentPage() {
     });
   };
 
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    if (isFreeEvent) {
-      void handleConfirmFreeBooking();
-    } else {
-      void handleRazorpayPay();
-    }
-  };
-
   const handleCopyReference = async (bookingId: string) => {
     const copied = await copyTextToClipboard(bookingId);
     if (copyTimeoutRef.current !== null) {
@@ -436,10 +412,11 @@ export function PaymentPage() {
     estimatedTotal && estimatedTotal.ok ? formatInrFromMinor(estimatedTotal.value) : null;
 
   const payButtonLabel = (() => {
-    if (paymentStep === 'confirming_free') return 'Confirming free booking…';
+    if (paymentStep === 'confirming_booking') return isFreeEvent ? 'Confirming free booking…' : 'Confirming…';
     if (paymentStep === 'creating_order') return 'Preparing Razorpay order…';
     if (paymentStep === 'checkout_open') return 'Waiting for Razorpay…';
     if (paymentStep === 'verifying') return 'Verifying payment…';
+    if (reservationOnly) return 'Confirm reservation';
     if (isFreeEvent) return 'Confirm free booking';
     return formattedTotal ? `Pay ${formattedTotal} with Razorpay` : 'Pay with Razorpay';
   })();
@@ -519,7 +496,7 @@ export function PaymentPage() {
               </div>
               <div className="col-span-full flex flex-wrap items-center justify-between gap-3 bg-paper-2 px-4 py-3 sm:col-auto sm:flex-col sm:items-end sm:justify-center sm:border-l sm:border-dashed sm:border-rule sm:px-6">
                 <div className="text-left sm:text-right">
-                  <p className="text-xs text-muted">Total paid</p>
+                  <p className="text-xs text-muted">{receipt.payment ? 'Total paid' : 'Booking total'}</p>
                   <p className="font-display text-2xl font-bold tracking-tight text-ink tabular-nums">
                     {formatInrFromMinor(receipt.booking.totalPriceMinor)}
                   </p>
@@ -609,7 +586,11 @@ export function PaymentPage() {
             </FeedbackBanner>
           ) : null}
 
-          {!isFreeEvent && isGatewayDisabled && selectedEvent ? (
+          {reservationOnly && selectedEvent ? (
+            <FeedbackBanner variant="info">Reservation only. No online payment will be taken.</FeedbackBanner>
+          ) : null}
+
+          {isGatewayDisabled && selectedEvent ? (
             <FeedbackBanner
               variant="warning"
               action={
@@ -660,7 +641,7 @@ export function PaymentPage() {
                 <h2 className={ui.itemTitle}>Ticket selection</h2>
                 <span className={`${ui.tag} border border-rule bg-paper-2 text-ink-2`}>
                   <ShieldIcon className="mr-1.5 size-3.5 text-accent" />
-                  {isFreeEvent ? 'Free entry' : 'Razorpay'}
+                  {isFreeEvent ? 'Free entry' : reservationOnly ? 'Reservation' : 'Razorpay'}
                 </span>
               </div>
 
@@ -782,7 +763,7 @@ export function PaymentPage() {
                   <div className="flex items-baseline justify-between gap-3">
                     <dt className="text-muted">Payment method</dt>
                     <dd className="font-semibold text-ink">
-                      {isFreeEvent ? 'Free reservation' : 'Razorpay'}
+                      {isFreeEvent ? 'Free reservation' : reservationOnly ? 'No payment' : 'Razorpay'}
                     </dd>
                   </div>
                   <div className="flex items-baseline justify-between gap-3">

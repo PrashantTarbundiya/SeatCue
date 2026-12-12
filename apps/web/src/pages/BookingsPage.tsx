@@ -343,7 +343,7 @@ export function BookingsPage() {
 
                       <div className="col-span-full flex flex-wrap items-center justify-between gap-3 bg-paper-2 px-4 py-3 sm:col-auto sm:flex-col sm:items-end sm:justify-center sm:border-l sm:border-dashed sm:border-rule sm:px-6">
                         <div className="text-left md:text-right">
-                          <p className="text-xs text-muted">{booking.status === 'cancelled' ? 'Original total' : 'Total paid'}</p>
+                          <p className="text-xs text-muted">{booking.status === 'cancelled' ? 'Original total' : 'Booking total'}</p>
                           <p className="font-display text-2xl font-bold tracking-tight text-ink tabular-nums">
                             {formatInrFromMinor(booking.totalPriceMinor)}
                           </p>

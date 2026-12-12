@@ -147,7 +147,7 @@ describe('Admin Ticket sales (/admin/bookings)', () => {
     const summary = screen.getByLabelText('Sales summary');
     expect(within(summary).getByText('Confirmed bookings')).toBeInTheDocument();
     expect(within(summary).getByText('Tickets sold')).toBeInTheDocument();
-    expect(within(summary).getByText('Confirmed revenue')).toBeInTheDocument();
+    expect(within(summary).getByText('Confirmed value')).toBeInTheDocument();
     expect(within(summary).getByText('Cancelled')).toBeInTheDocument();
     expect(within(summary).getByText('2')).toBeInTheDocument();
     expect(within(summary).getByText(formatInr(1500))).toBeInTheDocument();

@@ -110,6 +110,7 @@ describe('Razorpay Payment Gateway Integration (/api/payments/razorpay/*)', () =
       jwtExpiresInSeconds: 3600,
       corsOrigin: 'http://localhost:5173',
       clock: () => new Date(currentTime.getTime()),
+      reservationOnly: false,
       razorpayKeyId: configured ? TEST_RZP_KEY_ID : null,
       razorpayKeySecret: configured ? TEST_RZP_KEY_SECRET : null,
       razorpayClient: options.razorpayClient ?? createMockRazorpayClient()

@@ -11,6 +11,7 @@ export interface AppConfig {
   registerRateLimitMax: number;
   loginRateLimitWindowMs: number;
   loginRateLimitMax: number;
+  reservationOnly: boolean;
   razorpayKeyId: string | null;
   razorpayKeySecret: string | null;
 }
@@ -143,6 +144,8 @@ export function loadAppConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     registerRateLimitMax,
     loginRateLimitWindowMs,
     loginRateLimitMax,
+    reservationOnly: process.env.NODE_ENV !== 'production' &&
+      (overrides.reservationOnly ?? process.env.RESERVATION_ONLY === 'true'),
     razorpayKeyId,
     razorpayKeySecret
   };

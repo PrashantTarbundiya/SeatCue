@@ -1,6 +1,10 @@
 import { ApiError, type ApiClient } from '../api/client.ts';
-import type { RazorpayVerifyResponse } from '../types/api.ts';
+import type { RazorpayConfigResponse, RazorpayVerifyResponse } from '../types/api.ts';
 import { formatInrFromMinor } from './money.ts';
+
+export function isReservationOnly(config: RazorpayConfigResponse | null): boolean {
+  return config?.reservationOnly === true && config.enabled === false && config.keyId === null;
+}
 
 export const RAZORPAY_CHECKOUT_SCRIPT_URL = 'https://checkout.razorpay.com/v1/checkout.js';
 

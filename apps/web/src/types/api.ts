@@ -126,6 +126,7 @@ export interface CancelBookingResponse {
 }
 
 export interface RazorpayConfigResponse {
+  reservationOnly?: boolean;
   enabled: boolean;
   keyId: string | null;
 }

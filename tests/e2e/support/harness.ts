@@ -106,17 +106,18 @@ export class ApiServerController {
 
     const testDbUrl = getTestDatabaseUrl();
     const jwt = getJwtConfigFromEnv();
-    const distEntry = path.join(REPO_ROOT, 'apps', 'api', 'dist', 'index.js');
     const srcEntry = path.join(REPO_ROOT, 'apps', 'api', 'src', 'index.ts');
     const tsxCli = path.join(REPO_ROOT, 'node_modules', 'tsx', 'dist', 'cli.mjs');
 
-    const args = fs.existsSync(distEntry)
-      ? [distEntry]
-      : [tsxCli, srcEntry];
+    // A previous build can be stale. Exercise the source in the current checkout.
+    const args = [tsxCli, srcEntry];
 
     const env: NodeJS.ProcessEnv = {
       ...process.env,
       DATABASE_URL: testDbUrl,
+      RESERVATION_ONLY: 'true',
+      RAZORPAY_KEY_ID: '',
+      RAZORPAY_KEY_SECRET: '',
       // Explicitly blank TEST_DATABASE_URL so resolveDatabaseUrl('dev') targets testDbUrl cleanly.
       TEST_DATABASE_URL: '',
       JWT_SECRET: jwt.jwtSecret,

@@ -43,6 +43,38 @@ test.describe('Attendee Discovery Filters, Conflicts, Expiry & Error States (U02
     return ((await res.json()) as { accessToken: string }).accessToken;
   }
 
+  test('reserves priced tickets without a payment provider and lists the buyer for admins', async ({ page, request }) => {
+    const token = await loginApi(request, adminEmail, adminPassword);
+    const created = await request.post(`${API_URL}/events`, {
+      headers: { Authorization: `Bearer ${token}` },
+      data: {
+        code: 'JAZZ-02', name: 'Coastal Jazz Quartet', venue: 'Harbour Hall',
+        category: 'concert', startsAt: new Date(Date.now() + 86400000).toISOString(),
+        ticketPriceMinor: 75000, capacity: 3
+      }
+    });
+    expect(created.status()).toBe(201);
+    const email = 'asha@seatcue.local';
+    const password = 'AshaSeatCue!2026';
+    await registerViaUi(page, email, password);
+    await loginViaUi(page, email, password);
+    await page.getByRole('button', { name: 'Book tickets' }).click();
+    await page.getByRole('button', { name: 'Add one ticket' }).click();
+    await expect(page.getByText(/no online payment will be taken/i)).toBeVisible();
+    await saveEvidenceScreenshot(page, '18-reservation.png');
+    await page.getByRole('button', { name: 'Confirm reservation' }).click();
+    await expect(page.getByText('Booking confirmed')).toBeVisible();
+    await page.getByRole('link', { name: 'View My Bookings' }).click();
+    await expect(page.locator('article')).toContainText('₹1,500.00');
+    await signOutViaUi(page);
+    await loginViaUi(page, adminEmail, adminPassword);
+    await expect(page.getByText('1 of 3 seats left')).toBeVisible();
+    await page.getByRole('link', { name: 'Ticket sales' }).click();
+    await expect(page.locator('article')).toContainText(email);
+    await expect(page.getByLabel('Sales summary')).toContainText('₹1,500.00');
+    await saveEvidenceScreenshot(page, '19-ticket-sales.png');
+  });
+
   test('filters by all 5 dimensions, literal wildcards, URL sync, reversed ranges and empty matches (U02)', async ({
     page,
     request

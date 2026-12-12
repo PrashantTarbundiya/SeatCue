@@ -10,6 +10,7 @@ import { copyTextToClipboard } from '../../lib/clipboard.ts';
 import { formatLocalDateTime, isEventUpcoming } from '../../lib/datetime.ts';
 import { computeTotalMinor, formatInrFromMinor } from '../../lib/money.ts';
 import {
+  isReservationOnly,
   isRazorpayUnconfiguredError,
   runRazorpayCheckout,
   type RazorpayCheckoutStep
@@ -29,7 +30,7 @@ interface BookingDialogReceipt {
   payment: RazorpayPaymentSummary | null;
 }
 
-type BookingPaymentStep = 'idle' | 'confirming_free' | RazorpayCheckoutStep;
+type BookingPaymentStep = 'idle' | 'confirming_booking' | RazorpayCheckoutStep;
 
 export interface BookingDialogProps {
   event: EventItem | null;
@@ -133,13 +134,11 @@ export function BookingDialog({
         }
         setRazorpayConfig(config);
       })
-      .catch((err: unknown) => {
+      .catch(() => {
         if (controller.signal.aborted || !isMountedRef.current || seq !== sessionSeqRef.current) {
           return;
         }
-        if (isRazorpayUnconfiguredError(err)) {
-          setRazorpayConfig({ enabled: false, keyId: null });
-        }
+        setRazorpayConfig({ enabled: false, keyId: null });
       });
 
     return () => {
@@ -188,7 +187,8 @@ export function BookingDialog({
   const hasStarted = event ? !isEventUpcoming(event.startsAt, nowMs) : false;
   const isSoldOut = event ? event.seatsAvailable <= 0 : false;
   const isPaidEvent = event ? event.ticketPriceMinor > 0 : false;
-  const isGatewayDisabled = isPaidEvent && razorpayConfig?.enabled === false;
+  const reservationOnly = isPaidEvent && isReservationOnly(razorpayConfig);
+  const isGatewayDisabled = isPaidEvent && !reservationOnly && razorpayConfig?.enabled === false;
   const isSubmitting = paymentStep !== 'idle';
   const cannotSubmit =
     isSubmitting ||
@@ -196,14 +196,16 @@ export function BookingDialog({
     isSoldOut ||
     closedByServer ||
     Boolean(unknownOutcome) ||
+    (isPaidEvent && !razorpayConfig) ||
     isGatewayDisabled;
 
   const formattedTotal =
     estimatedTotal && estimatedTotal.ok ? formatInrFromMinor(estimatedTotal.value) : null;
 
   const submitLabel = (() => {
+    if (reservationOnly) return isSubmitting ? 'Confirming…' : 'Confirm reservation';
     if (!isPaidEvent) {
-      return paymentStep === 'confirming_free' ? 'Confirming…' : 'Confirm booking';
+      return paymentStep === 'confirming_booking' ? 'Confirming…' : 'Confirm booking';
     }
     if (paymentStep === 'creating_order') return 'Preparing Razorpay order…';
     if (paymentStep === 'checkout_open') return 'Waiting for Razorpay…';
@@ -286,8 +288,8 @@ export function BookingDialog({
     const seq = sessionSeqRef.current;
     const isActive = () => isMountedRef.current && sessionSeqRef.current === seq;
 
-    if (!isPaidEvent) {
-      setPaymentStep('confirming_free');
+    if (!isPaidEvent || reservationOnly) {
+      setPaymentStep('confirming_booking');
       try {
         const response = await api.bookEvent(event.id, parsedQty.value);
         if (!isActive()) {
@@ -470,6 +472,10 @@ export function BookingDialog({
               </p>
             </div>
           </div>
+
+          {reservationOnly ? (
+            <p className="text-sm text-muted">Reservation only. No online payment will be taken.</p>
+          ) : null}
 
           {isGatewayDisabled ? (
             <FeedbackBanner variant="warning">

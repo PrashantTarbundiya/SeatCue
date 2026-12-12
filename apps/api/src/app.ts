@@ -46,6 +46,7 @@ export interface CreateAppOptions {
   clock?: ClockFn;
   logger?: AppLogger;
   testHooks?: TestHooks;
+  reservationOnly?: boolean;
   razorpayKeyId?: string | null;
   razorpayKeySecret?: string | null;
   razorpayClient?: RazorpayClient;
@@ -65,6 +66,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
     registerRateLimitMax: options.registerRateLimit?.limit,
     loginRateLimitWindowMs: options.loginRateLimit?.windowMs,
     loginRateLimitMax: options.loginRateLimit?.limit,
+    reservationOnly: options.reservationOnly,
     razorpayKeyId: options.razorpayKeyId,
     razorpayKeySecret: options.razorpayKeySecret
   });
@@ -192,6 +194,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
       pool,
       requireAuth,
       gateway: {
+        reservationOnly: config.reservationOnly,
         keyId: config.razorpayKeyId,
         keySecret: config.razorpayKeySecret
       },

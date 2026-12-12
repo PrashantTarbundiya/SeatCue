@@ -230,7 +230,7 @@ export function AdminBookingsPage() {
         <div>
           <h1 className={ui.title}>Ticket sales</h1>
           <p className={ui.intro}>
-            Find a buyer, check a booking reference or review revenue by event.
+            Find a buyer, check a booking reference or review booking totals by event.
           </p>
         </div>
 
@@ -299,7 +299,7 @@ export function AdminBookingsPage() {
                 [
                   ['Confirmed bookings', summary.confirmedBookings.toLocaleString('en-IN')],
                   ['Tickets sold', summary.confirmedTickets.toLocaleString('en-IN')],
-                  ['Confirmed revenue', formatInrFromMinor(summary.confirmedRevenueMinor)],
+                  ['Confirmed value', formatInrFromMinor(summary.confirmedRevenueMinor)],
                   ['Cancelled', summary.cancelledBookings.toLocaleString('en-IN')]
                 ] as const
               ).map(([label, amount]) => (
@@ -457,7 +457,7 @@ export function AdminBookingsPage() {
 
                       <div className="col-span-full flex flex-wrap items-center justify-between gap-3 bg-paper-2 px-4 py-3 sm:col-auto sm:flex-col sm:items-end sm:justify-center sm:border-l sm:border-dashed sm:border-rule sm:px-6">
                         <div className="text-left sm:text-right">
-                          <p className="text-xs text-muted">{booking.status === 'cancelled' ? 'Original total' : 'Total paid'}</p>
+                          <p className="text-xs text-muted">{booking.status === 'cancelled' ? 'Original total' : 'Booking total'}</p>
                           <p className="font-display text-2xl font-bold tracking-tight text-ink tabular-nums">
                             {formatInrFromMinor(booking.totalPriceMinor)}
                           </p>

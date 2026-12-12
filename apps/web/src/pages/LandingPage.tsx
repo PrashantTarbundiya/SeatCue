@@ -379,7 +379,7 @@ export function LandingPage() {
           <div className="min-w-0 border-t border-ink pt-4">
             <h3 className="font-display text-lg font-bold text-ink">Price snapshot lock</h3>
             <p className="mt-2 text-sm leading-relaxed text-ink-2">
-              Your receipt keeps the ticket price and total you paid in rupees, even if prices change.
+              Your receipt keeps your original ticket price and total in rupees, even if prices change.
             </p>
           </div>
           <div className="min-w-0 border-t border-ink pt-4">
@@ -420,7 +420,7 @@ export function LandingPage() {
               Reserve your seats
             </h3>
             <p className="text-sm leading-relaxed text-paper-3">
-              Choose how many tickets you need. For paid events, complete checkout with Razorpay.
+              Choose how many tickets you need. Review the total and confirm your reservation or pay with Razorpay when available.
             </p>
           </li>
           <li className="grid content-start gap-2 border-t border-dashed border-paper/30 pt-4">

@@ -27,11 +27,13 @@ import {
 } from './razorpayClient.js';
 
 export interface RazorpayGatewayConfig {
+  reservationOnly?: boolean;
   keyId: string | null;
   keySecret: string | null;
 }
 
 export interface RazorpayPublicConfigDto {
+  reservationOnly?: boolean;
   enabled: boolean;
   keyId: string | null;
 }
@@ -86,6 +88,10 @@ function assertRazorpayConfigured(config: RazorpayGatewayConfig): {
 export function getRazorpayPublicConfig(
   config: RazorpayGatewayConfig
 ): RazorpayPublicConfigDto {
+  // A partial gateway configuration or a gateway failure must never enable reservations.
+  if (config.reservationOnly && !config.keyId && !config.keySecret) {
+    return { enabled: false, keyId: null, reservationOnly: true };
+  }
   const enabled = Boolean(config.keyId && config.keySecret);
   return {
     enabled,
