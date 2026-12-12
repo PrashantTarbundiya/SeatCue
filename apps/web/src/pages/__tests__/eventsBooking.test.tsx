@@ -52,6 +52,18 @@ function renderEventsPage(options: { initialEntry?: string; fetchFn: typeof fetc
 }
 
 describe('Events discovery, filters, and booking flows (U02, U03, U04, U06, U12)', () => {
+  it('keeps an unfinished search when hiding filters to browse the programme', async () => {
+    const user = userEvent.setup();
+    renderEventsPage({ fetchFn: async () => Response.json({ events: [makeEvent()] }) });
+    expect(await screen.findByText('Midnight Quartet')).toBeVisible();
+    await user.type(screen.getByLabelText('Event name'), 'Quartet');
+    await user.click(screen.getByRole('button', { name: 'Hide filters' }));
+    expect(screen.getByLabelText('Event name')).not.toBeVisible();
+    expect(screen.getByRole('button', { name: 'Book tickets' })).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Show filters' }));
+    expect(screen.getByLabelText('Event name')).toHaveValue('Quartet');
+  });
+
   it('displays sold-out and started upcoming events with disabled Book button and readable reason (U04)', async () => {
     const soldOutEvent = makeEvent({
       id: '00000000-0000-4000-8000-000000000002',
