@@ -60,6 +60,20 @@ describe('My Bookings page and cancellation flow (U05, U12)', () => {
     vi.useRealTimers();
   });
 
+  it('finds a receipt by booking reference and combines search with status', async () => {
+    const user = userEvent.setup();
+    const bookings = [makeBooking(), makeBooking({ id: 'BQ-778', status: 'cancelled' })];
+    renderBookings(async () => Response.json({ bookings }));
+    const field = await screen.findByRole('searchbox', { name: 'Search bookings' });
+    await user.type(field, 'bq-77');
+    expect(screen.getAllByRole('article')).toHaveLength(1);
+    expect(screen.getByRole('article')).toHaveTextContent('BQ-778');
+    await user.click(screen.getByRole('button', { name: /Confirmed \(1\)/ }));
+    expect(screen.getByText('No matching bookings')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(screen.getByRole('article')).toHaveTextContent('b-1');
+  });
+
   it('displays confirmed, cancelled, and past bookings with saved totalPriceMinor and restricts Cancel to eligible entries (U05)', async () => {
     const confirmedUpcoming = makeBooking({ id: 'b-upcoming' });
     const cancelledBooking = makeBooking({

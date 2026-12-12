@@ -51,6 +51,23 @@ function renderAdminApp(
 }
 
 describe('Admin events catalogue, create, edit, add-seats and delete flows (U07, U08)', () => {
+  it('filters inventory by venue and sold-out status without changing totals', async () => {
+    const user = userEvent.setup();
+    const events = [
+      makeEvent(),
+      makeEvent({ id: 'full', name: 'Jazz Night', code: 'JN-2', venue: 'City Hall', seatsAvailable: 0 })
+    ];
+    renderAdminApp('/admin/events', async () => Response.json({ events }));
+    const field = await screen.findByRole('searchbox', { name: 'Search events' });
+    await user.type(field, 'harbour');
+    expect(screen.getByRole('article')).toHaveTextContent('MQ-01');
+    await user.click(screen.getByRole('button', { name: 'Sold out only' }));
+    expect(screen.getByText('No matching events')).toBeVisible();
+    await user.clear(field);
+    expect(screen.getByRole('article')).toHaveTextContent('JN-2');
+    expect(screen.getByLabelText('Inventory overview')).toHaveTextContent('14');
+  });
+
   it('loads edit form via GET /events on direct visit, omits capacity on PUT, and maps EVENT_START_LOCKED and EVENT_CODE_EXISTS while preserving form values (U07)', async () => {
     const user = userEvent.setup();
     const evt = makeEvent();

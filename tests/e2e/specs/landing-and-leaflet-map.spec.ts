@@ -229,6 +229,16 @@ test.describe('Landing Page, Leaflet Venue Map, Nearby-First Sorting & Admin Pin
     await page.getByRole('button', { name: 'Bengaluru', exact: true }).click();
     await expect(page.getByText('Sorted nearest to Bengaluru (12.9716, 77.5946)')).toBeVisible();
 
+    const venues = page.getByRole('region', { name: 'Mapped events' });
+    const goaPin = venues.getByRole('button', { name: /The Glass Lantern/ });
+    await goaPin.click();
+    await expect(goaPin).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.leaflet-popup')).toContainText('Royal Playhouse');
+    await venues.getByRole('button', { name: 'Show all pins' }).click();
+    await expect(goaPin).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('.leaflet-popup')).toHaveCount(0);
+    await saveEvidenceScreenshot(page, '13-events-map.png');
+
     const sortNearbyBtn = page.getByRole('button', { name: 'Sort nearby first' });
     await expect(sortNearbyBtn).toHaveAttribute('aria-pressed', 'true');
 
