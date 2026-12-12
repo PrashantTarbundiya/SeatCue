@@ -121,4 +121,66 @@ describe('validation utilities', () => {
     expect(getSafeReturnPath('/register')).toBe('/events');
     expect(getSafeReturnPath(undefined)).toBe('/events');
   });
+
+  it('validates optional paired coordinates and locationLabel on event form without adding empty keys', () => {
+    const base = {
+      code: 'GEO-01',
+      name: 'Coastal Jazz',
+      venue: 'Harbour Hall',
+      category: 'concert',
+      startsAtLocal: '2099-12-20T19:30',
+      ticketPriceInr: '750',
+      capacity: '20'
+    };
+    const now = Date.parse('2026-01-01T00:00:00Z');
+
+    const blankGeo = validateEventForm(
+      { ...base, latitude: '', longitude: '', locationLabel: '' },
+      'create',
+      now
+    );
+    expect(blankGeo.errors).toEqual({});
+    expect(blankGeo.parsed).not.toHaveProperty('latitude');
+    expect(blankGeo.parsed).not.toHaveProperty('longitude');
+    expect(blankGeo.parsed).not.toHaveProperty('locationLabel');
+
+    const unpairedGeo = validateEventForm(
+      { ...base, latitude: '18.922', longitude: '', locationLabel: 'Mumbai' },
+      'create',
+      now
+    );
+    expect(unpairedGeo.errors.longitude).toMatch(/both latitude and longitude/i);
+
+    const outOfRange = validateEventForm(
+      { ...base, latitude: '95', longitude: '181', locationLabel: 'Too Far' },
+      'create',
+      now
+    );
+    expect(outOfRange.errors.latitude).toMatch(/-90 and 90/i);
+    expect(outOfRange.errors.longitude).toMatch(/-180 and 180/i);
+
+    const validGeo = validateEventForm(
+      { ...base, latitude: '18.9220', longitude: '72.8347', locationLabel: ' Colaba, Mumbai ' },
+      'create',
+      now
+    );
+    expect(validGeo.errors).toEqual({});
+    expect(validGeo.parsed).toMatchObject({
+      latitude: 18.922,
+      longitude: 72.8347,
+      locationLabel: 'Colaba, Mumbai'
+    });
+
+    const clearedEdit = validateEventForm(
+      { ...base, latitude: '', longitude: '', locationLabel: '' },
+      'edit',
+      now,
+      undefined,
+      { hadCoordinates: true, hadLocationLabel: true }
+    );
+    expect(clearedEdit.errors).toEqual({});
+    expect(clearedEdit.parsed?.latitude).toBeNull();
+    expect(clearedEdit.parsed?.longitude).toBeNull();
+    expect(clearedEdit.parsed?.locationLabel).toBeNull();
+  });
 });

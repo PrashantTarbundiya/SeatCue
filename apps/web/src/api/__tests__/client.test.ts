@@ -167,4 +167,58 @@ describe('API client', () => {
     }).listEvents();
     expect(fetchMock.mock.calls[3]?.[0]).toBe('/api/events');
   });
+
+  it('calls GET /api/public/events without auth and appends lat/lng when provided', async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ events: [], userLocation: null }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' }
+        })
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            events: [
+              {
+                id: 'evt-1',
+                code: 'MQ-01',
+                name: 'Midnight Quartet',
+                venue: 'Harbour Hall',
+                category: 'concert',
+                startsAt: '2099-12-20T14:00:00.000Z',
+                ticketPriceMinor: 75000,
+                capacity: 10,
+                seatsAvailable: 5,
+                latitude: 18.922,
+                longitude: 72.8347,
+                locationLabel: 'Colaba Waterfront, Mumbai',
+                distanceKm: 0
+              }
+            ],
+            userLocation: { lat: 18.922, lng: 72.8347 }
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      );
+
+    const client = createApiClient({
+      baseUrl: 'http://localhost:4000/api',
+      fetchFn: fetchMock
+    });
+
+    const withoutLocation = await client.getPublicEvents();
+    expect(withoutLocation).toEqual({ events: [], userLocation: null });
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('http://localhost:4000/api/public/events');
+    const firstHeaders = new Headers(fetchMock.mock.calls[0]?.[1]?.headers);
+    expect(firstHeaders.has('Authorization')).toBe(false);
+
+    const withLocation = await client.getPublicEvents({ lat: 18.922, lng: 72.8347 });
+    expect(withLocation.userLocation).toEqual({ lat: 18.922, lng: 72.8347 });
+    expect(withLocation.events[0]?.distanceKm).toBe(0);
+    expect(fetchMock.mock.calls[1]?.[0]).toBe(
+      'http://localhost:4000/api/public/events?lat=18.922&lng=72.8347'
+    );
+  });
 });
