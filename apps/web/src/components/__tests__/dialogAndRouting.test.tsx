@@ -8,13 +8,23 @@ import type { User } from '../../types/api.ts';
 describe('App routing, 404, and accessible dialog keyboard/focus lifecycle (U10)', () => {
   const userObj: User = { id: 'u-1', email: 'asha@seatcue.local', role: 'user' };
 
-  it('redirects root / to /login when signed out and /events when signed in, and renders 404 on unknown routes', async () => {
+  it('renders LandingPage at root / and renders 404 on unknown routes', async () => {
+    const rootFetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(JSON.stringify({ events: [], userLocation: null }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      })
+    );
+
     render(
       <MemoryRouter initialEntries={['/']}>
-        <AppShell />
+        <AppShell fetchFn={rootFetchMock} />
       </MemoryRouter>
     );
-    expect(screen.getByRole('heading', { name: /sign in to seatcue/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /live seats/i })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(rootFetchMock).toHaveBeenCalledTimes(1);
+    });
 
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
       new Response(JSON.stringify({ events: [] }), {
