@@ -12,9 +12,12 @@ import {
   findBookingByIdForUpdate,
   findBookingEventIdForOwner,
   insertBooking,
+  listAdminBookings as fetchAdminBookings,
   listUserBookings,
   markBookingCancelled,
   restoreEventSeatsForCancellation,
+  type AdminBookingDto,
+  type AdminBookingsFilters,
   type BookingDto
 } from '../repositories/bookingRepository.js';
 import { findEventByIdForUpdate } from '../repositories/eventRepository.js';
@@ -93,6 +96,69 @@ export async function getMyBookings(
 ): Promise<{ bookings: BookingDto[] }> {
   const bookings = await listUserBookings(pool, userId);
   return { bookings };
+}
+
+export interface AdminBookingsSummaryDto {
+  totalBookings: number;
+  confirmedBookings: number;
+  cancelledBookings: number;
+  confirmedTickets: number;
+  confirmedRevenueMinor: number;
+}
+
+export interface AdminBookingsResult {
+  bookings: AdminBookingDto[];
+  summary: AdminBookingsSummaryDto;
+}
+
+function toSafeSummaryInt(total: bigint, fieldName: string): number {
+  if (total > BigInt(Number.MAX_SAFE_INTEGER)) {
+    throw new Error(
+      `Computed admin bookings summary "${fieldName}" (${total.toString()}) exceeds safe integer range.`
+    );
+  }
+  return Number(total);
+}
+
+/**
+ * Computes summary counts and confirmed totals from the returned booking set using BigInt arithmetic.
+ */
+export function computeAdminBookingsSummary(
+  bookings: readonly AdminBookingDto[]
+): AdminBookingsSummaryDto {
+  let confirmedBookings = 0;
+  let cancelledBookings = 0;
+  let confirmedTicketsBigInt = 0n;
+  let confirmedRevenueMinorBigInt = 0n;
+
+  for (const booking of bookings) {
+    if (booking.status === 'confirmed') {
+      confirmedBookings += 1;
+      confirmedTicketsBigInt += BigInt(booking.tickets);
+      confirmedRevenueMinorBigInt += BigInt(booking.totalPriceMinor);
+    } else {
+      cancelledBookings += 1;
+    }
+  }
+
+  return {
+    totalBookings: bookings.length,
+    confirmedBookings,
+    cancelledBookings,
+    confirmedTickets: toSafeSummaryInt(confirmedTicketsBigInt, 'confirmedTickets'),
+    confirmedRevenueMinor: toSafeSummaryInt(confirmedRevenueMinorBigInt, 'confirmedRevenueMinor')
+  };
+}
+
+export async function listAdminBookings(
+  pool: Pool,
+  filters: AdminBookingsFilters = {}
+): Promise<AdminBookingsResult> {
+  const bookings = await fetchAdminBookings(pool, filters);
+  return {
+    bookings,
+    summary: computeAdminBookingsSummary(bookings)
+  };
 }
 
 export async function cancelOwnBooking(

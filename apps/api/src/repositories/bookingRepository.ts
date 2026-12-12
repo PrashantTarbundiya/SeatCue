@@ -25,6 +25,15 @@ export interface BookingDto {
   event: BookingEventSummaryDto;
 }
 
+export interface AdminBookingDto extends BookingDto {
+  customerEmail: string;
+}
+
+export interface AdminBookingsFilters {
+  eventId?: string;
+  status?: BookingStatus;
+}
+
 interface BookingRow {
   id: string;
   user_id: string;
@@ -44,7 +53,21 @@ interface BookingWithEventRow extends BookingRow {
   event_starts_at: Date;
 }
 
+interface AdminBookingWithEventRow extends BookingWithEventRow {
+  customer_email: string;
+}
+
 type Queryable = Pool | PoolClient;
+
+function mapEventSummary(row: BookingWithEventRow): BookingEventSummaryDto {
+  return {
+    id: row.event_id,
+    code: row.event_code,
+    name: row.event_name,
+    venue: row.event_venue,
+    startsAt: row.event_starts_at.toISOString()
+  };
+}
 
 function mapBookingRow(
   row: BookingRow,
@@ -163,15 +186,55 @@ export async function listUserBookings(
     [userId]
   );
 
-  return result.rows.map((row) =>
-    mapBookingRow(row, {
-      id: row.event_id,
-      code: row.event_code,
-      name: row.event_name,
-      venue: row.event_venue,
-      startsAt: row.event_starts_at.toISOString()
-    })
+  return result.rows.map((row) => mapBookingRow(row, mapEventSummary(row)));
+}
+
+export async function listAdminBookings(
+  db: Queryable,
+  filters: AdminBookingsFilters = {}
+): Promise<AdminBookingDto[]> {
+  const conditions: string[] = [];
+  const params: unknown[] = [];
+
+  if (filters.eventId !== undefined) {
+    params.push(filters.eventId);
+    conditions.push(`b.event_id = $${params.length}`);
+  }
+  if (filters.status !== undefined) {
+    params.push(filters.status);
+    conditions.push(`b.status = $${params.length}`);
+  }
+
+  const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+
+  const result = await db.query<AdminBookingWithEventRow>(
+    `SELECT
+       b.id,
+       b.user_id,
+       u.email AS customer_email,
+       b.event_id,
+       b.tickets,
+       b.unit_price_minor,
+       b.total_price_minor,
+       b.booked_at,
+       b.status,
+       b.cancelled_at,
+       e.code AS event_code,
+       e.name AS event_name,
+       e.venue AS event_venue,
+       e.starts_at AS event_starts_at
+     FROM bookings b
+     JOIN users u ON u.id = b.user_id
+     JOIN events e ON e.id = b.event_id
+     ${whereClause}
+     ORDER BY b.booked_at DESC, b.id DESC`,
+    params
   );
+
+  return result.rows.map((row) => ({
+    ...mapBookingRow(row, mapEventSummary(row)),
+    customerEmail: row.customer_email
+  }));
 }
 
 export async function findBookingEventIdForOwner(

@@ -13,6 +13,7 @@ import {
   type AppLogger
 } from './middleware/errorHandler.js';
 import { createAuthRateLimiter } from './middleware/rateLimit.js';
+import { createAdminRouter } from './routes/adminRoutes.js';
 import { createAuthRouter } from './routes/authRoutes.js';
 import {
   createBookEventHandler,
@@ -163,6 +164,15 @@ export function createApp(options: CreateAppOptions = {}): Express {
       requireAuth,
       clock: options.clock,
       testHooks: options.testHooks
+    })
+  );
+
+  app.use(
+    '/api/admin',
+    createAdminRouter({
+      pool,
+      requireAuth,
+      requireAdmin
     })
   );
 

@@ -81,6 +81,13 @@ export interface EventSearchFilters {
   maxPriceMinor?: number;
 }
 
+export type AdminBookingStatusFilter = 'confirmed' | 'cancelled';
+
+export interface AdminBookingsQuery {
+  eventId?: string;
+  status?: AdminBookingStatusFilter;
+}
+
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL_REGEX = /^[^\s@]+@(?:[^\s@.]+\.)+[^\s@.]+$/;
 const OFFSET_ISO_REGEX =
@@ -709,5 +716,39 @@ export function validateEventSearchQuery(query: Record<string, unknown>): EventS
     startsBefore,
     minPriceMinor,
     maxPriceMinor
+  };
+}
+
+export function validateAdminBookingsQuery(
+  query: Record<string, unknown>
+): AdminBookingsQuery {
+  const fieldErrors: Record<string, string> = {};
+
+  const eventIdRaw = readOptionalQueryString(query.eventId, 'eventId', fieldErrors);
+  const statusRaw = readOptionalQueryString(query.status, 'status', fieldErrors);
+
+  let eventId: string | undefined;
+  if (eventIdRaw !== undefined) {
+    if (!isUuid(eventIdRaw)) {
+      fieldErrors.eventId = 'eventId must be a valid UUID.';
+    } else {
+      eventId = eventIdRaw.toLowerCase();
+    }
+  }
+
+  let status: AdminBookingStatusFilter | undefined;
+  if (statusRaw !== undefined) {
+    if (statusRaw !== 'confirmed' && statusRaw !== 'cancelled') {
+      fieldErrors.status = 'status must be either "confirmed" or "cancelled".';
+    } else {
+      status = statusRaw;
+    }
+  }
+
+  throwIfFieldErrors(fieldErrors, 'Invalid admin bookings query parameters.');
+
+  return {
+    ...(eventId !== undefined ? { eventId } : {}),
+    ...(status !== undefined ? { status } : {})
   };
 }
