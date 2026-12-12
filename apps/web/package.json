@@ -11,6 +11,7 @@
     "test:unit": "node -e \"const fs=require('fs'),path=require('path'),cp=require('child_process');const env={...process.env};let bin;try{const nm=path.resolve('../../node_modules');if(fs.lstatSync(nm).isSymbolicLink()){env.NODE_OPTIONS=[env.NODE_OPTIONS,'--preserve-symlinks','--preserve-symlinks-main'].filter(Boolean).join(' ');bin=path.join(nm,'vitest','vitest.mjs');}}catch{}bin=bin||require.resolve('vitest/vitest.mjs');const res=cp.spawnSync(process.execPath,[bin,'run','--passWithNoTests',...process.argv.slice(1)],{stdio:'inherit',env});process.exit(res.status??1);\""
   },
   "dependencies": {
+    "leaflet": "^1.9.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-router-dom": "^7.1.5"
@@ -21,6 +22,7 @@
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.2.0",
     "@testing-library/user-event": "^14.6.0",
+    "@types/leaflet": "^1.9.23",
     "@types/react": "^19.0.8",
     "@types/react-dom": "^19.0.3",
     "@vitejs/plugin-react": "^4.3.4",
