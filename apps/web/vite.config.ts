@@ -17,6 +17,14 @@ function createApiProxy() {
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  build: {
+    rollupOptions: {
+      output: {
+        // Cache the map library independently of changes to event and booking views.
+        manualChunks: { leaflet: ['leaflet'] }
+      }
+    }
+  },
   server: {
     host: true,
     port: 5173,
