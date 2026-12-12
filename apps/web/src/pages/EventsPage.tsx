@@ -20,6 +20,8 @@ import {
 import { validateFilterRange, type FilterRangeErrors } from '../lib/validation.ts';
 import type { BookEventResponse, EventItem } from '../types/api.ts';
 
+const EMPTY_EVENTS: EventItem[] = [];
+
 function readFiltersFromParams(searchParams: URLSearchParams): FilterValues {
   return {
     name: searchParams.get('name') ?? '',
@@ -236,11 +238,13 @@ export function EventsPage() {
 
   const handleRequestBrowserLocation = () => {
     setSortNearby(true);
+    setSelectedMapEventId(null);
     requestBrowserLocation();
   };
 
   const handleSelectCity = (city: CityPreset) => {
     setSortNearby(true);
+    setSelectedMapEventId(null);
     selectCityPreset(city);
     announce(`Selected ${city.name} for nearby sorting.`);
   };
@@ -335,14 +339,14 @@ export function EventsPage() {
         {showVenueMap ? (
           <div ref={mapRegionRef}>
             <EventLeafletMap
-              events={displayedEvents ?? []}
+              events={displayedEvents ?? EMPTY_EVENTS}
               userLocation={userLocation}
               selectedEventId={selectedMapEventId}
               focusNonce={mapFocusNonce}
               onSelectEvent={(evt) => setSelectedMapEventId(evt.id)}
               actionLabel="Book tickets"
               onActionEvent={(chosen) => setSelectedEvent(chosen)}
-              heightClassName="h-72 sm:h-80"
+              heightClassName="min-h-[400px] h-[420px] lg:h-[440px]"
               title="Upcoming events venue map"
             />
           </div>

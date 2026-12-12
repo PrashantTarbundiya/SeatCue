@@ -248,11 +248,12 @@ describe('EventLeafletMap component', () => {
       locationLabel: 'MG Road, Bengaluru',
       distanceKm: 845.2
     });
+    const events = [mumbaiEvt, bengaluruEvt];
 
     const { rerender } = render(
       <MemoryRouter>
         <EventLeafletMap
-          events={[mumbaiEvt, bengaluruEvt]}
+          events={events}
           selectedEventId={null}
           focusNonce={0}
         />
@@ -260,11 +261,11 @@ describe('EventLeafletMap component', () => {
     );
 
     expect(mockLeafletState.getLastMapOptions()).toEqual(
-      expect.objectContaining({ fadeAnimation: false })
+      expect.objectContaining({ fadeAnimation: false, zoomAnimation: false })
     );
 
     const canvas = screen.getByTestId('leaflet-map-canvas');
-    expect(canvas.className).toMatch(/min-h-\[288px\]/);
+    expect(canvas.className).toMatch(/min-h-\[400px\]/);
 
     const mumbaiMarker = mockLeafletState.markersByTitle.get('Midnight Quartet at Harbour Hall');
     const blrMarker = mockLeafletState.markersByTitle.get('Systems Craft Summit at Civic Auditorium');
@@ -274,8 +275,10 @@ describe('EventLeafletMap component', () => {
     expect(mumbaiMarker!.bindPopup).toHaveBeenCalledWith(
       expect.any(HTMLElement),
       expect.objectContaining({
-        maxWidth: 260,
-        autoPanPadding: [16, 16]
+        minWidth: 210,
+        maxWidth: 250,
+        autoPanPaddingTopLeft: [16, 16],
+        autoPanPaddingBottomRight: [16, 36]
       })
     );
 
@@ -288,7 +291,7 @@ describe('EventLeafletMap component', () => {
     rerender(
       <MemoryRouter>
         <EventLeafletMap
-          events={[mumbaiEvt, bengaluruEvt]}
+          events={events}
           selectedEventId={bengaluruEvt.id}
           focusNonce={1}
         />
@@ -319,7 +322,7 @@ describe('EventLeafletMap component', () => {
     rerender(
       <MemoryRouter>
         <EventLeafletMap
-          events={[mumbaiEvt, bengaluruEvt]}
+          events={events}
           selectedEventId={null}
           focusNonce={1}
         />

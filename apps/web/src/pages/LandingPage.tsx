@@ -9,9 +9,11 @@ import { LocationToolbar } from '../features/map/LocationToolbar.tsx';
 import { useNow } from '../hooks/useNow.ts';
 import { useUserLocation } from '../hooks/useUserLocation.ts';
 import { formatLocalDateTime, isEventUpcoming } from '../lib/datetime.ts';
-import { formatDistanceKm, hasCoordinates } from '../lib/geo.ts';
+import { formatDistanceKm, hasCoordinates, type CityPreset } from '../lib/geo.ts';
 import { formatInrFromMinor } from '../lib/money.ts';
 import type { EventItem } from '../types/api.ts';
+
+const EMPTY_EVENTS: EventItem[] = [];
 
 function formatCategoryLabel(category: string): string {
   return category.charAt(0).toUpperCase() + category.slice(1);
@@ -92,6 +94,23 @@ export function LandingPage() {
     };
   }, [fetchPublicCatalogue, refreshNonce]);
 
+  const handleRequestBrowserLocation = () => {
+    setSelectedEventId(null);
+    requestBrowserLocation();
+  };
+
+  const handleSelectCity = (city: CityPreset) => {
+    setSelectedEventId(null);
+    selectCityPreset(city);
+    announce(`Selected ${city.name} for nearby sorting.`);
+  };
+
+  const handleResetLocation = () => {
+    setSelectedEventId(null);
+    resetLocation();
+    announce('Cleared location filter.');
+  };
+
   const handleCheckOnMap = (evt: EventItem) => {
     setSelectedEventId(evt.id);
     setFocusNonce((n) => n + 1);
@@ -162,20 +181,20 @@ export function LandingPage() {
             locationLabel={locationLabel}
             isLocating={isLocating}
             locationError={locationError}
-            onRequestBrowserLocation={requestBrowserLocation}
-            onSelectCity={selectCityPreset}
-            onReset={resetLocation}
+            onRequestBrowserLocation={handleRequestBrowserLocation}
+            onSelectCity={handleSelectCity}
+            onReset={handleResetLocation}
           />
 
           <EventLeafletMap
-            events={events ?? []}
+            events={events ?? EMPTY_EVENTS}
             userLocation={userLocation}
             selectedEventId={selectedEventId}
             focusNonce={focusNonce}
             onSelectEvent={(evt) => setSelectedEventId(evt.id)}
             actionLabel={isAuthenticated ? 'Book on Events' : 'Sign in to book'}
             actionHrefForEvent={() => (isAuthenticated ? '/events' : '/login')}
-            heightClassName="h-64 sm:h-72 lg:h-[340px]"
+            heightClassName="min-h-[400px] h-[420px] lg:h-[440px]"
             title="Upcoming event venue map"
           />
         </div>

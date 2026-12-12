@@ -14,6 +14,12 @@ const FOCUSED_ZOOM = 13;
 const OSM_TILE_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
 const OSM_ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+const POPUP_OPTIONS: L.PopupOptions = {
+  minWidth: 210,
+  maxWidth: 250,
+  autoPanPaddingTopLeft: [16, 16],
+  autoPanPaddingBottomRight: [16, 36]
+};
 
 export interface EventLeafletMapProps {
   events?: readonly EventItem[];
@@ -31,20 +37,13 @@ export interface EventLeafletMapProps {
   title?: string;
 }
 
-function prefersReducedMotion(): boolean {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-    return false;
-  }
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
-
 function createVenueIcon(isSelected: boolean): L.DivIcon {
   return L.divIcon({
     className: isSelected ? 'sc-map-pin sc-map-pin-selected' : 'sc-map-pin',
     html: '<svg viewBox="0 0 24 32" width="28" height="36" aria-hidden="true"><path d="M12 1C6.48 1 2 5.48 2 11c0 7.5 10 19.5 10 19.5S22 18.5 22 11c0-5.52-4.48-10-10-10Z" fill="currentColor" stroke="var(--color-paper)" stroke-width="2"/><circle cx="12" cy="11" r="3.5" fill="var(--color-paper)"/></svg>',
     iconSize: [28, 36],
     iconAnchor: [14, 35],
-    popupAnchor: [0, -32]
+    popupAnchor: [0, -18]
   });
 }
 
@@ -135,7 +134,7 @@ export function EventLeafletMap({
   actionLabel,
   onActionEvent,
   actionHrefForEvent,
-  heightClassName = 'h-72 sm:h-80',
+  heightClassName = 'min-h-[400px] h-[400px] lg:h-[440px]',
   title = 'Event venue map'
 }: EventLeafletMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -161,6 +160,11 @@ export function EventLeafletMap({
     [events]
   );
 
+  const selectedEventIdRef = useRef(selectedEventId);
+  selectedEventIdRef.current = selectedEventId;
+  const pinnedEventsRef = useRef(pinnedEvents);
+  pinnedEventsRef.current = pinnedEvents;
+
   const selectedEvent = useMemo(
     () => (selectedEventId ? events.find((evt) => evt.id === selectedEventId) ?? null : null),
     [events, selectedEventId]
@@ -176,7 +180,9 @@ export function EventLeafletMap({
     try {
       map = L.map(host, {
         zoomControl: true,
-        scrollWheelZoom: false
+        scrollWheelZoom: false,
+        fadeAnimation: false,
+        zoomAnimation: false
       });
       map.setView(DEFAULT_CENTER, DEFAULT_ZOOM, { animate: false });
       L.tileLayer(OSM_TILE_URL, {
@@ -224,9 +230,10 @@ export function EventLeafletMap({
       return;
     }
 
-    const animate = !prefersReducedMotion();
-
     try {
+      if (typeof map.closePopup === 'function') {
+        map.closePopup();
+      }
       group.clearLayers();
       markerMapRef.current.clear();
 
@@ -250,7 +257,7 @@ export function EventLeafletMap({
         const userPopup = document.createElement('p');
         userPopup.className = 'sc-map-popup-title';
         userPopup.textContent = `Search center (${formatCoordinatePair(userLocation.lat, userLocation.lng)})`;
-        userMarker.bindPopup(userPopup);
+        userMarker.bindPopup(userPopup, POPUP_OPTIONS);
       }
 
       if (mode === 'picker' && pickedLocation) {
@@ -266,7 +273,7 @@ export function EventLeafletMap({
         boundsPoints.push(coords);
 
         const marker = L.marker(coords, {
-          icon: createVenueIcon(evt.id === selectedEventId),
+          icon: createVenueIcon(evt.id === selectedEventIdRef.current),
           title: `${evt.name} at ${evt.venue}`,
           alt: `${evt.name} venue pin`
         }).addTo(group);
@@ -277,7 +284,7 @@ export function EventLeafletMap({
           onActionEventRef.current ? (chosen) => onActionEventRef.current?.(chosen) : undefined,
           actionHrefForEventRef.current ? actionHrefForEventRef.current(evt) : undefined
         );
-        marker.bindPopup(popupEl);
+        marker.bindPopup(popupEl, POPUP_OPTIONS);
         marker.on('click', () => {
           onSelectEventRef.current?.(evt);
         });
@@ -285,15 +292,15 @@ export function EventLeafletMap({
       }
 
       if (mode === 'picker' && pickedLocation) {
-        map.setView([pickedLocation.lat, pickedLocation.lng], FOCUSED_ZOOM, { animate });
-      } else if (!selectedEventId) {
+        map.setView([pickedLocation.lat, pickedLocation.lng], FOCUSED_ZOOM, { animate: false });
+      } else if (!selectedEventIdRef.current) {
         if (boundsPoints.length === 1) {
-          map.setView(boundsPoints[0]!, FOCUSED_ZOOM, { animate });
+          map.setView(boundsPoints[0]!, FOCUSED_ZOOM, { animate: false });
         } else if (boundsPoints.length > 1) {
           map.fitBounds(L.latLngBounds(boundsPoints), {
             padding: [36, 36],
             maxZoom: FOCUSED_ZOOM,
-            animate
+            animate: false
           });
         } else {
           map.setView(DEFAULT_CENTER, DEFAULT_ZOOM, { animate: false });
@@ -302,7 +309,21 @@ export function EventLeafletMap({
     } catch {
       // Gracefully handle partial DOM environments such as jsdom.
     }
-  }, [actionLabel, mode, pickedLocation, pinnedEvents, selectedEventId, userLocation]);
+  }, [actionLabel, mode, pickedLocation, pinnedEvents, userLocation]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    try {
+      markerMapRef.current.forEach((marker, eventId) => {
+        marker.setIcon(createVenueIcon(eventId === selectedEventId));
+      });
+      if (!selectedEventId && map && typeof map.closePopup === 'function') {
+        map.closePopup();
+      }
+    } catch {
+      // Ignore partial DOM failures in jsdom.
+    }
+  }, [selectedEventId]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -310,22 +331,24 @@ export function EventLeafletMap({
       return;
     }
 
-    const target = pinnedEvents.find((evt) => evt.id === selectedEventId);
+    const target = pinnedEventsRef.current.find((evt) => evt.id === selectedEventId);
     if (!target) {
       return;
     }
 
-    const animate = !prefersReducedMotion();
     try {
+      if (typeof map.invalidateSize === 'function') {
+        map.invalidateSize({ animate: false, pan: false });
+      }
       const currentZoom = typeof map.getZoom === 'function' ? map.getZoom() : DEFAULT_ZOOM;
       const targetZoom = Math.max(currentZoom, FOCUSED_ZOOM);
-      map.setView([target.latitude, target.longitude], targetZoom, { animate });
+      map.setView([target.latitude, target.longitude], targetZoom, { animate: false });
       const marker = markerMapRef.current.get(target.id);
       marker?.openPopup();
     } catch {
       // Ignore layout failures in non-browser DOMs.
     }
-  }, [focusNonce, pinnedEvents, selectedEventId]);
+  }, [focusNonce, selectedEventId]);
 
   const selectedHasCoords = selectedEvent ? hasCoordinates(selectedEvent) : false;
 
@@ -336,7 +359,7 @@ export function EventLeafletMap({
         role="region"
         aria-label={title}
         data-testid="leaflet-map-canvas"
-        className={`w-full min-w-0 bg-paper-2 ${heightClassName}`}
+        className={`w-full min-w-0 bg-paper-2 ${mode === 'view' ? 'min-h-[400px] ' : ''}${heightClassName}`}
       />
 
       <div
