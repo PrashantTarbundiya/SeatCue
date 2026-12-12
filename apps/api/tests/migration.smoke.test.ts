@@ -63,10 +63,12 @@ describe('M0 PostgreSQL migrations and admin seed (P02)', () => {
   it('migrates an empty test database with required tables, columns, constraints, FKs and indexes', async () => {
     const firstRun = await runMigrations({ target: 'test' });
     expect(firstRun.applied).toContain('001_init.sql');
+    expect(firstRun.applied).toContain('002_event_coordinates.sql');
 
     const secondRun = await runMigrations({ target: 'test' });
     expect(secondRun.applied).toEqual([]);
     expect(secondRun.skipped).toContain('001_init.sql');
+    expect(secondRun.skipped).toContain('002_event_coordinates.sql');
 
     const tablesResult = await client.query<{ tablename: string }>(
       `SELECT tablename
@@ -117,7 +119,10 @@ describe('M0 PostgreSQL migrations and admin seed (P02)', () => {
       ['starts_at', 'NO'],
       ['ticket_price_minor', 'NO'],
       ['capacity', 'NO'],
-      ['seats_available', 'NO']
+      ['seats_available', 'NO'],
+      ['latitude', 'YES'],
+      ['longitude', 'YES'],
+      ['location_label', 'YES']
     ]);
 
     expect(Array.from(columnsByTable.get('bookings')?.entries() ?? [])).toEqual([
@@ -239,6 +244,48 @@ describe('M0 PostgreSQL migrations and admin seed (P02)', () => {
          VALUES ('BAD-SEATS', 'Bad Seats', 'Hall', 'concert', now() + interval '1 day', 0, 2, 3)`
       )
     ).rejects.toMatchObject({ code: '23514' });
+
+    await expect(
+      client.query(
+        `INSERT INTO events (code, name, venue, category, starts_at, ticket_price_minor, capacity, seats_available, latitude)
+         VALUES ('BAD-LAT-ONLY', 'Bad Lat Only', 'Hall', 'concert', now() + interval '1 day', 0, 2, 2, 18.922)`
+      )
+    ).rejects.toMatchObject({ code: '23514', constraint: 'events_coordinates_pair_check' });
+
+    await expect(
+      client.query(
+        `INSERT INTO events (code, name, venue, category, starts_at, ticket_price_minor, capacity, seats_available, longitude)
+         VALUES ('BAD-LNG-ONLY', 'Bad Lng Only', 'Hall', 'concert', now() + interval '1 day', 0, 2, 2, 72.8347)`
+      )
+    ).rejects.toMatchObject({ code: '23514', constraint: 'events_coordinates_pair_check' });
+
+    await expect(
+      client.query(
+        `INSERT INTO events (code, name, venue, category, starts_at, ticket_price_minor, capacity, seats_available, latitude, longitude)
+         VALUES ('BAD-LAT-RANGE', 'Bad Lat Range', 'Hall', 'concert', now() + interval '1 day', 0, 2, 2, 90.001, 72.8347)`
+      )
+    ).rejects.toMatchObject({ code: '23514', constraint: 'events_coordinates_pair_check' });
+
+    await expect(
+      client.query(
+        `INSERT INTO events (code, name, venue, category, starts_at, ticket_price_minor, capacity, seats_available, latitude, longitude)
+         VALUES ('BAD-LNG-RANGE', 'Bad Lng Range', 'Hall', 'concert', now() + interval '1 day', 0, 2, 2, 18.922, -180.001)`
+      )
+    ).rejects.toMatchObject({ code: '23514', constraint: 'events_coordinates_pair_check' });
+
+    await expect(
+      client.query(
+        `INSERT INTO events (code, name, venue, category, starts_at, ticket_price_minor, capacity, seats_available, location_label)
+         VALUES ('BAD-LABEL', 'Blank Label', 'Hall', 'concert', now() + interval '1 day', 0, 2, 2, '   ')`
+      )
+    ).rejects.toMatchObject({ code: '23514', constraint: 'events_location_label_nonblank' });
+
+    const pinnedRes = await client.query<{ id: string }>(
+      `INSERT INTO events (code, name, venue, category, starts_at, ticket_price_minor, capacity, seats_available, latitude, longitude, location_label)
+       VALUES ('PINNED-1', 'Pinned Show', 'Hall', 'concert', now() + interval '1 day', 0, 2, 2, 18.9220, 72.8347, 'Colaba Waterfront, Mumbai')
+       RETURNING id`
+    );
+    expect(pinnedRes.rows[0]?.id).toBeTruthy();
 
     await expect(
       client.query(
