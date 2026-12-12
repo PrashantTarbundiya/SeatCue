@@ -18,6 +18,9 @@ export interface EventDto {
   ticketPriceMinor: number;
   capacity: number;
   seatsAvailable: number;
+  latitude?: number;
+  longitude?: number;
+  locationLabel?: string;
 }
 
 export interface LockedEventRecord {
@@ -37,6 +40,9 @@ interface EventDbRow {
   ticket_price_minor: string | number;
   capacity: number;
   seats_available: number;
+  latitude: number | string | null;
+  longitude: number | string | null;
+  location_label: string | null;
 }
 
 const EVENT_SELECT_COLUMNS = `
@@ -48,24 +54,50 @@ const EVENT_SELECT_COLUMNS = `
   starts_at,
   ticket_price_minor,
   capacity,
-  seats_available
+  seats_available,
+  latitude,
+  longitude,
+  location_label
 `;
+
+function toOptionalFiniteNumber(value: number | string | null): number | undefined {
+  if (value === null || value === undefined) {
+    return undefined;
+  }
+  const num = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(num)) {
+    return undefined;
+  }
+  return num === 0 ? 0 : num;
+}
 
 function mapEventRow(row: EventDbRow): LockedEventRecord {
   const startsAtDate = new Date(row.starts_at.getTime());
+  const dto: EventDto = {
+    id: row.id,
+    code: row.code,
+    name: row.name,
+    venue: row.venue,
+    category: row.category,
+    startsAt: startsAtDate.toISOString(),
+    ticketPriceMinor: parseSafeDbInt(row.ticket_price_minor, 'ticket_price_minor'),
+    capacity: row.capacity,
+    seatsAvailable: row.seats_available
+  };
+
+  const latitude = toOptionalFiniteNumber(row.latitude);
+  const longitude = toOptionalFiniteNumber(row.longitude);
+  if (latitude !== undefined && longitude !== undefined) {
+    dto.latitude = latitude;
+    dto.longitude = longitude;
+  }
+  if (row.location_label !== null) {
+    dto.locationLabel = row.location_label;
+  }
+
   return {
     startsAtDate,
-    dto: {
-      id: row.id,
-      code: row.code,
-      name: row.name,
-      venue: row.venue,
-      category: row.category,
-      startsAt: startsAtDate.toISOString(),
-      ticketPriceMinor: parseSafeDbInt(row.ticket_price_minor, 'ticket_price_minor'),
-      capacity: row.capacity,
-      seatsAvailable: row.seats_available
-    }
+    dto
   };
 }
 
@@ -94,9 +126,12 @@ export async function insertEvent(
          starts_at,
          ticket_price_minor,
          capacity,
-         seats_available
+         seats_available,
+         latitude,
+         longitude,
+         location_label
        )
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $7, $8, $9, $10)
        RETURNING ${EVENT_SELECT_COLUMNS}`,
       [
         input.code,
@@ -105,7 +140,10 @@ export async function insertEvent(
         input.category,
         input.startsAt,
         input.ticketPriceMinor,
-        input.capacity
+        input.capacity,
+        input.latitude ?? null,
+        input.longitude ?? null,
+        input.locationLabel ?? null
       ]
     );
     const row = result.rows[0];
@@ -155,6 +193,9 @@ export async function updateEvent(
   input: UpdateEventInput
 ): Promise<EventDto> {
   try {
+    const hasCoordinatesUpdate =
+      input.latitude !== undefined && input.longitude !== undefined;
+    const hasLocationLabelUpdate = input.locationLabel !== undefined;
     const result = await client.query<EventDbRow>(
       `UPDATE events
        SET code = $2,
@@ -162,7 +203,10 @@ export async function updateEvent(
            venue = $4,
            category = $5,
            starts_at = $6,
-           ticket_price_minor = $7
+           ticket_price_minor = $7,
+           latitude = CASE WHEN $8 THEN $9::double precision ELSE latitude END,
+           longitude = CASE WHEN $8 THEN $10::double precision ELSE longitude END,
+           location_label = CASE WHEN $11 THEN $12::text ELSE location_label END
        WHERE id = $1
        RETURNING ${EVENT_SELECT_COLUMNS}`,
       [
@@ -172,7 +216,12 @@ export async function updateEvent(
         input.venue,
         input.category,
         input.startsAt,
-        input.ticketPriceMinor
+        input.ticketPriceMinor,
+        hasCoordinatesUpdate,
+        input.latitude ?? null,
+        input.longitude ?? null,
+        hasLocationLabelUpdate,
+        input.locationLabel ?? null
       ]
     );
     const row = result.rows[0];

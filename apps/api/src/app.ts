@@ -19,6 +19,7 @@ import {
   createBookingRouter
 } from './routes/bookingRoutes.js';
 import { createEventRouter } from './routes/eventRoutes.js';
+import { createPublicEventRouter } from './routes/publicEventRoutes.js';
 
 export type { AppLogger, TestHooks };
 
@@ -130,6 +131,14 @@ export function createApp(options: CreateAppOptions = {}): Express {
     jwtIssuer: config.jwtIssuer,
     jwtAudience: config.jwtAudience
   });
+
+  app.use(
+    '/api/public/events',
+    createPublicEventRouter({
+      pool,
+      clock: options.clock
+    })
+  );
 
   app.use(
     '/api/events',

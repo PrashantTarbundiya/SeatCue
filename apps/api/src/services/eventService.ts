@@ -2,6 +2,7 @@ import type { Pool } from 'pg';
 import { sampleDbClock, type ClockFn } from '../db/clock.js';
 import { withTransaction } from '../db/pool.js';
 import { AppError, validationError } from '../domain/errors.js';
+import { computeHaversineDistanceKm } from '../domain/geo.js';
 import type { TestHooks } from '../domain/testHooks.js';
 import {
   PG_INT_MAX,
@@ -9,6 +10,7 @@ import {
   type AddSeatsInput,
   type CreateEventInput,
   type EventSearchFilters,
+  type GeoCoordinates,
   type UpdateEventInput
 } from '../domain/validation.js';
 import {
@@ -52,6 +54,60 @@ export async function listUpcomingCatalogue(
   const sampledNow = await sampleDbClock(pool, clock);
   const events = await searchUpcomingEvents(pool, sampledNow, {});
   return { events };
+}
+
+export interface PublicEventDto extends EventDto {
+  distanceKm?: number;
+}
+
+export async function listPublicUpcomingEvents(
+  pool: Pool,
+  userLocation: GeoCoordinates | null,
+  clock?: ClockFn
+): Promise<{ events: PublicEventDto[]; userLocation: GeoCoordinates | null }> {
+  const sampledNow = await sampleDbClock(pool, clock);
+  const upcoming = await searchUpcomingEvents(pool, sampledNow, {});
+
+  if (!userLocation) {
+    return {
+      events: upcoming,
+      userLocation: null
+    };
+  }
+
+  const withDistances: PublicEventDto[] = upcoming.map((event) => {
+    if (event.latitude !== undefined && event.longitude !== undefined) {
+      return {
+        ...event,
+        distanceKm: computeHaversineDistanceKm(userLocation, {
+          lat: event.latitude,
+          lng: event.longitude
+        })
+      };
+    }
+    return { ...event };
+  });
+
+  withDistances.sort((a, b) => {
+    const aPinned = a.distanceKm !== undefined;
+    const bPinned = b.distanceKm !== undefined;
+    if (aPinned !== bPinned) {
+      return aPinned ? -1 : 1;
+    }
+    if (aPinned && bPinned && a.distanceKm !== b.distanceKm) {
+      return a.distanceKm! - b.distanceKm!;
+    }
+    const startDiff = Date.parse(a.startsAt) - Date.parse(b.startsAt);
+    if (startDiff !== 0) {
+      return startDiff;
+    }
+    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  });
+
+  return {
+    events: withDistances,
+    userLocation
+  };
 }
 
 export async function searchUpcomingCatalogue(

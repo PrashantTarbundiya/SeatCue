@@ -166,14 +166,12 @@ describe('Geo coordinates, locationLabel and public query validation', () => {
       )
     ).toBe(0);
 
-    // Mumbai (Colaba) -> Bengaluru (MG Road): ~842 km
+    // Mumbai (Colaba) -> Bengaluru (MG Road): 834.55 km great-circle distance
     const mumbaiToBengaluru = computeHaversineDistanceKm(
       { lat: 18.922, lng: 72.8347 },
       { lat: 12.9716, lng: 77.5946 }
     );
-    expect(mumbaiToBengaluru).toBeGreaterThan(835);
-    expect(mumbaiToBengaluru).toBeLessThan(850);
-    expect(Number(mumbaiToBengaluru.toFixed(2))).toBe(mumbaiToBengaluru);
+    expect(mumbaiToBengaluru).toBe(834.55);
 
     // Antipodal points should never produce NaN
     const antipodes = computeHaversineDistanceKm(

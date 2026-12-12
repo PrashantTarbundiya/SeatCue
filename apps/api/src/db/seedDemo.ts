@@ -12,6 +12,9 @@ export interface DemoEventTemplate {
   offsetDays: number;
   ticketPriceMinor: number;
   capacity: number;
+  latitude: number;
+  longitude: number;
+  locationLabel: string;
 }
 
 export interface SeedDemoOptions {
@@ -33,7 +36,10 @@ export const DEMO_EVENT_TEMPLATES: readonly DemoEventTemplate[] = [
     category: 'concert',
     offsetDays: 1,
     ticketPriceMinor: 75000,
-    capacity: 3
+    capacity: 3,
+    latitude: 18.922,
+    longitude: 72.8347,
+    locationLabel: 'Colaba Waterfront, Mumbai'
   },
   {
     code: 'DEMO-CONF-01',
@@ -42,7 +48,10 @@ export const DEMO_EVENT_TEMPLATES: readonly DemoEventTemplate[] = [
     category: 'conference',
     offsetDays: 3,
     ticketPriceMinor: 250000,
-    capacity: 120
+    capacity: 120,
+    latitude: 12.9716,
+    longitude: 77.5946,
+    locationLabel: 'MG Road, Bengaluru'
   },
   {
     code: 'DEMO-SPRT-01',
@@ -51,7 +60,10 @@ export const DEMO_EVENT_TEMPLATES: readonly DemoEventTemplate[] = [
     category: 'sports',
     offsetDays: 5,
     ticketPriceMinor: 120000,
-    capacity: 80
+    capacity: 80,
+    latitude: 28.6129,
+    longitude: 77.2295,
+    locationLabel: 'India Gate Precinct, New Delhi'
   },
   {
     code: 'DEMO-THTR-01',
@@ -60,7 +72,10 @@ export const DEMO_EVENT_TEMPLATES: readonly DemoEventTemplate[] = [
     category: 'theatre',
     offsetDays: 7,
     ticketPriceMinor: 95000,
-    capacity: 45
+    capacity: 45,
+    latitude: 15.4989,
+    longitude: 73.8165,
+    locationLabel: 'Campal, Panaji, Goa'
   },
   {
     code: 'DEMO-FREE-01',
@@ -69,7 +84,10 @@ export const DEMO_EVENT_TEMPLATES: readonly DemoEventTemplate[] = [
     category: 'other',
     offsetDays: 10,
     ticketPriceMinor: 0,
-    capacity: 60
+    capacity: 60,
+    latitude: 13.0545,
+    longitude: 80.2584,
+    locationLabel: 'Alwarpet, Chennai'
   },
   {
     code: 'DEMO-SOLD-01',
@@ -78,7 +96,10 @@ export const DEMO_EVENT_TEMPLATES: readonly DemoEventTemplate[] = [
     category: 'concert',
     offsetDays: 12,
     ticketPriceMinor: 180000,
-    capacity: 0
+    capacity: 0,
+    latitude: 22.5448,
+    longitude: 88.3426,
+    locationLabel: 'Maidan, Kolkata'
   }
 ];
 
@@ -98,8 +119,9 @@ function buildFutureStartAt(baseNow: Date, offsetDays: number): Date {
 }
 
 /**
- * Idempotently inserts upcoming showcase events into `events` using
- * `ON CONFLICT (code) DO NOTHING`, without seeding any user accounts.
+ * Idempotently inserts upcoming showcase events into `events` and backfills
+ * null coordinates on existing `DEMO-*` rows via `ON CONFLICT (code) DO UPDATE`
+ * without modifying already-populated events or seeding user accounts.
  */
 export async function seedDemoEvents(
   pool: Pool,
@@ -114,20 +136,38 @@ export async function seedDemoEvents(
 
     for (const template of DEMO_EVENT_TEMPLATES) {
       const startsAt = buildFutureStartAt(baseNow, template.offsetDays);
-      const res = await client.query<{ code: string }>(
-        `INSERT INTO events (
-           code,
-           name,
-           venue,
-           category,
-           starts_at,
-           ticket_price_minor,
-           capacity,
-           seats_available
+      const res = await client.query<{ code: string; was_inserted: boolean }>(
+        `WITH existing AS (
+           SELECT 1
+           FROM events
+           WHERE code = $1
+         ),
+         upserted AS (
+           INSERT INTO events (
+             code,
+             name,
+             venue,
+             category,
+             starts_at,
+             ticket_price_minor,
+             capacity,
+             seats_available,
+             latitude,
+             longitude,
+             location_label
+           )
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $7, $8, $9, $10)
+           ON CONFLICT (code) DO UPDATE
+             SET latitude = EXCLUDED.latitude,
+                 longitude = EXCLUDED.longitude,
+                 location_label = COALESCE(events.location_label, EXCLUDED.location_label)
+             WHERE events.latitude IS NULL
+           RETURNING code
          )
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
-         ON CONFLICT (code) DO NOTHING
-         RETURNING code`,
+         SELECT
+           upserted.code,
+           NOT EXISTS (SELECT 1 FROM existing) AS was_inserted
+         FROM upserted`,
         [
           template.code,
           template.name,
@@ -135,13 +175,16 @@ export async function seedDemoEvents(
           template.category,
           startsAt,
           template.ticketPriceMinor,
-          template.capacity
+          template.capacity,
+          template.latitude,
+          template.longitude,
+          template.locationLabel
         ]
       );
 
-      const insertedRow = res.rows[0];
-      if (insertedRow) {
-        insertedCodes.push(insertedRow.code);
+      const row = res.rows[0];
+      if (row?.was_inserted) {
+        insertedCodes.push(row.code);
       } else {
         skipped += 1;
       }

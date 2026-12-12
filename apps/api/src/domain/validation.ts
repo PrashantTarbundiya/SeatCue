@@ -6,6 +6,7 @@ export const PASSWORD_MAX_LENGTH = 128;
 export const EVENT_CODE_MAX_LENGTH = 32;
 export const EVENT_NAME_MAX_LENGTH = 120;
 export const EVENT_VENUE_MAX_LENGTH = 160;
+export const EVENT_LOCATION_LABEL_MAX_LENGTH = 160;
 export const EVENT_CATEGORIES = [
   'concert',
   'conference',
@@ -28,6 +29,11 @@ export interface LoginInput {
   password: string;
 }
 
+export interface GeoCoordinates {
+  lat: number;
+  lng: number;
+}
+
 export interface CreateEventInput {
   code: string;
   name: string;
@@ -36,6 +42,9 @@ export interface CreateEventInput {
   startsAt: Date;
   ticketPriceMinor: number;
   capacity: number;
+  latitude?: number | null;
+  longitude?: number | null;
+  locationLabel?: string | null;
 }
 
 export interface UpdateEventInput {
@@ -45,6 +54,13 @@ export interface UpdateEventInput {
   category: EventCategory;
   startsAt: Date;
   ticketPriceMinor: number;
+  latitude?: number | null;
+  longitude?: number | null;
+  locationLabel?: string | null;
+}
+
+export interface PublicEventsQuery {
+  userLocation: GeoCoordinates | null;
 }
 
 export interface BookEventInput {
@@ -70,6 +86,7 @@ const EMAIL_REGEX = /^[^\s@]+@(?:[^\s@.]+\.)+[^\s@.]+$/;
 const OFFSET_ISO_REGEX =
   /^(\d{4})-(\d{2})-(\d{2})[Tt](\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?([Zz]|([+-])(\d{2}):(\d{2}))$/;
 const CATEGORY_SET = new Set<string>(EVENT_CATEGORIES);
+const DECIMAL_NUMBER_REGEX = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
 
 export function isUuid(value: unknown): value is string {
   return typeof value === 'string' && UUID_REGEX.test(value);
@@ -385,6 +402,85 @@ function validateCommonEventFields(
   return { code, name, venue, category, startsAt, ticketPriceMinor };
 }
 
+function parseFiniteCoordinate(
+  raw: unknown,
+  field: string,
+  min: number,
+  max: number,
+  fieldErrors: Record<string, string>
+): number | undefined {
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) {
+    fieldErrors[field] = `${field} must be a finite number.`;
+    return undefined;
+  }
+  if (raw < min || raw > max) {
+    fieldErrors[field] = `${field} must be between ${min} and ${max}.`;
+    return undefined;
+  }
+  return raw === 0 ? 0 : raw;
+}
+
+function validateOptionalEventLocation(
+  record: Record<string, unknown>,
+  fieldErrors: Record<string, string>
+): {
+  latitude?: number | null;
+  longitude?: number | null;
+  locationLabel?: string | null;
+} {
+  const rawLat = record.latitude;
+  const rawLng = record.longitude;
+  let latitude: number | null | undefined;
+  let longitude: number | null | undefined;
+
+  if (rawLat === undefined && rawLng === undefined) {
+    latitude = undefined;
+    longitude = undefined;
+  } else if (rawLat === null && rawLng === null) {
+    latitude = null;
+    longitude = null;
+  } else {
+    if (rawLat !== undefined && rawLat !== null) {
+      latitude = parseFiniteCoordinate(rawLat, 'latitude', -90, 90, fieldErrors);
+    }
+    if (rawLng !== undefined && rawLng !== null) {
+      longitude = parseFiniteCoordinate(rawLng, 'longitude', -180, 180, fieldErrors);
+    }
+    if (rawLat === undefined || rawLat === null) {
+      fieldErrors.latitude =
+        rawLng === null
+          ? 'latitude and longitude must both be null to clear coordinates.'
+          : 'latitude and longitude must both be provided together.';
+    }
+    if (rawLng === undefined || rawLng === null) {
+      fieldErrors.longitude =
+        rawLat === null
+          ? 'latitude and longitude must both be null to clear coordinates.'
+          : 'latitude and longitude must both be provided together.';
+    }
+  }
+
+  let locationLabel: string | null | undefined;
+  if (record.locationLabel === undefined) {
+    locationLabel = undefined;
+  } else if (record.locationLabel === null) {
+    locationLabel = null;
+  } else {
+    locationLabel = parseBoundedString(
+      record.locationLabel,
+      'locationLabel',
+      EVENT_LOCATION_LABEL_MAX_LENGTH,
+      fieldErrors
+    );
+  }
+
+  return {
+    ...(latitude !== undefined ? { latitude } : {}),
+    ...(longitude !== undefined ? { longitude } : {}),
+    ...(locationLabel !== undefined ? { locationLabel } : {})
+  };
+}
+
 export function validateCreateEventInput(body: unknown): CreateEventInput {
   const record = assertStrictObject(body, [
     'code',
@@ -393,11 +489,15 @@ export function validateCreateEventInput(body: unknown): CreateEventInput {
     'category',
     'startsAt',
     'ticketPriceMinor',
-    'capacity'
+    'capacity',
+    'latitude',
+    'longitude',
+    'locationLabel'
   ]);
   const fieldErrors: Record<string, string> = {};
   const common = validateCommonEventFields(record, fieldErrors);
   const capacity = parseStrictInt(record.capacity, 'capacity', 0, PG_INT_MAX, fieldErrors);
+  const location = validateOptionalEventLocation(record, fieldErrors);
 
   throwIfFieldErrors(fieldErrors, 'Invalid event creation input.');
   return {
@@ -407,7 +507,8 @@ export function validateCreateEventInput(body: unknown): CreateEventInput {
     category: common.category!,
     startsAt: common.startsAt!,
     ticketPriceMinor: common.ticketPriceMinor!,
-    capacity: capacity!
+    capacity: capacity!,
+    ...location
   };
 }
 
@@ -418,10 +519,14 @@ export function validateUpdateEventInput(body: unknown): UpdateEventInput {
     'venue',
     'category',
     'startsAt',
-    'ticketPriceMinor'
+    'ticketPriceMinor',
+    'latitude',
+    'longitude',
+    'locationLabel'
   ]);
   const fieldErrors: Record<string, string> = {};
   const common = validateCommonEventFields(record, fieldErrors);
+  const location = validateOptionalEventLocation(record, fieldErrors);
 
   throwIfFieldErrors(fieldErrors, 'Invalid event update input.');
   return {
@@ -430,7 +535,8 @@ export function validateUpdateEventInput(body: unknown): UpdateEventInput {
     venue: common.venue!,
     category: common.category!,
     startsAt: common.startsAt!,
-    ticketPriceMinor: common.ticketPriceMinor!
+    ticketPriceMinor: common.ticketPriceMinor!,
+    ...location
   };
 }
 
@@ -486,6 +592,65 @@ function parseQueryPrice(
     return undefined;
   }
   return parsed;
+}
+
+function parseQueryCoordinate(
+  raw: string | undefined,
+  field: string,
+  min: number,
+  max: number,
+  fieldErrors: Record<string, string>
+): number | undefined {
+  if (raw === undefined) {
+    return undefined;
+  }
+  if (!DECIMAL_NUMBER_REGEX.test(raw)) {
+    fieldErrors[field] = `${field} must be a finite number.`;
+    return undefined;
+  }
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed)) {
+    fieldErrors[field] = `${field} must be a finite number.`;
+    return undefined;
+  }
+  if (parsed < min || parsed > max) {
+    fieldErrors[field] = `${field} must be between ${min} and ${max}.`;
+    return undefined;
+  }
+  return parsed === 0 ? 0 : parsed;
+}
+
+export function validatePublicEventsQuery(
+  query: Record<string, unknown>
+): PublicEventsQuery {
+  const fieldErrors: Record<string, string> = {};
+  const latRaw = readOptionalQueryString(query.lat, 'lat', fieldErrors);
+  const lngRaw = readOptionalQueryString(query.lng, 'lng', fieldErrors);
+
+  const hasLatInput = latRaw !== undefined || 'lat' in fieldErrors;
+  const hasLngInput = lngRaw !== undefined || 'lng' in fieldErrors;
+
+  if (!hasLatInput && !hasLngInput) {
+    return { userLocation: null };
+  }
+
+  const lat = parseQueryCoordinate(latRaw, 'lat', -90, 90, fieldErrors);
+  const lng = parseQueryCoordinate(lngRaw, 'lng', -180, 180, fieldErrors);
+
+  if (hasLatInput && !hasLngInput) {
+    fieldErrors.lng = 'lat and lng must both be provided together.';
+  }
+  if (hasLngInput && !hasLatInput) {
+    fieldErrors.lat = 'lat and lng must both be provided together.';
+  }
+
+  throwIfFieldErrors(fieldErrors, 'Invalid public events query parameters.');
+  return {
+    userLocation: {
+      lat: lat!,
+      lng: lng!
+    }
+  };
 }
 
 export function validateEventSearchQuery(query: Record<string, unknown>): EventSearchFilters {
