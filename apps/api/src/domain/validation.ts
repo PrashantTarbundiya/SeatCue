@@ -71,6 +71,17 @@ export interface AddSeatsInput {
   seats: number;
 }
 
+export interface CreateRazorpayOrderInput {
+  eventId: string;
+  tickets: number;
+}
+
+export interface VerifyRazorpayPaymentInput {
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
+}
+
 export interface EventSearchFilters {
   name?: string;
   venue?: string;
@@ -563,6 +574,58 @@ export function validateAddSeatsInput(body: unknown): AddSeatsInput {
 
   throwIfFieldErrors(fieldErrors, 'Invalid add-seats request.');
   return { seats: seats! };
+}
+
+export function validateCreateRazorpayOrderInput(body: unknown): CreateRazorpayOrderInput {
+  const record = assertStrictObject(body, ['eventId', 'tickets']);
+  const fieldErrors: Record<string, string> = {};
+
+  let eventId: string | undefined;
+  if (!isUuid(record.eventId)) {
+    fieldErrors.eventId = 'eventId must be a valid UUID.';
+  } else {
+    eventId = record.eventId.toLowerCase();
+  }
+
+  const tickets = parseStrictInt(record.tickets, 'tickets', 1, PG_INT_MAX, fieldErrors);
+
+  throwIfFieldErrors(fieldErrors, 'Invalid payment order request.');
+  return { eventId: eventId!, tickets: tickets! };
+}
+
+export function validateVerifyRazorpayPaymentInput(body: unknown): VerifyRazorpayPaymentInput {
+  const record = assertStrictObject(body, [
+    'razorpay_order_id',
+    'razorpay_payment_id',
+    'razorpay_signature'
+  ]);
+  const fieldErrors: Record<string, string> = {};
+
+  const orderId = parseBoundedString(
+    record.razorpay_order_id,
+    'razorpay_order_id',
+    128,
+    fieldErrors
+  );
+  const paymentId = parseBoundedString(
+    record.razorpay_payment_id,
+    'razorpay_payment_id',
+    128,
+    fieldErrors
+  );
+  const signature = parseBoundedString(
+    record.razorpay_signature,
+    'razorpay_signature',
+    256,
+    fieldErrors
+  );
+
+  throwIfFieldErrors(fieldErrors, 'Invalid payment verification request.');
+  return {
+    razorpay_order_id: orderId!,
+    razorpay_payment_id: paymentId!,
+    razorpay_signature: signature!
+  };
 }
 
 function readOptionalQueryString(

@@ -20,9 +20,14 @@ import {
   createBookingRouter
 } from './routes/bookingRoutes.js';
 import { createEventRouter } from './routes/eventRoutes.js';
+import { createPaymentRouter } from './routes/paymentRoutes.js';
 import { createPublicEventRouter } from './routes/publicEventRoutes.js';
+import {
+  createHttpRazorpayClient,
+  type RazorpayClient
+} from './services/razorpayClient.js';
 
-export type { AppLogger, TestHooks };
+export type { AppLogger, RazorpayClient, TestHooks };
 
 export interface RateLimitConfig {
   windowMs: number;
@@ -41,6 +46,9 @@ export interface CreateAppOptions {
   clock?: ClockFn;
   logger?: AppLogger;
   testHooks?: TestHooks;
+  razorpayKeyId?: string | null;
+  razorpayKeySecret?: string | null;
+  razorpayClient?: RazorpayClient;
 }
 
 /**
@@ -56,7 +64,9 @@ export function createApp(options: CreateAppOptions = {}): Express {
     registerRateLimitWindowMs: options.registerRateLimit?.windowMs,
     registerRateLimitMax: options.registerRateLimit?.limit,
     loginRateLimitWindowMs: options.loginRateLimit?.windowMs,
-    loginRateLimitMax: options.loginRateLimit?.limit
+    loginRateLimitMax: options.loginRateLimit?.limit,
+    razorpayKeyId: options.razorpayKeyId,
+    razorpayKeySecret: options.razorpayKeySecret
   });
 
   const pool = options.pool ?? getPool();
@@ -162,6 +172,30 @@ export function createApp(options: CreateAppOptions = {}): Express {
     createBookingRouter({
       pool,
       requireAuth,
+      clock: options.clock,
+      testHooks: options.testHooks
+    })
+  );
+
+  const razorpayClient =
+    options.razorpayClient ??
+    (config.razorpayKeyId && config.razorpayKeySecret
+      ? createHttpRazorpayClient({
+          keyId: config.razorpayKeyId,
+          keySecret: config.razorpayKeySecret
+        })
+      : undefined);
+
+  app.use(
+    '/api/payments',
+    createPaymentRouter({
+      pool,
+      requireAuth,
+      gateway: {
+        keyId: config.razorpayKeyId,
+        keySecret: config.razorpayKeySecret
+      },
+      razorpayClient,
       clock: options.clock,
       testHooks: options.testHooks
     })

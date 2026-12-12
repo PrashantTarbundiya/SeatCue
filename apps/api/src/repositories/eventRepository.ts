@@ -159,6 +159,20 @@ export async function insertEvent(
   }
 }
 
+export async function findEventById(
+  db: Queryable,
+  eventId: string
+): Promise<LockedEventRecord | null> {
+  const result = await db.query<EventDbRow>(
+    `SELECT ${EVENT_SELECT_COLUMNS}
+     FROM events
+     WHERE id = $1`,
+    [eventId]
+  );
+  const row = result.rows[0];
+  return row ? mapEventRow(row) : null;
+}
+
 export async function findEventByIdForUpdate(
   client: PoolClient,
   eventId: string

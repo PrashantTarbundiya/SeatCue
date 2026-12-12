@@ -11,6 +11,16 @@ export interface AppConfig {
   registerRateLimitMax: number;
   loginRateLimitWindowMs: number;
   loginRateLimitMax: number;
+  razorpayKeyId: string | null;
+  razorpayKeySecret: string | null;
+}
+
+function parseOptionalSecretOrId(raw: string | null | undefined): string | null {
+  if (raw === undefined || raw === null) {
+    return null;
+  }
+  const trimmed = raw.trim();
+  return trimmed.length > 0 ? trimmed : null;
 }
 
 function parsePositiveInt(raw: string | undefined, fallback: number, envName: string): number {
@@ -111,6 +121,17 @@ export function loadAppConfig(overrides: Partial<AppConfig> = {}): AppConfig {
       'RATE_LIMIT_LOGIN_MAX'
     );
 
+  const razorpayKeyId = parseOptionalSecretOrId(
+    overrides.razorpayKeyId !== undefined
+      ? overrides.razorpayKeyId
+      : process.env.RAZORPAY_KEY_ID
+  );
+  const razorpayKeySecret = parseOptionalSecretOrId(
+    overrides.razorpayKeySecret !== undefined
+      ? overrides.razorpayKeySecret
+      : process.env.RAZORPAY_KEY_SECRET
+  );
+
   return {
     jwtSecret,
     jwtIssuer,
@@ -121,6 +142,8 @@ export function loadAppConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     registerRateLimitWindowMs,
     registerRateLimitMax,
     loginRateLimitWindowMs,
-    loginRateLimitMax
+    loginRateLimitMax,
+    razorpayKeyId,
+    razorpayKeySecret
   };
 }

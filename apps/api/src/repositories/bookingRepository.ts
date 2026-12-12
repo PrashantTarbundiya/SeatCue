@@ -160,6 +160,47 @@ export async function insertBooking(
   return mapBookingRow(row, params.eventSummary);
 }
 
+interface BookingWithEventAndSeatsRow extends BookingWithEventRow {
+  event_seats_available: number;
+}
+
+export async function findBookingWithSeatsById(
+  db: Queryable,
+  bookingId: string
+): Promise<{ booking: BookingDto; seatsAvailable: number } | null> {
+  const result = await db.query<BookingWithEventAndSeatsRow>(
+    `SELECT
+       b.id,
+       b.user_id,
+       b.event_id,
+       b.tickets,
+       b.unit_price_minor,
+       b.total_price_minor,
+       b.booked_at,
+       b.status,
+       b.cancelled_at,
+       e.code AS event_code,
+       e.name AS event_name,
+       e.venue AS event_venue,
+       e.starts_at AS event_starts_at,
+       e.seats_available AS event_seats_available
+     FROM bookings b
+     JOIN events e ON e.id = b.event_id
+     WHERE b.id = $1`,
+    [bookingId]
+  );
+
+  const row = result.rows[0];
+  if (!row) {
+    return null;
+  }
+
+  return {
+    booking: mapBookingRow(row, mapEventSummary(row)),
+    seatsAvailable: row.event_seats_available
+  };
+}
+
 export async function listUserBookings(
   db: Queryable,
   userId: string
