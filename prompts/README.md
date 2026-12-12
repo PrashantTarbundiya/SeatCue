@@ -6,8 +6,8 @@ This directory preserves the complete, ordered AI session history for the **Seat
 
 | File | Description | Format |
 |---|---|---|
-| [`coordinator-session.jsonl`](coordinator-session.jsonl) | Complete, untruncated Antigravity coordinator conversation log covering initial assessment planning, swarm orchestration, review checks, bug triage, Hallmark UI redesign verification, principal audit hardening, and final submission packaging (434 events in chronological order). | Original JSONL (`transcript_full.jsonl`) |
-| [`swarm-board.jsonl`](swarm-board.jsonl) | Complete chronological message board log capturing every worker assignment brief, verification issue report, bug-fix summary, Hallmark redesign handoff, principal audit, and completion report across `coordinator`, `infra`, `api`, `api-2`, `web`, `web-2`, `verifier`, `verifier-2`, `verifier-3`, `fixer`, `fixer-2`, `designer`, `auditor`, and `monitor` (71 messages). | Original JSONL (`board.jsonl`) |
+| [`coordinator-session.jsonl`](coordinator-session.jsonl) | Complete, untruncated Antigravity coordinator conversation log covering initial assessment planning, swarm orchestration, review checks, bug triage, Hallmark UI redesign verification, principal audit hardening, landing page & Leaflet geo map work, and final submission packaging (623 events in chronological order). | Original JSONL (`transcript_full.jsonl`) |
+| [`swarm-board.jsonl`](swarm-board.jsonl) | Complete chronological message board log capturing every worker assignment brief, verification issue report, bug-fix summary, Hallmark redesign handoff, principal audit, landing/map implementation, and completion report across `coordinator`, `infra`, `api`, `api-2`, `api-3`, `web`, `web-2`, `web-3`, `verifier`, `verifier-2`, `verifier-3`, `verifier-4`, `fixer`, `fixer-2`, `fixer-3`, `designer`, `auditor`, and `monitor` (101 messages). | Original JSONL (`board.jsonl`) |
 
 ## Redactions Applied
 
