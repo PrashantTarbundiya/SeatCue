@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiError, UnknownOutcomeError } from '../api/client.ts';
+import jazzPoster from '../assets/seatcue-jazz.jpg';
 import { useAuth } from '../auth/AuthContext.tsx';
 import { FeedbackBanner } from '../components/FeedbackBanner.tsx';
-import { CalendarIcon, MapPinIcon } from '../components/Icons.tsx';
+import { CalendarIcon, MapPinIcon, TicketIcon } from '../components/Icons.tsx';
 import { EventLeafletMap } from '../features/map/EventLeafletMap.tsx';
 import { LocationToolbar } from '../features/map/LocationToolbar.tsx';
 import { useNow } from '../hooks/useNow.ts';
@@ -12,11 +13,56 @@ import { formatLocalDateTime, isEventUpcoming } from '../lib/datetime.ts';
 import { formatDistanceKm, hasCoordinates, type CityPreset } from '../lib/geo.ts';
 import { formatInrFromMinor } from '../lib/money.ts';
 import type { EventItem } from '../types/api.ts';
+import './landing.css';
 
 const EMPTY_EVENTS: EventItem[] = [];
 
 function formatCategoryLabel(category: string): string {
   return category.charAt(0).toUpperCase() + category.slice(1);
+}
+
+const day = new Intl.DateTimeFormat('en-IN', { day: '2-digit' });
+const month = new Intl.DateTimeFormat('en-IN', { month: 'short' });
+const time = new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit' });
+
+function ShowDate({ startsAt }: { startsAt: string }) {
+  const date = new Date(startsAt);
+  return (
+    <time className="sc-show-date" dateTime={startsAt} title={formatLocalDateTime(startsAt)}>
+      <strong>{day.format(date)}</strong>
+      {month.format(date)}
+    </time>
+  );
+}
+
+function FeaturedTicket({ event }: { event?: EventItem }) {
+  const poster = <img src={jazzPoster} alt="" width="1796" height="876" fetchPriority="high" />;
+  if (!event) {
+    return <div className="sc-poster">{poster}</div>;
+  }
+
+  const city = event.locationLabel?.split(',').at(-1)?.trim();
+  const price = formatInrFromMinor(event.ticketPriceMinor);
+  return (
+    <a
+      href={`#show-${event.id}`}
+      aria-label={`View ${event.name}, ${event.venue}, ${formatLocalDateTime(event.startsAt)}, ${price}`}
+      className="sc-poster"
+    >
+      {poster}
+      <div className="sc-ticket-stub">
+        <ShowDate startsAt={event.startsAt} />
+        <div className="sc-ticket-info">
+          <strong>{event.name} · {city || event.venue}</strong>
+          <span>{city && `${event.venue} · `}{time.format(new Date(event.startsAt))}</span>
+        </div>
+        <span className="sc-ticket-price">{price}</span>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M5 12h14m-7-7 7 7-7 7" stroke="currentColor" strokeWidth="2" />
+        </svg>
+      </div>
+    </a>
+  );
 }
 
 export function LandingPage() {
@@ -127,29 +173,25 @@ export function LandingPage() {
     }
   };
 
+  const featured = loadError ? undefined : events?.find((evt) =>
+    evt.category === 'concert' && evt.seatsAvailable > 0 && isEventUpcoming(evt.startsAt, nowMs)
+  );
+
   return (
-    <div className="space-y-16 lg:space-y-24">
-      <section
-        aria-labelledby="landing-hero-heading"
-        className="grid grid-cols-1 gap-8 pt-2 lg:grid-cols-12 lg:items-center lg:gap-10"
-      >
-        <div className="min-w-0 space-y-5 lg:col-span-5">
-          <h1
-            id="landing-hero-heading"
-            className="font-display text-3xl font-bold leading-[1.04] text-ink sm:text-4xl lg:text-[2.75rem]"
-          >
-            Live seats, locked ticket prices
+    <div className="sc-home">
+      <section aria-labelledby="landing-hero-heading" className="sc-home-hero">
+        <div>
+          <h1 id="landing-hero-heading">
+            Live seats, <span>locked ticket</span> prices
           </h1>
-
           <p className="lead text-ink-2">
-            Discover nearby venues on the map and reserve seats in Indian rupees.
+            Find nearby events and see how many seats are still available.
           </p>
-
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="sc-home-actions">
             {isAuthenticated ? (
               <>
                 <Link to="/events" className="sc-btn sc-btn-primary min-h-11">
-                  Explore upcoming events
+                  <TicketIcon /> Explore upcoming events
                 </Link>
                 <Link to="/bookings" className="sc-btn sc-btn-secondary min-h-11">
                   My Bookings
@@ -157,24 +199,36 @@ export function LandingPage() {
               </>
             ) : (
               <>
-                <Link to="/register" className="sc-btn sc-btn-primary min-h-11">
+                <a href="#nearby-catalogue" className="sc-btn sc-btn-primary min-h-11">
+                  <TicketIcon /> Explore upcoming events
+                </a>
+                <Link to="/register" className="sc-btn sc-btn-secondary min-h-11">
                   Create account
                 </Link>
-                <Link to="/login" className="sc-btn sc-btn-secondary min-h-11">
+                <Link to="/login" className="sc-link text-sm">
                   Sign in
                 </Link>
-                <a
-                  href="#nearby-catalogue"
-                  className="sc-link whitespace-nowrap px-1 text-sm"
-                >
-                  Explore upcoming events
-                </a>
               </>
             )}
           </div>
         </div>
 
-        <div ref={mapRegionRef} className="min-w-0 space-y-3 lg:col-span-7">
+        <FeaturedTicket event={featured} />
+      </section>
+
+      <section id="nearby-catalogue" aria-labelledby="landing-events-heading">
+        <div className="sc-program-heading">
+          <h2 id="landing-events-heading">
+            {userLocation ? 'Upcoming events sorted nearby' : 'Upcoming events'}
+          </h2>
+          {events && events.length > 0 ? (
+            <p className="text-sm font-semibold text-ink-2 tabular-nums">
+              Showing {events.length} {events.length === 1 ? 'event' : 'events'}
+            </p>
+          ) : null}
+        </div>
+
+        <div className="sc-home-cities">
           <LocationToolbar
             userLocation={userLocation}
             activeCityId={activeCityId}
@@ -185,201 +239,132 @@ export function LandingPage() {
             onSelectCity={handleSelectCity}
             onReset={handleResetLocation}
           />
-
-          <EventLeafletMap
-            events={events ?? EMPTY_EVENTS}
-            userLocation={userLocation}
-            selectedEventId={selectedEventId}
-            focusNonce={focusNonce}
-            onSelectEvent={(evt) => setSelectedEventId(evt.id)}
-            actionLabel={isAuthenticated ? 'Book on Events' : 'Sign in to book'}
-            actionHrefForEvent={() => (isAuthenticated ? '/events' : '/login')}
-            heightClassName="min-h-[400px] h-[420px] lg:h-[440px]"
-            title="Upcoming event venue map"
-          />
-        </div>
-      </section>
-
-      <section
-        id="nearby-catalogue"
-        aria-labelledby="landing-events-heading"
-        className="space-y-6 border-t border-ink pt-10 lg:pt-12"
-      >
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="min-w-0">
-            <h2
-              id="landing-events-heading"
-              className="font-display text-2xl font-bold text-ink sm:text-3xl lg:text-[2.5rem]"
-            >
-              {userLocation ? 'Upcoming events sorted nearby' : 'Upcoming events'}
-            </h2>
-            <p className="mt-2 text-sm text-ink-2">
-              {userLocation
-                ? 'Pinned venues appear nearest first, with coordinates ready to inspect on the map.'
-                : 'Select your location or a city above to sort upcoming venues by distance.'}
-            </p>
-          </div>
-
-          {events && events.length > 0 ? (
-            <p className="text-sm font-semibold text-ink-2 tabular-nums">
-              Showing {events.length} {events.length === 1 ? 'event' : 'events'}
-            </p>
-          ) : null}
         </div>
 
-        {isLoading && events === null ? (
-          <div role="status" className="sc-card p-8 text-center text-sm text-ink-2">
-            Loading upcoming events…
-          </div>
-        ) : null}
+        <div className="sc-program">
+          <div className="sc-program-list">
+            {isLoading && events === null ? (
+              <div role="status" className="sc-card p-8 text-center text-sm text-ink-2">
+                Loading upcoming events…
+              </div>
+            ) : null}
 
-        {loadError ? (
-          <FeedbackBanner
-            variant="error"
-            action={
-              <button
-                type="button"
-                onClick={() => setRefreshNonce((n) => n + 1)}
-                className="sc-btn sc-btn-danger-outline min-h-11"
+            {loadError ? (
+              <FeedbackBanner
+                variant="error"
+                action={
+                  <button
+                    type="button"
+                    onClick={() => setRefreshNonce((n) => n + 1)}
+                    className="sc-btn sc-btn-danger-outline min-h-11"
+                  >
+                    Retry
+                  </button>
+                }
               >
-                Retry
-              </button>
-            }
-          >
-            <span>{loadError}</span>
-          </FeedbackBanner>
-        ) : null}
+                <span>{loadError}</span>
+              </FeedbackBanner>
+            ) : null}
 
-        {!isLoading && !loadError && events !== null && events.length === 0 ? (
-          <div className="sc-card p-8 text-center">
-            <h3 className="mx-auto font-display text-lg font-bold text-ink">
-              No upcoming events scheduled
-            </h3>
-            <p className="mt-1.5 text-sm text-ink-2">
-              {user?.role === 'admin'
-                ? 'Add an upcoming event from Admin events to publish it on the box office map.'
-                : 'Published upcoming performances will appear here with venue coordinates and seat counts.'}
-            </p>
-          </div>
-        ) : null}
+            {!isLoading && !loadError && events !== null && events.length === 0 ? (
+              <div className="sc-card p-8 text-center">
+                <h3 className="mx-auto font-display text-lg font-bold text-ink">
+                  No upcoming events scheduled
+                </h3>
+                <p className="mt-1.5 text-sm text-ink-2">
+                  {user?.role === 'admin'
+                    ? 'Add an upcoming event from Admin events to publish it on the box office map.'
+                    : 'Published upcoming performances will appear here with venue coordinates and seat counts.'}
+                </p>
+              </div>
+            ) : null}
 
-        {events !== null && events.length > 0 ? (
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-            {events.map((evt) => {
+            {events?.map((evt) => {
               const hasStarted = !isEventUpcoming(evt.startsAt, nowMs);
               const isSoldOut = evt.seatsAvailable <= 0;
-              const isPinned = hasCoordinates(evt);
-              const isSelected = selectedEventId === evt.id;
-
-              let statusLabel = 'Available';
-              let statusClass = 'bg-accent-soft text-accent-soft-ink';
-              if (hasStarted) {
-                statusLabel = 'Started';
-                statusClass = 'border border-rule bg-paper-3 text-ink-2';
-              } else if (isSoldOut) {
-                statusLabel = 'Sold out';
-                statusClass =
-                  'border border-warning-rule bg-warning-soft text-warning-soft-ink';
-              }
+              const status = hasStarted ? 'Started' : isSoldOut ? 'Sold out' : 'Available';
+              const destination = `/events?name=${encodeURIComponent(evt.name)}`;
 
               return (
                 <article
                   key={evt.id}
-                  className={
-                    isSelected
-                      ? 'sc-card flex min-w-0 flex-col justify-between border-ink p-5'
-                      : 'sc-card flex min-w-0 flex-col justify-between p-5'
-                  }
+                  id={`show-${evt.id}`}
+                  tabIndex={-1}
+                  className="sc-program-row"
+                  data-selected={selectedEventId === evt.id}
                 >
-                  <div>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="sc-tag border border-rule bg-paper-2 text-ink-2">
-                          {formatCategoryLabel(evt.category)}
-                        </span>
-                        <span className="sc-tag border border-rule bg-paper font-outlier font-normal text-ink-2">
-                          {evt.code}
-                        </span>
-                      </div>
-                      <span className={`sc-tag ${statusClass}`}>{statusLabel}</span>
-                    </div>
-
-                    <h3 className="mt-3 max-w-none font-display text-lg font-bold leading-snug text-ink">
-                      {evt.name}
-                    </h3>
-
-                    <dl className="mt-3 space-y-2 text-sm text-ink-2">
-                      <div className="flex items-start gap-2">
-                        <dt className="sr-only">Venue</dt>
-                        <MapPinIcon className="mt-0.5 shrink-0 text-muted" />
-                        <dd className="min-w-0 break-words">
-                          {evt.venue}
-                          {evt.locationLabel ? `, ${evt.locationLabel}` : ''}
-                        </dd>
-                      </div>
-                      <div className="flex items-start gap-2">
-                        <dt className="sr-only">Start time</dt>
-                        <CalendarIcon className="mt-0.5 shrink-0 text-muted" />
-                        <dd className="tabular-nums">{formatLocalDateTime(evt.startsAt)}</dd>
-                      </div>
-                    </dl>
-
+                  <ShowDate startsAt={evt.startsAt} />
+                  <div className="sc-show-info">
+                    <p className="sc-show-type">
+                      {formatCategoryLabel(evt.category)}
+                      <span className="font-outlier text-muted">{evt.code}</span>
+                    </p>
+                    <h3>{evt.name}</h3>
+                    <p>
+                      <MapPinIcon />
+                      <span>{evt.venue}{evt.locationLabel ? `, ${evt.locationLabel}` : ''}</span>
+                    </p>
+                    <p>
+                      <CalendarIcon />
+                      <time dateTime={evt.startsAt}>{formatLocalDateTime(evt.startsAt)}</time>
+                    </p>
                     {typeof evt.distanceKm === 'number' ? (
-                      <p className="mt-3">
-                        <span className="sc-tag bg-accent-soft text-accent-soft-ink tabular-nums">
-                          {formatDistanceKm(evt.distanceKm)}
-                        </span>
-                      </p>
+                      <p className="font-semibold text-accent">{formatDistanceKm(evt.distanceKm)}</p>
                     ) : null}
                   </div>
-
-                  <div className="mt-5 border-t border-rule pt-4">
-                    <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <div>
-                        <p className="text-xs text-muted">Ticket price</p>
-                        <p className="font-display text-lg font-bold text-ink tabular-nums">
-                          {formatInrFromMinor(evt.ticketPriceMinor)}
-                        </p>
-                      </div>
-                      <div className="text-right">
-                        <p className="text-xs text-muted">Availability</p>
-                        <p className="text-sm font-semibold text-ink-2 tabular-nums">
-                          {evt.seatsAvailable} of {evt.capacity} seats left
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                      {isPinned ? (
-                        <button
-                          type="button"
-                          onClick={() => handleCheckOnMap(evt)}
-                          className="sc-btn sc-btn-secondary min-h-11"
-                        >
-                          Check on map
-                        </button>
-                      ) : (
-                        <span className="text-xs text-muted">Location pin pending</span>
-                      )}
-
+                  <div className="sc-show-inventory">
+                    <strong><span className="sr-only">Ticket price </span>{formatInrFromMinor(evt.ticketPriceMinor)}</strong>
+                    <span className={status === 'Available' ? 'text-accent' : 'text-warning-soft-ink'}>
+                      {status}
+                    </span>
+                    <span>{evt.seatsAvailable} of {evt.capacity} seats left</span>
+                  </div>
+                  <div className="sc-show-actions">
+                    {hasCoordinates(evt) ? (
+                      <button
+                        type="button"
+                        onClick={() => handleCheckOnMap(evt)}
+                        className="sc-link min-h-11 text-sm"
+                      >
+                        Check on map
+                      </button>
+                    ) : (
+                      <span className="text-xs text-muted">Location pin pending</span>
+                    )}
+                    {!hasStarted && !isSoldOut ? (
                       <Link
-                        to={isAuthenticated ? '/events' : '/login'}
-                        className="sc-link whitespace-nowrap text-sm"
+                        to={isAuthenticated ? destination : '/login'}
+                        state={isAuthenticated ? undefined : { from: destination }}
+                        className="sc-btn sc-btn-secondary min-h-11"
                       >
                         {isAuthenticated ? 'Book on Events' : 'Sign in to book'}
                       </Link>
-                    </div>
+                    ) : null}
                   </div>
                 </article>
               );
             })}
           </div>
-        ) : null}
+
+          <div ref={mapRegionRef} className="sc-home-map">
+            <EventLeafletMap
+              events={events ?? EMPTY_EVENTS}
+              userLocation={userLocation}
+              selectedEventId={selectedEventId}
+              focusNonce={focusNonce}
+              onSelectEvent={(evt) => setSelectedEventId(evt.id)}
+              actionLabel={isAuthenticated ? 'Book on Events' : 'Sign in to book'}
+              actionHrefForEvent={() => (isAuthenticated ? '/events' : '/login')}
+              heightClassName="h-[320px] lg:h-[440px]"
+              title="Upcoming event venue map"
+            />
+          </div>
+        </div>
       </section>
 
       <section
         aria-labelledby="guarantees-heading"
-        className="sc-well px-5 py-10 sm:px-8 lg:py-14"
+        className="sc-home-guarantees"
       >
         <h2
           id="guarantees-heading"
@@ -391,19 +376,19 @@ export function LandingPage() {
           <div className="min-w-0 border-t border-ink pt-4">
             <h3 className="font-display text-lg font-bold text-ink">Price snapshot lock</h3>
             <p className="mt-2 text-sm leading-relaxed text-ink-2">
-              Confirmed bookings record the exact unit and total INR amount from purchase time.
+              Your receipt keeps the ticket price and total you paid in rupees, even if prices change.
             </p>
           </div>
           <div className="min-w-0 border-t border-ink pt-4">
             <h3 className="font-display text-lg font-bold text-ink">Row-locked seat count</h3>
             <p className="mt-2 text-sm leading-relaxed text-ink-2">
-              Concurrent checkouts lock the event row so remaining seats never drop below zero.
+              When two people try to book the last seat, only one booking can go through.
             </p>
           </div>
           <div className="min-w-0 border-t border-ink pt-4">
             <h3 className="font-display text-lg font-bold text-ink">Pre-start cancellation</h3>
             <p className="mt-2 text-sm leading-relaxed text-ink-2">
-              Confirmed bookings can be cancelled before start time to restore seats immediately.
+              Cancel before the event starts and your seats go straight back on sale.
             </p>
           </div>
         </div>
@@ -423,7 +408,7 @@ export function LandingPage() {
               Inspect venues on the map
             </h3>
             <p className="text-sm text-ink-2 sm:col-span-7">
-              Use browser geolocation or pick a city to sort upcoming performances nearest first.
+              Choose a city or use your location to see the closest venues first.
             </p>
           </li>
           <li className="grid grid-cols-1 gap-2 py-5 sm:grid-cols-12 sm:items-baseline sm:gap-6">
