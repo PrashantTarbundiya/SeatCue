@@ -370,6 +370,10 @@ describe('Events discovery, filters, and booking flows (U02, U03, U04, U06, U12)
       'href',
       '/bookings'
     );
+    const confirm = within(dialog).getByRole('button', { name: /confirm booking/i });
+    expect(confirm).toBeDisabled();
+    await user.click(confirm);
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/book'))).toHaveLength(1);
   });
 
   it('handles 500 unknown booking outcome with /bookings guidance and handles EVENT_STARTED conflict refresh', async () => {
@@ -424,12 +428,17 @@ describe('Events discovery, filters, and booking flows (U02, U03, U04, U06, U12)
       expect(within(dialog).getByRole('link', { name: /check my bookings/i })).toBeInTheDocument();
     });
 
+    expect(within(dialog).getByRole('button', { name: /confirm booking/i })).toBeDisabled();
+    await user.click(within(dialog).getByRole('button', { name: /^cancel$/i }));
     listCalls = 2;
-    await user.click(within(dialog).getByRole('button', { name: /confirm booking/i }));
+    await user.click(screen.getByRole('button', { name: /book tickets/i }));
+    const reopened = screen.getByRole('dialog');
+    await user.click(within(reopened).getByRole('button', { name: /confirm booking/i }));
 
     await waitFor(() => {
-      expect(within(dialog).getByRole('alert')).toHaveTextContent(/already started/i);
+      expect(within(reopened).getByRole('alert')).toHaveTextContent(/already started/i);
     });
+    expect(within(reopened).getByRole('button', { name: /confirm booking/i })).toBeDisabled();
   });
 
   it('preserves applied filters on retry and offers Clear filters when search returns empty (U02, U12)', async () => {

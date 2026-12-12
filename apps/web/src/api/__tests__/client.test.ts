@@ -9,6 +9,54 @@ describe('API client', () => {
 
   afterEach(() => {
     vi.unstubAllEnvs();
+    vi.useRealTimers();
+  });
+
+  it('keeps the deadline active while a booking receipt is still downloading', async () => {
+    vi.useFakeTimers();
+    const client = createApiClient({
+      getAccessToken: () => 'token',
+      timeoutMs: 100,
+      fetchFn: async (_, init) => {
+        const stream = new ReadableStream({
+          start(controller) {
+            init?.signal?.addEventListener('abort', () => controller.error(init.signal?.reason));
+            // A server can send headers and stall before the last byte of JSON.
+            setTimeout(() => {
+              if (!init?.signal?.aborted) {
+                controller.enqueue(new TextEncoder().encode('{}'));
+                controller.close();
+              }
+            }, 500);
+          }
+        });
+        return new Response(stream, { headers: { 'Content-Type': 'application/json' } });
+      }
+    });
+    const outcome = expect(client.bookEvent('event', 1)).rejects.toThrow(/timed out/i);
+    await Promise.all([outcome, vi.advanceTimersByTimeAsync(500)]);
+  });
+
+  it('does not expire a new session when the previous request returns 401', async () => {
+    let token = 'previous';
+    const onUnauthorized = vi.fn();
+    const client = createApiClient({
+      getAccessToken: () => token,
+      onUnauthorized,
+      fetchFn: async () => new Response(null, { status: 401 })
+    });
+    const pending = client.getMyBookings();
+    token = 'current';
+    await expect(pending).rejects.toMatchObject({ status: 401 });
+    expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+
+  it('treats a successful status without a receipt as an unknown booking outcome', async () => {
+    const client = createApiClient({
+      getAccessToken: () => 'token',
+      fetchFn: async () => new Response(null, { status: 201 })
+    });
+    await expect(client.bookEvent('event', 1)).rejects.toBeInstanceOf(UnknownOutcomeError);
   });
 
   it('sends bearer token from memory only and never reads or writes web storage', async () => {

@@ -8,6 +8,11 @@ import {
 
 describe('money utilities', () => {
   describe('formatInrFromMinor', () => {
+    it('keeps the exact paise on large valid booking totals', () => {
+      const total = 999_999_999 * 9_007_182;
+      expect(formatInrFromMinor(total)).toBe('₹9,00,71,81,99,09,928.18');
+    });
+
     it('formats zero, whole rupees, and paise using en-IN INR currency formatting', () => {
       const expectedZero = new Intl.NumberFormat('en-IN', {
         style: 'currency',
