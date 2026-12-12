@@ -94,6 +94,34 @@ describe('PaymentPage and Razorpay Checkout integration', () => {
     vi.restoreAllMocks();
   });
 
+  it.each(['/payment', '/events'])('books priced tickets on %s when the API explicitly offers reservations', async (route) => {
+    const user = userEvent.setup();
+    const event = makeEvent();
+    const submitted: unknown[] = [];
+    renderPaymentRoute({
+      initialEntry: route,
+      fetchFn: async (input, init) => {
+        const url = String(input);
+        if (url.endsWith('/events')) return Response.json({ events: [event] });
+        if (url.endsWith('/razorpay/config')) {
+          return Response.json({ enabled: false, keyId: null, reservationOnly: true });
+        }
+        if (url.endsWith(`/events/${event.id}/book`)) {
+          submitted.push(JSON.parse(String(init?.body)));
+          return Response.json({ booking: makeBooking(event), seatsAvailable: 2 }, { status: 201 });
+        }
+        throw new Error(`Unexpected request: ${url}`);
+      }
+    });
+    if (route === '/events') await user.click(await screen.findByRole('button', { name: 'Book tickets' }));
+    await screen.findByText(/no online payment will be taken/i);
+    await user.click(screen.getByRole('button', { name: 'Add one ticket' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm reservation' }));
+    expect(await screen.findByText(makeBooking(event).id)).toBeVisible();
+    expect(submitted).toEqual([{ tickets: 2 }]);
+    expect(screen.queryByText('Total paid')).toBeNull();
+  });
+
   it('requires authentication on /payment route', () => {
     render(
       <MemoryRouter initialEntries={['/payment?eventId=evt-1']}>

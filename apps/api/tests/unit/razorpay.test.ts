@@ -1,3 +1,4 @@
+import { getRazorpayPublicConfig } from '../../src/services/paymentService.js';
 import crypto from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadAppConfig } from '../../src/config.js';
@@ -13,6 +14,19 @@ import {
 } from '../../src/services/razorpayClient.js';
 
 describe('Razorpay unit tests (config, validation, HTTP client, HMAC-SHA256 signature)', () => {
+  it('only offers reservation mode when explicitly enabled with both gateway keys absent', () => {
+    const local = { keyId: null, keySecret: null, reservationOnly: true };
+    expect(getRazorpayPublicConfig(local)).toEqual({ enabled: false, keyId: null, reservationOnly: true });
+    for (const gateway of [
+      { ...local, reservationOnly: false },
+      { ...local, keyId: 'test' },
+      { ...local, keySecret: 'secret' },
+      { ...local, keyId: 'test', keySecret: 'secret' }
+    ]) {
+      expect(getRazorpayPublicConfig(gateway)).not.toHaveProperty('reservationOnly');
+    }
+  });
+
   loadRepoEnv();
   const originalJwtSecret = process.env.JWT_SECRET;
   const originalRzpKeyId = process.env.RAZORPAY_KEY_ID;
