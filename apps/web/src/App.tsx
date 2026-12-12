@@ -1,5 +1,5 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { AuthProvider, useAuth, type AuthProviderProps } from './auth/AuthContext.tsx';
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { AuthProvider, type AuthProviderProps } from './auth/AuthContext.tsx';
 import { GuestOnly, RequireAdmin, RequireAuth } from './auth/RouteGuards.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { Layout } from './components/Layout.tsx';
@@ -7,14 +7,10 @@ import { AdminEventFormPage } from './pages/AdminEventFormPage.tsx';
 import { AdminEventsPage } from './pages/AdminEventsPage.tsx';
 import { BookingsPage } from './pages/BookingsPage.tsx';
 import { EventsPage } from './pages/EventsPage.tsx';
+import { LandingPage } from './pages/LandingPage.tsx';
 import { LoginPage } from './pages/LoginPage.tsx';
 import { NotFoundPage } from './pages/NotFoundPage.tsx';
 import { RegisterPage } from './pages/RegisterPage.tsx';
-
-function RootRedirect() {
-  const { isAuthenticated } = useAuth();
-  return <Navigate to={isAuthenticated ? '/events' : '/login'} replace />;
-}
 
 export function AppShell(props: Omit<AuthProviderProps, 'children'>) {
   return (
@@ -22,7 +18,7 @@ export function AppShell(props: Omit<AuthProviderProps, 'children'>) {
       <AuthProvider {...props}>
         <Layout>
           <Routes>
-            <Route path="/" element={<RootRedirect />} />
+            <Route path="/" element={<LandingPage />} />
             <Route
               path="/register"
               element={

@@ -163,8 +163,9 @@ describe('Hallmark LandingPage (/)', () => {
     const blrCard = cards[1]!;
     await user.click(within(blrCard).getByRole('button', { name: /check on map/i }));
 
-    expect(screen.getByText(/Systems Craft Summit at Civic Auditorium/i)).toBeInTheDocument();
-    expect(screen.getByText(/12\.9716, 77\.5946/)).toBeInTheDocument();
+    const main = screen.getByRole('main');
+    expect(within(main).getByText(/Systems Craft Summit at Civic Auditorium/i)).toBeInTheDocument();
+    expect(within(main).getByText(/12\.9716, 77\.5946/)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Reset' }));
     await waitFor(() => {
@@ -214,7 +215,8 @@ describe('Hallmark LandingPage (/)', () => {
             speed: null,
             toJSON: () => ({})
           },
-          timestamp: Date.now()
+          timestamp: Date.now(),
+          toJSON: () => ({})
         });
       })
       .mockImplementationOnce((_success, error) => {

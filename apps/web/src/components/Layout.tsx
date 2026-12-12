@@ -37,7 +37,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <div className="mx-auto flex max-w-[var(--container)] flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6 lg:px-10">
           <div className="flex min-w-0 items-center gap-3">
             <Link
-              to={isAuthenticated ? '/events' : '/login'}
+              to="/"
               className="inline-flex items-center gap-2.5 rounded-control py-1 font-display text-lg font-bold tracking-tight whitespace-nowrap text-ink transition-colors duration-[var(--dur-micro)] ease-out hover:text-accent active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
             >
               <TicketIcon className="h-5 w-5 shrink-0 text-accent" />
@@ -50,6 +50,9 @@ export function Layout({ children }: { children: ReactNode }) {
           </div>
 
           <nav aria-label="Primary" className="flex flex-wrap items-center gap-2">
+            <NavLink to="/" end className={navLinkClass}>
+              Home
+            </NavLink>
             {isAuthenticated && user ? (
               <>
                 <NavLink to="/events" className={navLinkClass}>
