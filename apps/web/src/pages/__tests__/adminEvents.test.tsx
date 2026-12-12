@@ -643,4 +643,98 @@ describe('Admin events catalogue, create, edit, add-seats and delete flows (U07,
     });
     expect(screen.queryByText('Updated event Midnight Quartet (MQ-001).')).not.toBeInTheDocument();
   });
+
+  it('pins optional venue coordinates via inputs/city preset/Clear pin and sends them on create and edit', async () => {
+    const user = userEvent.setup();
+    const capturedPosts: Array<Record<string, unknown>> = [];
+    const capturedPuts: Array<Record<string, unknown>> = [];
+
+    const existingPinned = makeEvent({
+      id: '00000000-0000-4000-8000-000000000777',
+      code: 'PIN-01',
+      name: 'Pinned Show',
+      latitude: 18.922,
+      longitude: 72.8347,
+      locationLabel: 'Colaba Waterfront, Mumbai'
+    });
+
+    const fetchMock = vi.fn<typeof fetch>((input, init) => {
+      const url = String(input);
+      if (url.endsWith('/events') && init?.method === 'POST') {
+        const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+        capturedPosts.push(body);
+        return Promise.resolve(
+          new Response(JSON.stringify({ event: { ...existingPinned, ...body } }), {
+            status: 201,
+            headers: { 'Content-Type': 'application/json' }
+          })
+        );
+      }
+      if (url.endsWith(`/events/${existingPinned.id}`) && init?.method === 'PUT') {
+        const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+        capturedPuts.push(body);
+        return Promise.resolve(
+          new Response(JSON.stringify({ event: { ...existingPinned, ...body } }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' }
+          })
+        );
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify({ events: [existingPinned] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' }
+        })
+      );
+    });
+
+    renderAdminApp('/admin/events/new', fetchMock);
+
+    await user.type(screen.getByLabelText(/event code/i), 'GEO-01');
+    await user.type(screen.getByLabelText(/event name/i), 'Coastal Jazz');
+    await user.type(screen.getByLabelText(/venue/i), 'Harbour Hall');
+    await user.type(screen.getByLabelText(/start date and time/i), '2099-12-25T18:00');
+    await user.type(screen.getByLabelText(/ticket price/i), '750');
+    await user.type(screen.getByLabelText(/starting capacity/i), '25');
+
+    // Selecting Mumbai preset populates coordinates and location label
+    await user.click(screen.getByRole('button', { name: 'Mumbai' }));
+    expect(screen.getByLabelText(/^latitude$/i)).toHaveValue('18.922');
+    expect(screen.getByLabelText(/^longitude$/i)).toHaveValue('72.8347');
+    expect(screen.getByLabelText(/location label/i)).toHaveValue('Colaba Waterfront, Mumbai');
+
+    await user.click(screen.getByRole('button', { name: /create event/i }));
+    await waitFor(() => {
+      expect(capturedPosts).toHaveLength(1);
+    });
+    expect(capturedPosts[0]).toMatchObject({
+      code: 'GEO-01',
+      latitude: 18.922,
+      longitude: 72.8347,
+      locationLabel: 'Colaba Waterfront, Mumbai'
+    });
+
+    // In edit mode on a pinned event, Clear pin removes coordinates and sends null to clear DB pin
+    renderAdminApp(`/admin/events/${existingPinned.id}/edit`, fetchMock);
+    await waitFor(() => {
+      expect(screen.getByDisplayValue('PIN-01')).toBeInTheDocument();
+    });
+    expect(screen.getByLabelText(/^latitude$/i)).toHaveValue('18.922');
+
+    await user.click(screen.getByRole('button', { name: /clear pin/i }));
+    expect(screen.getByLabelText(/^latitude$/i)).toHaveValue('');
+    expect(screen.getByLabelText(/^longitude$/i)).toHaveValue('');
+    expect(screen.getByLabelText(/location label/i)).toHaveValue('');
+
+    const saveButtons = screen.getAllByRole('button', { name: /save changes/i });
+    await user.click(saveButtons[saveButtons.length - 1]!);
+    await waitFor(() => {
+      expect(capturedPuts).toHaveLength(1);
+    });
+    expect(capturedPuts[0]).toMatchObject({
+      latitude: null,
+      longitude: null,
+      locationLabel: null
+    });
+  });
 });

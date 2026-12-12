@@ -783,4 +783,68 @@ describe('Events discovery, filters, and booking flows (U02, U03, U04, U06, U12)
       expect(screen.getByText('Filtered Jazz')).toBeInTheDocument();
     });
   });
+
+  it('supports location nearby-first sorting, Show venue map toggle, and Check on map focus in EventsPage', async () => {
+    const user = userEvent.setup();
+    const goaEvent = makeEvent({
+      id: 'evt-goa',
+      code: 'GOA-1',
+      name: 'Goa Sunset Play',
+      venue: 'Campal Stage',
+      startsAt: '2099-12-18T14:00:00.000Z',
+      latitude: 15.4989,
+      longitude: 73.8165,
+      locationLabel: 'Campal, Panaji, Goa'
+    });
+    const mumbaiEvent = makeEvent({
+      id: 'evt-bom',
+      code: 'BOM-1',
+      name: 'Harbour Quartet',
+      venue: 'Harbour Hall',
+      startsAt: '2099-12-25T14:00:00.000Z',
+      latitude: 18.922,
+      longitude: 72.8347,
+      locationLabel: 'Colaba Waterfront, Mumbai'
+    });
+
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(JSON.stringify({ events: [goaEvent, mumbaiEvent] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      })
+    );
+
+    renderEventsPage({ fetchFn: fetchMock });
+
+    await waitFor(() => {
+      expect(screen.getByText('Goa Sunset Play')).toBeInTheDocument();
+    });
+
+    // Map is hidden by default until toggled or Check on map is clicked
+    expect(screen.queryByTestId('leaflet-map-canvas')).not.toBeInTheDocument();
+
+    const mumbaiBtn = screen.getByRole('button', { name: 'Mumbai' });
+    await user.click(mumbaiBtn);
+
+    const cards = screen.getAllByRole('article');
+    expect(cards[0]).toHaveTextContent('Harbour Quartet');
+    expect(cards[0]).toHaveTextContent('0.0 km away');
+    expect(cards[1]).toHaveTextContent('Goa Sunset Play');
+
+    const sortToggle = screen.getByRole('button', { name: /sort nearby first/i });
+    expect(sortToggle).toHaveAttribute('aria-pressed', 'true');
+    await user.click(sortToggle);
+    expect(sortToggle).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getAllByRole('article')[0]).toHaveTextContent('Goa Sunset Play');
+
+    await user.click(sortToggle);
+    expect(screen.getAllByRole('article')[0]).toHaveTextContent('Harbour Quartet');
+
+    const goaCard = screen.getByText('Goa Sunset Play').closest('article')!;
+    await user.click(within(goaCard).getByRole('button', { name: /check on map/i }));
+
+    expect(screen.getByTestId('leaflet-map-canvas')).toBeInTheDocument();
+    expect(screen.getByText(/Goa Sunset Play at Campal Stage/i)).toBeInTheDocument();
+    expect(screen.getByText(/15\.4989, 73\.8165/)).toBeInTheDocument();
+  });
 });
