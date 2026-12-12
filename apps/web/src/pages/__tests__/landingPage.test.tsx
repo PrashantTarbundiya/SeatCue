@@ -94,6 +94,28 @@ describe('Hallmark LandingPage (/)', () => {
     }
   });
 
+  it('links the featured ticket to a bookable concert with its live INR price', async () => {
+    const events = [
+      makeEvent({ id: 'past', name: 'Yesterday', startsAt: '2001-01-01T12:00:00Z' }),
+      makeEvent({ id: 'full', name: 'Full house', seatsAvailable: 0 }),
+      makeEvent({ ticketPriceMinor: 82550 })
+    ];
+    renderLanding(async () => Response.json({ events, userLocation: null }));
+
+    const ticket = await screen.findByRole('link', { name: /view midnight quartet/i });
+    expect(ticket).toHaveTextContent('₹825.50');
+    expect(ticket).toHaveAttribute('href', '#show-evt-mumbai');
+    expect(screen.getByRole('heading', { name: 'Midnight Quartet' }).closest('article'))
+      .toHaveAttribute('id', 'show-evt-mumbai');
+  });
+
+  it('does not promote a sold-out concert', async () => {
+    const events = [makeEvent({ seatsAvailable: 0 })];
+    renderLanding(async () => Response.json({ events, userLocation: null }));
+    expect(await screen.findByText('Sold out')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /view midnight quartet/i })).toBeNull();
+  });
+
   it('renders editorial hero, public catalogue, city nearby-first sorting, and Check on map inspection', async () => {
     const user = userEvent.setup();
     const mumbaiEvt = makeEvent();
