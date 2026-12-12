@@ -24,6 +24,20 @@ export interface EventItem {
   ticketPriceMinor: number;
   capacity: number;
   seatsAvailable: number;
+  latitude?: number;
+  longitude?: number;
+  locationLabel?: string;
+  distanceKm?: number;
+}
+
+export interface GeoCoordinates {
+  lat: number;
+  lng: number;
+}
+
+export interface PublicEventsResponse {
+  events: EventItem[];
+  userLocation: GeoCoordinates | null;
 }
 
 export interface BookingEventSummary {
@@ -67,6 +81,9 @@ export interface CreateEventPayload {
   startsAt: string;
   ticketPriceMinor: number;
   capacity: number;
+  latitude?: number | null;
+  longitude?: number | null;
+  locationLabel?: string | null;
 }
 
 export interface UpdateEventPayload {
@@ -76,6 +93,9 @@ export interface UpdateEventPayload {
   category: EventCategory;
   startsAt: string;
   ticketPriceMinor: number;
+  latitude?: number | null;
+  longitude?: number | null;
+  locationLabel?: string | null;
 }
 
 export interface BookEventResponse {

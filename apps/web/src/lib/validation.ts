@@ -15,6 +15,7 @@ export const LIMITS = {
   nameMax: 120,
   venueMin: 1,
   venueMax: 160,
+  locationLabelMax: 160,
   ticketPriceMinorMin: 0,
   ticketPriceMinorMax: MAX_TICKET_PRICE_MINOR,
   capacityMin: 0,
@@ -63,10 +64,18 @@ export interface EventFormValues {
   startsAtLocal: string;
   ticketPriceInr: string;
   capacity: string;
+  latitude?: string;
+  longitude?: string;
+  locationLabel?: string;
 }
 
 export type EventFormField = keyof EventFormValues;
 export type EventFormErrors = Partial<Record<EventFormField, string>>;
+
+export interface EventFormGeoState {
+  hadCoordinates?: boolean;
+  hadLocationLabel?: boolean;
+}
 
 export interface ParsedEventPayload {
   code: string;
@@ -76,6 +85,27 @@ export interface ParsedEventPayload {
   startsAt: string;
   ticketPriceMinor: number;
   capacity?: number;
+  latitude?: number | null;
+  longitude?: number | null;
+  locationLabel?: string | null;
+}
+
+const COORDINATE_PATTERN = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/;
+
+function parseCoordinateInput(
+  raw: string,
+  label: string,
+  min: number,
+  max: number
+): ParseResult<number> {
+  if (!COORDINATE_PATTERN.test(raw)) {
+    return { ok: false, error: `${label} must be a number between ${min} and ${max}.` };
+  }
+  const num = Number(raw);
+  if (!Number.isFinite(num) || num < min || num > max) {
+    return { ok: false, error: `${label} must be a number between ${min} and ${max}.` };
+  }
+  return { ok: true, value: num === 0 ? 0 : num };
 }
 
 export function validateWholeNumberInRange(
@@ -111,7 +141,8 @@ export function validateEventForm(
   values: EventFormValues,
   mode: 'create' | 'edit',
   nowMs: number = Date.now(),
-  preservedStartsAtIso?: string
+  preservedStartsAtIso?: string,
+  geoState?: EventFormGeoState
 ): { errors: EventFormErrors; parsed?: ParsedEventPayload } {
   const errors: EventFormErrors = {};
 
@@ -162,6 +193,51 @@ export function validateEventForm(
     }
   }
 
+  const rawLat = (values.latitude ?? '').trim();
+  const rawLng = (values.longitude ?? '').trim();
+  const rawLocationLabel = (values.locationLabel ?? '').trim();
+
+  let latitudeValue: number | null | undefined;
+  let longitudeValue: number | null | undefined;
+
+  if (rawLat.length > 0 && rawLng.length === 0) {
+    errors.longitude = 'Provide both latitude and longitude together.';
+  } else if (rawLng.length > 0 && rawLat.length === 0) {
+    errors.latitude = 'Provide both latitude and longitude together.';
+  }
+
+  if (rawLat.length > 0) {
+    const latRes = parseCoordinateInput(rawLat, 'Latitude', -90, 90);
+    if (!latRes.ok) {
+      errors.latitude = latRes.error;
+    } else {
+      latitudeValue = latRes.value;
+    }
+  }
+
+  if (rawLng.length > 0) {
+    const lngRes = parseCoordinateInput(rawLng, 'Longitude', -180, 180);
+    if (!lngRes.ok) {
+      errors.longitude = lngRes.error;
+    } else {
+      longitudeValue = lngRes.value;
+    }
+  }
+
+  if (rawLat.length === 0 && rawLng.length === 0 && mode === 'edit' && geoState?.hadCoordinates) {
+    latitudeValue = null;
+    longitudeValue = null;
+  }
+
+  let locationLabelValue: string | null | undefined;
+  if (rawLocationLabel.length > LIMITS.locationLabelMax) {
+    errors.locationLabel = `Location label must be between 1 and ${LIMITS.locationLabelMax} characters.`;
+  } else if (rawLocationLabel.length > 0) {
+    locationLabelValue = rawLocationLabel;
+  } else if (mode === 'edit' && geoState?.hadLocationLabel) {
+    locationLabelValue = null;
+  }
+
   if (Object.keys(errors).length > 0 || !startsAtIso || !priceResult.ok || !isEventCategory(values.category)) {
     return { errors };
   }
@@ -175,7 +251,11 @@ export function validateEventForm(
       category: values.category,
       startsAt: startsAtIso,
       ticketPriceMinor: priceResult.value,
-      ...(mode === 'create' ? { capacity: capacityValue } : {})
+      ...(mode === 'create' ? { capacity: capacityValue } : {}),
+      ...(latitudeValue !== undefined && longitudeValue !== undefined
+        ? { latitude: latitudeValue, longitude: longitudeValue }
+        : {}),
+      ...(locationLabelValue !== undefined ? { locationLabel: locationLabelValue } : {})
     }
   };
 }

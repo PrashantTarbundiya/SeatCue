@@ -6,7 +6,9 @@ import type {
   CreateEventPayload,
   EventItem,
   EventSearchParams,
+  GeoCoordinates,
   LoginResponse,
+  PublicEventsResponse,
   UpdateEventPayload,
   User
 } from '../types/api.ts';
@@ -49,6 +51,7 @@ export interface RequestOptions {
 export interface ApiClient {
   register(email: string, password: string): Promise<User>;
   login(email: string, password: string): Promise<LoginResponse>;
+  getPublicEvents(location?: GeoCoordinates, options?: RequestOptions): Promise<PublicEventsResponse>;
   listEvents(options?: RequestOptions): Promise<EventItem[]>;
   searchEvents(params: EventSearchParams, options?: RequestOptions): Promise<EventItem[]>;
   createEvent(payload: CreateEventPayload): Promise<EventItem>;
@@ -235,6 +238,21 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
         method: 'POST',
         body: { email, password },
         requiresAuth: false
+      });
+    },
+
+    async getPublicEvents(location, reqOptions) {
+      const search = new URLSearchParams();
+      if (location) {
+        search.set('lat', String(location.lat));
+        search.set('lng', String(location.lng));
+      }
+      const qs = search.toString();
+      const path = qs ? `/public/events?${qs}` : '/public/events';
+      return request<PublicEventsResponse>(path, {
+        method: 'GET',
+        requiresAuth: false,
+        signal: reqOptions?.signal
       });
     },
 
