@@ -1,3 +1,4 @@
+import { ui } from '../components/ui.ts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ApiError, UnknownOutcomeError } from '../api/client.ts';
@@ -124,17 +125,17 @@ export function AdminEventsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-ink pb-4">
+      <div className={ui.heading}>
         <div>
-          <h1 className="font-display text-2xl font-bold text-ink sm:text-3xl">
+          <h1 className={ui.title}>
             Manage events
           </h1>
-          <p className="mt-1 text-sm text-ink-2">
-            Create upcoming performances, edit details, add seat capacity, or remove unused events.
+          <p className={ui.intro}>
+            Manage performances, ticket prices and seat availability.
           </p>
         </div>
 
-        <Link to="/admin/events/new" className="sc-btn sc-btn-primary">
+        <Link to="/admin/events/new" className={ui.primary}>
           <PlusIcon className="h-4 w-4" />
           <span>New event</span>
         </Link>
@@ -148,7 +149,7 @@ export function AdminEventsPage() {
               type="button"
               onClick={() => setStatusNotice(null)}
               aria-label="Dismiss notice"
-              className="sc-btn sc-btn-secondary sc-btn-sm"
+              className={`${ui.secondary} min-h-9! px-3! py-1!`}
             >
               Dismiss
             </button>
@@ -159,7 +160,7 @@ export function AdminEventsPage() {
       ) : null}
 
       {isLoading && events === null ? (
-        <div role="status" className="sc-card p-8 text-center text-sm text-ink-2">
+        <div role="status" className={`${ui.card} p-8 text-center text-sm text-ink-2`}>
           Loading upcoming catalogue…
         </div>
       ) : null}
@@ -177,7 +178,7 @@ export function AdminEventsPage() {
             <button
               type="button"
               onClick={handleRefreshCatalogue}
-              className="sc-btn sc-btn-danger-outline sc-btn-sm"
+              className={`${ui.danger} min-h-9! px-3! py-1!`}
             >
               Retry
             </button>
@@ -188,7 +189,7 @@ export function AdminEventsPage() {
       ) : null}
 
       {!isLoading && !loadError && events !== null && events.length === 0 ? (
-        <section className="sc-card p-8 text-center">
+        <section className={ui.empty}>
           <h2 className="mx-auto font-display text-base font-bold text-ink">
             No upcoming events
           </h2>
@@ -196,7 +197,7 @@ export function AdminEventsPage() {
             Create an event to open ticket sales in SeatCue.
           </p>
           <div className="mt-4">
-            <Link to="/admin/events/new" className="sc-btn sc-btn-primary">
+            <Link to="/admin/events/new" className={ui.primary}>
               New event
             </Link>
           </div>
@@ -208,24 +209,24 @@ export function AdminEventsPage() {
           {events.map((evt) => {
             const upcoming = isEventUpcoming(evt.startsAt, nowMs);
             return (
-              <article key={evt.id} className="sc-card p-5">
+              <article key={evt.id} className="mb-0! border-b border-rule px-1 py-6 wrap-anywhere first:pt-0">
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                   <div className="min-w-0 space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="sc-tag border border-rule bg-paper font-outlier font-normal text-ink-2">
+                      <span className={`${ui.tag} border border-rule bg-paper font-outlier font-normal text-ink-2`}>
                         {evt.code}
                       </span>
-                      <span className="sc-tag border border-rule bg-paper-2 text-ink-2">
+                      <span className={`${ui.tag} border border-rule bg-paper-2 text-ink-2`}>
                         {evt.category.charAt(0).toUpperCase() + evt.category.slice(1)}
                       </span>
                       {!upcoming ? (
-                        <span className="sc-tag border border-rule bg-paper-3 text-ink-2">
+                        <span className={`${ui.tag} border border-rule bg-paper-3 text-ink-2`}>
                           Started
                         </span>
                       ) : null}
                     </div>
 
-                    <h2 className="max-w-none font-display text-lg font-bold text-ink">
+                    <h2 className={ui.itemTitle}>
                       {evt.name}
                     </h2>
 
@@ -254,6 +255,12 @@ export function AdminEventsPage() {
                         <p className="text-sm font-semibold text-ink tabular-nums">
                           {evt.seatsAvailable} / {evt.capacity} seats
                         </p>
+                        <meter
+                          className="block h-3 w-full [&::-webkit-meter-bar]:border-0 [&::-webkit-meter-bar]:bg-paper-3 [&::-webkit-meter-optimum-value]:bg-accent"
+                          aria-label="Seats available"
+                          value={evt.seatsAvailable}
+                          max={Math.max(evt.capacity, 1)}
+                        />
                       </div>
                     </div>
 
@@ -261,7 +268,7 @@ export function AdminEventsPage() {
                       <Link
                         to={`/admin/events/${evt.id}/edit`}
                         state={{ event: evt }}
-                        className="sc-btn sc-btn-secondary sc-btn-sm"
+                        className={`${ui.secondary} min-h-9! px-3! py-1!`}
                       >
                         Edit
                       </Link>
@@ -269,14 +276,14 @@ export function AdminEventsPage() {
                         type="button"
                         disabled={!upcoming}
                         onClick={() => setAddSeatsEventId(evt.id)}
-                        className="sc-btn sc-btn-secondary sc-btn-sm"
+                        className={`${ui.secondary} min-h-9! px-3! py-1!`}
                       >
                         Add seats
                       </button>
                       <button
                         type="button"
                         onClick={() => setDeleteEventId(evt.id)}
-                        className="sc-btn sc-btn-danger-outline sc-btn-sm"
+                        className={`${ui.danger} min-h-9! px-3! py-1!`}
                       >
                         Delete
                       </button>

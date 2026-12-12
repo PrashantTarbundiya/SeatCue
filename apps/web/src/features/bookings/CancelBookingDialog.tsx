@@ -1,3 +1,4 @@
+import { ui } from '../../components/ui.ts';
 import { useEffect, useRef, useState } from 'react';
 import { ApiError, UnknownOutcomeError } from '../../api/client.ts';
 import { useAuth } from '../../auth/AuthContext.tsx';
@@ -121,7 +122,7 @@ export function CancelBookingDialog({
               type="button"
               disabled={isSubmitting}
               onClick={onClose}
-              className="sc-btn sc-btn-secondary"
+              className={ui.secondary}
             >
               {isTerminalConflict ? 'Close' : 'Keep booking'}
             </button>
@@ -130,7 +131,7 @@ export function CancelBookingDialog({
               type="button"
               disabled={isSubmitting || isTerminalConflict}
               onClick={() => void handleConfirm()}
-              className="sc-btn sc-confirm-destructive disabled:border-rule disabled:bg-paper-3 disabled:text-muted disabled:opacity-100"
+              className={`${ui.destructive} disabled:border-rule disabled:bg-paper-3 disabled:text-muted disabled:opacity-100!`}
             >
               {isSubmitting ? 'Cancelling…' : 'Confirm cancellation'}
             </button>

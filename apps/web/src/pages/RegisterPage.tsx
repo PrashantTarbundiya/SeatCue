@@ -1,3 +1,5 @@
+import { ui } from '../components/ui.ts';
+import jazzPoster from '../assets/seatcue-jazz.jpg';
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ApiError, UnknownOutcomeError } from '../api/client.ts';
@@ -83,14 +85,14 @@ export function RegisterPage() {
   };
 
   return (
-    <div className="mx-auto max-w-md py-2 sm:py-6">
-      <section aria-labelledby="register-heading" className="sc-card p-6 sm:p-8">
+    <div className={ui.auth}>
+      <section aria-labelledby="register-heading" className="min-w-0 p-[clamp(1.5rem,3.5vw,4rem)] lg:col-start-1 lg:row-start-1">
         <div className="border-b border-ink pb-4">
-          <h1 id="register-heading" className="font-display text-2xl font-bold text-ink">
+          <h1 id="register-heading" className={`${ui.title} text-[clamp(2rem,3.25vw,3rem)]!`}>
             Create an attendee account
           </h1>
-          <p className="mt-1.5 text-sm text-ink-2">
-            Register with your email to browse upcoming events and book seats.
+          <p className={ui.intro}>
+            Use your email to book tickets and keep your receipts together.
           </p>
         </div>
 
@@ -117,7 +119,7 @@ export function RegisterPage() {
               onChange={(e) => setEmail(e.target.value)}
               aria-invalid={fieldErrors.email ? 'true' : undefined}
               aria-describedby={fieldErrors.email ? emailErrId : undefined}
-              className="sc-input mt-1.5"
+              className={`${ui.input} mt-1.5`}
               placeholder="asha@example.com"
             />
             <p
@@ -147,9 +149,9 @@ export function RegisterPage() {
               aria-describedby={
                 fieldErrors.password ? `${passwordHintId} ${passwordErrId}` : passwordHintId
               }
-              className="sc-input mt-1.5"
+              className={`${ui.input} mt-1.5`}
             />
-            <label className="mt-2 inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-ink-2">
+            <label className="mt-2 inline-flex min-h-8 cursor-pointer items-center gap-2 text-sm font-semibold text-ink-2">
               <input
                 type="checkbox"
                 checked={showPassword}
@@ -172,7 +174,7 @@ export function RegisterPage() {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="sc-btn sc-btn-primary w-full"
+            className={`${ui.primary} min-h-12! w-full`}
           >
             {isSubmitting ? 'Creating account…' : 'Create account'}
           </button>
@@ -180,11 +182,12 @@ export function RegisterPage() {
 
         <p className="mt-6 border-t border-rule pt-4 text-sm text-ink-2">
           Already registered?{' '}
-          <Link to="/login" className="sc-link">
+          <Link to="/login" className={ui.link}>
             Sign in
           </Link>
         </p>
       </section>
+      <img src={jazzPoster} alt="" className={ui.authPoster} />
     </div>
   );
 }

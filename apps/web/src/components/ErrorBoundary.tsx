@@ -1,3 +1,4 @@
+import { ui } from '../components/ui.ts';
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { AlertIcon } from './Icons.tsx';
 
@@ -46,7 +47,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
           <section
             role="alert"
             aria-labelledby="error-boundary-heading"
-            className="sc-card p-6 sm:p-8"
+            className={`${ui.card} p-6 sm:p-8`}
           >
             <div className="flex items-start gap-3.5 border-b border-ink pb-4">
               <AlertIcon className="mt-1 h-5 w-5 shrink-0 text-error" />
@@ -67,14 +68,14 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
               <button
                 type="button"
                 onClick={this.handleReload}
-                className="sc-btn sc-btn-primary"
+                className={ui.primary}
               >
                 Reload page
               </button>
               <a
                 href="/"
                 onClick={this.handleReset}
-                className="sc-btn sc-btn-secondary"
+                className={ui.secondary}
               >
                 Return home
               </a>

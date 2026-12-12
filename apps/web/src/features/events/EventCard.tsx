@@ -1,9 +1,11 @@
+import { ui } from '../../components/ui.ts';
 import { useId } from 'react';
 import { CalendarIcon, MapPinIcon } from '../../components/Icons.tsx';
 import { formatLocalDateTime, isEventUpcoming } from '../../lib/datetime.ts';
 import { formatDistanceKm, hasCoordinates } from '../../lib/geo.ts';
 import { formatInrFromMinor } from '../../lib/money.ts';
 import type { EventItem } from '../../types/api.ts';
+import { EventArt } from './EventArt.tsx';
 
 export interface EventCardProps {
   event: EventItem;
@@ -38,21 +40,22 @@ export function EventCard({ event, nowMs, onBook, onCheckOnMap }: EventCardProps
   }
 
   return (
-    <article className="sc-card flex flex-col justify-between p-5">
+    <article className={`${ui.card} flex flex-col justify-between gap-5 px-(--inset) pb-(--inset) wrap-anywhere transition-colors duration-120 [--inset:clamp(1rem,1.55vw,1.5rem)] focus-within:border-accent hover:border-accent`}>
       <div>
+        <EventArt category={event.category} />
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="sc-tag border border-rule bg-paper-2 text-ink-2">
+            <span className="text-sm font-semibold text-ink-2">
               {formatCategoryLabel(event.category)}
             </span>
-            <span className="sc-tag border border-rule bg-paper font-outlier font-normal text-ink-2">
+            <span className="font-outlier text-xs text-muted">
               {event.code}
             </span>
           </div>
-          <span className={`sc-tag ${statusBadgeClass}`}>{statusLabel}</span>
+          <span className={`${ui.tag} ${statusBadgeClass}`}>{statusLabel}</span>
         </div>
 
-        <h2 className="mt-3 max-w-none font-display text-lg font-bold leading-snug text-ink">
+        <h2 className={`${ui.itemTitle} mt-3`}>
           {event.name}
         </h2>
 
@@ -74,18 +77,18 @@ export function EventCard({ event, nowMs, onBook, onCheckOnMap }: EventCardProps
 
         {typeof event.distanceKm === 'number' ? (
           <p className="mt-3">
-            <span className="sc-tag bg-accent-soft text-accent-soft-ink tabular-nums">
+            <span className={`${ui.tag} bg-accent-soft text-accent-soft-ink tabular-nums`}>
               {formatDistanceKm(event.distanceKm)}
             </span>
           </p>
         ) : null}
       </div>
 
-      <div className="mt-5 border-t border-rule pt-4">
+      <div className="border-t border-dashed border-rule pt-4 [&_p[id]]:flex-[1_1_9rem] [&_button:only-of-type:enabled]:grow [&_button+button]:ml-auto max-sm:[&_button]:px-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div>
             <p className="text-xs text-muted">Ticket price</p>
-            <p className="font-display text-lg font-bold text-ink tabular-nums">
+            <p className={`${ui.itemTitle} tabular-nums`}>
               {formatInrFromMinor(event.ticketPriceMinor)}
             </p>
           </div>
@@ -103,7 +106,7 @@ export function EventCard({ event, nowMs, onBook, onCheckOnMap }: EventCardProps
             disabled={isDisabled}
             aria-describedby={disabledReason ? reasonId : undefined}
             onClick={() => onBook(event)}
-            className="sc-btn sc-btn-primary disabled:border-rule disabled:bg-paper-3 disabled:text-muted disabled:opacity-100"
+            className={`${ui.primary} disabled:border-rule disabled:bg-paper-3 disabled:text-muted disabled:opacity-100!`}
           >
             Book tickets
           </button>
@@ -111,7 +114,7 @@ export function EventCard({ event, nowMs, onBook, onCheckOnMap }: EventCardProps
             <button
               type="button"
               onClick={() => onCheckOnMap(event)}
-              className="sc-btn sc-btn-secondary"
+              className={ui.secondary}
             >
               Check on map
             </button>

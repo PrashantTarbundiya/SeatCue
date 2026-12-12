@@ -1,3 +1,4 @@
+import { ui } from '../components/ui.ts';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ApiError, UnknownOutcomeError } from '../api/client.ts';
@@ -137,22 +138,22 @@ export function AdminEventFormPage({ mode }: { mode: 'create' | 'edit' }) {
   };
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    <div className="mx-auto max-w-4xl [&_legend]:px-2 [&_legend]:text-lg space-y-6">
       <div className="border-b border-ink pb-4">
-        <Link to="/admin/events" className="sc-link text-sm">
+        <Link to="/admin/events" className={`${ui.link} text-sm`}>
           Back to Manage events
         </Link>
-        <h1 className="mt-2 font-display text-2xl font-bold text-ink sm:text-3xl">
+        <h1 className={`${ui.title} mt-3`}>
           {mode === 'create' ? 'Create event' : 'Edit event'}
         </h1>
-        <p className="mt-1 text-sm text-ink-2">
+        <p className={ui.intro}>
           {mode === 'create'
             ? 'Set event identity, start schedule, INR ticket price, and initial seat capacity.'
             : 'Update editable event details. Capacity and seat availability remain managed separately.'}
         </p>
       </div>
 
-      <section className="sc-card p-6 sm:p-8">
+      <section className="min-w-0">
         {isLoading ? (
           <p role="status" className="text-sm text-ink-2">
             Loading event details…
@@ -162,7 +163,7 @@ export function AdminEventFormPage({ mode }: { mode: 'create' | 'edit' }) {
             <FeedbackBanner variant="error">
               <span>{unavailableError}</span>
             </FeedbackBanner>
-            <Link to="/admin/events" className="sc-btn sc-btn-primary">
+            <Link to="/admin/events" className={ui.primary}>
               Return to Manage events
             </Link>
           </div>

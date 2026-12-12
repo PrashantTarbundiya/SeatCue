@@ -1,3 +1,4 @@
+import { ui } from '../../components/ui.ts';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiError } from '../../api/client.ts';
@@ -204,7 +205,7 @@ export function BookingDialog({
             </span>
           </FeedbackBanner>
 
-          <dl className="sc-well grid grid-cols-2 gap-3 px-4 py-3 text-sm">
+          <dl className="rounded-control bg-accent-soft grid grid-cols-2 gap-3 px-4 py-3 text-sm">
             <div>
               <dt className="text-xs text-muted">Booking ID</dt>
               <dd className="mt-0.5 break-all font-outlier text-xs text-ink">
@@ -235,14 +236,14 @@ export function BookingDialog({
             <button
               type="button"
               onClick={() => void handleCopyReference(receipt.booking.id)}
-              className="sc-btn sc-btn-secondary"
+              className={ui.secondary}
             >
               {copiedReference ? 'Copied reference' : 'Copy reference'}
             </button>
             <Link
               to="/bookings"
               onClick={handleClose}
-              className="sc-btn sc-btn-secondary"
+              className={ui.secondary}
             >
               View My Bookings
             </Link>
@@ -250,7 +251,7 @@ export function BookingDialog({
               ref={doneButtonRef}
               type="button"
               onClick={handleClose}
-              className="sc-btn sc-btn-primary"
+              className={ui.primary}
             >
               Done
             </button>
@@ -258,7 +259,7 @@ export function BookingDialog({
         </div>
       ) : event ? (
         <form noValidate onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-          <div className="sc-well flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
+          <div className="rounded-control bg-accent-soft flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
             <div>
               <p className="text-xs text-muted">Unit price</p>
               <p className="font-semibold text-ink tabular-nums">
@@ -283,7 +284,7 @@ export function BookingDialog({
             <FeedbackBanner variant="warning">
               <div className="space-y-2">
                 <p>{unknownOutcome}</p>
-                <Link to="/bookings" onClick={handleClose} className="sc-link inline-flex">
+                <Link to="/bookings" onClick={handleClose} className={`${ui.link} inline-flex`}>
                   Check My Bookings
                 </Link>
               </div>
@@ -322,7 +323,7 @@ export function BookingDialog({
               }}
               aria-invalid={fieldError ? 'true' : undefined}
               aria-describedby={fieldError ? qtyErrId : undefined}
-              className="sc-input mt-1.5 tabular-nums"
+              className={`${ui.input} mt-1.5 tabular-nums`}
             />
             {fieldError ? (
               <p id={qtyErrId} className="mt-1 min-h-[1lh] text-xs font-semibold text-error">
@@ -342,7 +343,7 @@ export function BookingDialog({
             )}
           </div>
 
-          <div className="sc-well flex items-center justify-between px-4 py-3">
+          <div className="rounded-control bg-accent-soft flex items-center justify-between px-4 py-3">
             <span className="text-sm text-ink-2">Estimated total</span>
             <span className="font-display text-lg font-bold text-ink tabular-nums">
               {estimatedTotal && estimatedTotal.ok
@@ -356,14 +357,14 @@ export function BookingDialog({
               type="button"
               disabled={isSubmitting}
               onClick={handleClose}
-              className="sc-btn sc-btn-secondary"
+              className={ui.secondary}
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={cannotSubmit}
-              className="sc-btn sc-btn-primary disabled:border-rule disabled:bg-paper-3 disabled:text-muted disabled:opacity-100"
+              className={`${ui.primary} disabled:border-rule disabled:bg-paper-3 disabled:text-muted disabled:opacity-100!`}
             >
               {isSubmitting ? 'Confirming…' : 'Confirm booking'}
             </button>

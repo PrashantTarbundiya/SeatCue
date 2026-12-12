@@ -1,3 +1,4 @@
+import { ui } from '../components/ui.ts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiError, UnknownOutcomeError } from '../api/client.ts';
@@ -159,17 +160,17 @@ export function BookingsPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-ink pb-4">
+    <div className="mx-auto max-w-6xl max-sm:[&_[role=group]]:gap-1 max-sm:[&_[role=group]_button]:px-2! space-y-6">
+      <div className={ui.heading}>
         <div>
-          <h1 className="font-display text-2xl font-bold text-ink sm:text-3xl">
+          <h1 className={ui.title}>
             My Bookings
           </h1>
-          <p className="mt-1 text-sm text-ink-2">
-            Review confirmed receipts, past attendance, and cancel eligible upcoming bookings.
+          <p className={ui.intro}>
+            View your receipts or cancel before an event starts.
           </p>
         </div>
-        <Link to="/events" className="sc-btn sc-btn-secondary">
+        <Link to="/events" className={ui.secondary}>
           Browse events
         </Link>
       </div>
@@ -181,7 +182,7 @@ export function BookingsPage() {
       ) : null}
 
       {isLoading && bookings === null ? (
-        <div role="status" className="sc-card p-8 text-center text-sm text-ink-2">
+        <div role="status" className={`${ui.card} p-8 text-center text-sm text-ink-2`}>
           Loading your bookings…
         </div>
       ) : null}
@@ -199,7 +200,7 @@ export function BookingsPage() {
             <button
               type="button"
               onClick={() => setRefreshNonce((n) => n + 1)}
-              className="sc-btn sc-btn-danger-outline sc-btn-sm"
+              className={`${ui.danger} min-h-9! px-3! py-1!`}
             >
               Retry
             </button>
@@ -210,7 +211,7 @@ export function BookingsPage() {
       ) : null}
 
       {!isLoading && !loadError && bookings !== null && bookings.length === 0 ? (
-        <section className="sc-card p-8 text-center">
+        <section className={ui.empty}>
           <h2 className="mx-auto font-display text-base font-bold text-ink">
             No bookings yet
           </h2>
@@ -218,7 +219,7 @@ export function BookingsPage() {
             Find an upcoming performance and reserve tickets to see your receipts here.
           </p>
           <div className="mt-4">
-            <Link to="/events" className="sc-btn sc-btn-primary">
+            <Link to="/events" className={ui.primary}>
               Explore upcoming events
             </Link>
           </div>
@@ -236,7 +237,7 @@ export function BookingsPage() {
               type="button"
               aria-pressed={statusFilter === 'all'}
               onClick={() => setStatusFilter('all')}
-              className={`sc-btn sc-btn-sm tabular-nums ${statusFilter === 'all' ? 'sc-btn-primary' : 'sc-btn-secondary'}`}
+              className={`${statusFilter === 'all' ? ui.primary : ui.secondary} px-3! tabular-nums`}
             >
               All ({statusCounts.all})
             </button>
@@ -244,7 +245,7 @@ export function BookingsPage() {
               type="button"
               aria-pressed={statusFilter === 'confirmed'}
               onClick={() => setStatusFilter('confirmed')}
-              className={`sc-btn sc-btn-sm tabular-nums ${statusFilter === 'confirmed' ? 'sc-btn-primary' : 'sc-btn-secondary'}`}
+              className={`${statusFilter === 'confirmed' ? ui.primary : ui.secondary} px-3! tabular-nums`}
             >
               Confirmed ({statusCounts.confirmed})
             </button>
@@ -252,14 +253,14 @@ export function BookingsPage() {
               type="button"
               aria-pressed={statusFilter === 'cancelled'}
               onClick={() => setStatusFilter('cancelled')}
-              className={`sc-btn sc-btn-sm tabular-nums ${statusFilter === 'cancelled' ? 'sc-btn-primary' : 'sc-btn-secondary'}`}
+              className={`${statusFilter === 'cancelled' ? ui.primary : ui.secondary} px-3! tabular-nums`}
             >
               Cancelled ({statusCounts.cancelled})
             </button>
           </div>
 
           {filteredBookings !== null && filteredBookings.length === 0 ? (
-            <section className="sc-card p-8 text-center">
+            <section className={ui.empty}>
               <h2 className="mx-auto font-display text-base font-bold text-ink">
                 {statusFilter === 'confirmed' ? 'No confirmed bookings' : 'No cancelled bookings'}
               </h2>
@@ -270,7 +271,7 @@ export function BookingsPage() {
                 <button
                   type="button"
                   onClick={() => setStatusFilter('all')}
-                  className="sc-btn sc-btn-secondary"
+                  className={ui.secondary}
                 >
                   Show all bookings
                 </button>
@@ -288,24 +289,24 @@ export function BookingsPage() {
                     : 'border border-rule bg-paper-3 text-ink-2';
 
                 return (
-                  <article key={booking.id} className="sc-card p-5">
+                  <article key={booking.id} className={`${ui.card} wrap-anywhere [&>div:first-child]:rounded-t-card [&>div:first-child]:bg-paper-2 [&>div:first-child]:p-[clamp(1rem,2.5vw,2rem)]`}>
                     <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
                       <div className="min-w-0 space-y-2">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="sc-tag border border-rule bg-paper font-outlier font-normal text-ink-2">
+                          <span className={`${ui.tag} border border-rule bg-paper font-outlier font-normal text-ink-2`}>
                             {booking.event.code}
                           </span>
-                          <span className={`sc-tag ${badgeClass}`}>
+                          <span className={`${ui.tag} ${badgeClass}`}>
                             {booking.status === 'confirmed' ? 'Confirmed' : 'Cancelled'}
                           </span>
                           {!isUpcoming ? (
-                            <span className="sc-tag border border-rule bg-paper-2 text-muted">
+                            <span className={`${ui.tag} border border-rule bg-paper-2 text-muted`}>
                               Past event
                             </span>
                           ) : null}
                         </div>
 
-                        <h2 className="max-w-none font-display text-lg font-bold text-ink">
+                        <h2 className={ui.itemTitle}>
                           {booking.event.name}
                         </h2>
 
@@ -332,7 +333,7 @@ export function BookingsPage() {
                           <button
                             type="button"
                             onClick={() => setSelectedBookingId(booking.id)}
-                            className="sc-btn sc-btn-danger-outline"
+                            className={ui.danger}
                           >
                             Cancel booking
                           </button>
@@ -346,7 +347,7 @@ export function BookingsPage() {
                       </div>
                     </div>
 
-                    <dl className="mt-4 grid grid-cols-1 gap-3 border-t border-rule pt-4 text-xs sm:grid-cols-2 lg:grid-cols-4">
+                    <dl className="grid grid-cols-2 gap-3 border-t border-dashed border-muted p-[clamp(1rem,2.5vw,2rem)] text-sm lg:grid-cols-4 [&>div:has(.font-outlier)]:max-sm:col-span-full">
                       <div>
                         <dt className="text-muted">Quantity</dt>
                         <dd className="mt-0.5 font-semibold text-ink tabular-nums">
@@ -382,7 +383,7 @@ export function BookingsPage() {
                           <button
                             type="button"
                             onClick={() => void handleCopyReference(booking.id)}
-                            className="sc-btn sc-btn-secondary sc-btn-sm"
+                            className={`${ui.secondary} min-h-9! px-3! py-1!`}
                           >
                             {copiedBookingId === booking.id ? 'Copied reference' : 'Copy reference'}
                           </button>

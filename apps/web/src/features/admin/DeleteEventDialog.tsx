@@ -1,3 +1,4 @@
+import { ui } from '../../components/ui.ts';
 import { useEffect, useRef, useState } from 'react';
 import { ApiError, UnknownOutcomeError } from '../../api/client.ts';
 import { useAuth } from '../../auth/AuthContext.tsx';
@@ -96,7 +97,7 @@ export function DeleteEventDialog({ event, onClose, onDeleted }: DeleteEventDial
               type="button"
               disabled={isSubmitting}
               onClick={onClose}
-              className="sc-btn sc-btn-secondary"
+              className={ui.secondary}
             >
               Cancel
             </button>
@@ -105,7 +106,7 @@ export function DeleteEventDialog({ event, onClose, onDeleted }: DeleteEventDial
               type="button"
               disabled={isSubmitting || hasConflict}
               onClick={() => void handleConfirm()}
-              className="sc-btn sc-confirm-destructive disabled:border-rule disabled:bg-paper-3 disabled:text-muted disabled:opacity-100"
+              className={`${ui.destructive} disabled:border-rule disabled:bg-paper-3 disabled:text-muted disabled:opacity-100!`}
             >
               {isSubmitting ? 'Deleting…' : 'Confirm delete'}
             </button>

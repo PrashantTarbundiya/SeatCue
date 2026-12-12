@@ -1,3 +1,4 @@
+import { ui } from '../components/ui.ts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ApiError, UnknownOutcomeError } from '../api/client.ts';
@@ -75,6 +76,9 @@ export function EventsPage() {
   const [selectedEvent, setSelectedEvent] = useState<EventItem | null>(null);
   const [sortNearby, setSortNearby] = useState(true);
   const [showVenueMap, setShowVenueMap] = useState(false);
+  const [showFilters, setShowFilters] = useState(
+    () => !window.matchMedia?.('(max-width: 63.99rem)').matches || filtersActive
+  );
   const [selectedMapEventId, setSelectedMapEventId] = useState<string | null>(null);
   const [mapFocusNonce, setMapFocusNonce] = useState(0);
 
@@ -275,25 +279,40 @@ export function EventsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-ink pb-4">
+      <div className={ui.heading}>
         <div>
-          <h1 className="font-display text-2xl font-bold text-ink sm:text-3xl">
+          <h1 className={ui.title}>
             Upcoming events
           </h1>
-          <p className="mt-1 text-sm text-ink-2">
-            Browse scheduled performances, check live seat availability, and book tickets.
+          <p className={ui.intro}>
+            Find nearby events or search by date and price.
           </p>
         </div>
-        {displayedEvents && displayedEvents.length > 0 ? (
-          <p className="text-sm font-semibold text-ink-2 tabular-nums">
-            Showing {displayedEvents.length} {displayedEvents.length === 1 ? 'event' : 'events'}
-          </p>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-4">
+          {displayedEvents && displayedEvents.length > 0 ? (
+            <p className="text-sm font-semibold text-ink-2 tabular-nums">
+              Showing {displayedEvents.length} {displayedEvents.length === 1 ? 'event' : 'events'}
+            </p>
+          ) : null}
+          <button
+            type="button"
+            className={ui.secondary}
+            aria-controls="catalogue-filters"
+            aria-expanded={showFilters}
+            onClick={() => setShowFilters((visible) => !visible)}
+          >
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+              <path d="M1 5h5m4 0h7M1 13h8m4 0h4" />
+              <circle cx="8" cy="5" r="2" /><circle cx="11" cy="13" r="2" />
+            </svg>
+            {showFilters ? 'Hide filters' : 'Show filters'}
+          </button>
+        </div>
       </div>
 
       <section
         aria-label="Location and map controls"
-        className="space-y-4 rounded-card border border-rule bg-paper-2 p-4 sm:p-5"
+        className={ui.cities}
       >
         <LocationToolbar
           userLocation={userLocation}
@@ -313,8 +332,8 @@ export function EventsPage() {
                   onClick={() => setSortNearby((v) => !v)}
                   className={
                     sortNearby
-                      ? 'sc-btn min-h-11 border-ink bg-accent-soft text-accent-soft-ink'
-                      : 'sc-btn sc-btn-secondary min-h-11'
+                      ? `${ui.button} border-ink bg-accent-soft text-accent-soft-ink`
+                      : ui.secondary
                   }
                 >
                   Sort nearby first
@@ -326,8 +345,8 @@ export function EventsPage() {
                 onClick={() => setShowVenueMap((v) => !v)}
                 className={
                   showVenueMap
-                    ? 'sc-btn min-h-11 border-ink bg-ink text-paper'
-                    : 'sc-btn sc-btn-secondary min-h-11'
+                    ? `${ui.button} border-ink bg-ink text-paper`
+                    : ui.secondary
                 }
               >
                 {showVenueMap ? 'Hide venue map' : 'Show venue map'}
@@ -353,81 +372,86 @@ export function EventsPage() {
         ) : null}
       </section>
 
-      <EventFilters
-        appliedFilters={appliedFilters}
-        externalErrors={rangeErrors}
-        onApply={handleApplyFilters}
-        onClear={handleClearFilters}
-      />
-
-      {isLoading && events === null ? (
-        <div role="status" className="sc-card p-8 text-center text-sm text-ink-2">
-          Loading upcoming events…
+      <div className={`grid grid-cols-1 items-start gap-[clamp(1.5rem,2.5vw,2.5rem)] ${showFilters ? 'lg:grid-cols-[20rem_minmax(0,1fr)]' : ''}`}>
+        <div id="catalogue-filters" hidden={!showFilters} className="lg:[@media(min-height:40rem)]:sticky lg:top-5">
+          <EventFilters
+            appliedFilters={appliedFilters}
+            externalErrors={rangeErrors}
+            onApply={handleApplyFilters}
+            onClear={handleClearFilters}
+          />
         </div>
-      ) : null}
-
-      {isLoading && events !== null ? (
-        <p role="status" className="text-xs font-semibold text-muted">
-          Refreshing upcoming events…
-        </p>
-      ) : null}
-
-      {loadError ? (
-        <FeedbackBanner
-          variant="error"
-          action={
-            <button
-              type="button"
-              onClick={() => setRefreshNonce((n) => n + 1)}
-              className="sc-btn sc-btn-danger-outline sc-btn-sm"
-            >
-              Retry
-            </button>
-          }
-        >
-          <span>{loadError}</span>
-        </FeedbackBanner>
-      ) : null}
-
-      {!isLoading && !loadError && displayedEvents !== null && displayedEvents.length === 0 ? (
-        <section className="sc-card p-8 text-center">
-          <h2 className="mx-auto font-display text-base font-bold text-ink">
-            {filtersActive
-              ? 'No upcoming events match your filters'
-              : 'No upcoming events scheduled'}
-          </h2>
-          <p className="mt-1.5 text-sm text-ink-2">
-            {filtersActive
-              ? 'Try widening your date or price bounds, or clear all filters to see every upcoming event.'
-              : 'New events added by an administrator will appear here.'}
-          </p>
-          {filtersActive ? (
-            <div className="mt-4">
-              <button
-                type="button"
-                onClick={handleClearFilters}
-                className="sc-btn sc-btn-secondary"
-              >
-                Clear filters
-              </button>
+        <div className="min-w-0 space-y-4">
+          {isLoading && events === null ? (
+            <div role="status" className={`${ui.card} p-8 text-center text-sm text-ink-2`}>
+              Loading upcoming events…
             </div>
           ) : null}
-        </section>
-      ) : null}
 
-      {displayedEvents !== null && displayedEvents.length > 0 ? (
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {displayedEvents.map((evt) => (
-            <EventCard
-              key={evt.id}
-              event={evt}
-              nowMs={nowMs}
-              onBook={(chosen) => setSelectedEvent(chosen)}
-              onCheckOnMap={handleCheckOnMap}
-            />
-          ))}
+          {isLoading && events !== null ? (
+            <p role="status" className="text-xs font-semibold text-muted">
+              Refreshing upcoming events…
+            </p>
+          ) : null}
+
+          {loadError ? (
+            <FeedbackBanner
+              variant="error"
+              action={
+                <button
+                  type="button"
+                  onClick={() => setRefreshNonce((n) => n + 1)}
+                  className={`${ui.danger} min-h-9! px-3! py-1!`}
+                >
+                  Retry
+                </button>
+              }
+            >
+              <span>{loadError}</span>
+            </FeedbackBanner>
+          ) : null}
+
+          {!isLoading && !loadError && displayedEvents !== null && displayedEvents.length === 0 ? (
+            <section className={ui.empty}>
+              <h2 className="mx-auto font-display text-base font-bold text-ink">
+                {filtersActive
+                  ? 'No upcoming events match your filters'
+                  : 'No upcoming events scheduled'}
+              </h2>
+              <p className="mt-1.5 text-sm text-ink-2">
+                {filtersActive
+                  ? 'Try widening your date or price bounds, or clear all filters to see every upcoming event.'
+                  : 'New events added by an administrator will appear here.'}
+              </p>
+              {filtersActive ? (
+                <div className="mt-4">
+                  <button
+                    type="button"
+                    onClick={handleClearFilters}
+                    className={ui.secondary}
+                  >
+                    Clear filters
+                  </button>
+                </div>
+              ) : null}
+            </section>
+          ) : null}
+
+          {displayedEvents !== null && displayedEvents.length > 0 ? (
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,21rem),1fr))] gap-6">
+              {displayedEvents.map((evt) => (
+                <EventCard
+                  key={evt.id}
+                  event={evt}
+                  nowMs={nowMs}
+                  onBook={(chosen) => setSelectedEvent(chosen)}
+                  onCheckOnMap={handleCheckOnMap}
+                />
+              ))}
+            </div>
+          ) : null}
         </div>
-      ) : null}
+      </div>
 
       <BookingDialog
         event={activeSelectedEvent}

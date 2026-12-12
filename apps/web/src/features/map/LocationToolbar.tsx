@@ -1,3 +1,4 @@
+import { ui } from '../../components/ui.ts';
 import type { ReactNode } from 'react';
 import { FeedbackBanner } from '../../components/FeedbackBanner.tsx';
 import { MapPinIcon } from '../../components/Icons.tsx';
@@ -34,7 +35,7 @@ export function LocationToolbar({
           type="button"
           onClick={onRequestBrowserLocation}
           disabled={isLocating}
-          className="sc-btn sc-btn-secondary min-h-11"
+          className={ui.secondary}
         >
           <MapPinIcon className="h-4 w-4 shrink-0 text-accent" />
           <span>{isLocating ? 'Locating…' : 'Use my location'}</span>
@@ -50,8 +51,8 @@ export function LocationToolbar({
               onClick={() => onSelectCity(city)}
               className={
                 isSelected
-                  ? 'sc-btn min-h-11 border-ink bg-accent-soft text-accent-soft-ink'
-                  : 'sc-btn sc-btn-secondary min-h-11'
+                  ? `${ui.button} border-ink bg-accent-soft text-accent-soft-ink`
+                  : ui.secondary
               }
             >
               {city.name}
@@ -63,7 +64,7 @@ export function LocationToolbar({
           <button
             type="button"
             onClick={onReset}
-            className="sc-btn sc-btn-secondary min-h-11"
+            className={ui.secondary}
           >
             Reset
           </button>

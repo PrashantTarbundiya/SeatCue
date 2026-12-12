@@ -1,3 +1,4 @@
+import { ui } from '../components/ui.ts';
 import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react';
 import { CloseIcon } from './Icons.tsx';
 
@@ -144,11 +145,11 @@ export function Dialog({
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
-        className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-card bg-paper p-6 text-ink shadow-card focus:outline-none"
+        className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-card bg-paper p-[clamp(1.125rem,3vw,2rem)] wrap-anywhere text-ink shadow-card focus:outline-none"
       >
         <div className="flex items-start justify-between gap-4 border-b border-ink pb-4">
           <div className="min-w-0">
-            <h2 id={titleId} className="max-w-none font-display text-lg font-bold text-ink">
+            <h2 id={titleId} className={ui.itemTitle}>
               {title}
             </h2>
             {description ? (
@@ -162,7 +163,7 @@ export function Dialog({
             onClick={onClose}
             disabled={preventClose}
             aria-label="Close dialog"
-            className="sc-btn sc-btn-secondary sc-btn-sm shrink-0 px-2.5"
+            className={`${ui.secondary} min-h-9! px-3! py-1! shrink-0 px-2.5`}
           >
             <CloseIcon />
           </button>

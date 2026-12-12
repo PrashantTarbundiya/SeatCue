@@ -1,3 +1,4 @@
+import { ui } from '../../components/ui.ts';
 import { useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiError, UnknownOutcomeError } from '../../api/client.ts';
@@ -269,7 +270,7 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
       ) : null}
 
       {mode === 'edit' && initialEvent ? (
-        <div className="sc-well grid grid-cols-1 gap-3 px-4 py-3 text-sm sm:grid-cols-2">
+        <div className="rounded-control bg-paper-2 grid grid-cols-1 gap-3 px-4 py-3 text-sm sm:grid-cols-2">
           <div>
             <p className="text-xs text-muted">Inventory capacity (read-only)</p>
             <p className="mt-0.5 font-semibold text-ink tabular-nums">
@@ -305,7 +306,7 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
             placeholder="MQ-01"
             aria-invalid={fieldErrors.code ? 'true' : undefined}
             aria-describedby={fieldErrors.code ? codeErrId : undefined}
-            className="sc-input mt-1.5 font-outlier"
+            className={`${ui.input} mt-1.5 font-outlier`}
           />
           <p
             id={fieldErrors.code ? codeErrId : undefined}
@@ -327,7 +328,7 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
             onChange={(e) => setValues((prev) => ({ ...prev, category: e.target.value }))}
             aria-invalid={fieldErrors.category ? 'true' : undefined}
             aria-describedby={fieldErrors.category ? categoryErrId : undefined}
-            className="sc-input mt-1.5"
+            className={`${ui.input} mt-1.5`}
           >
             {EVENT_CATEGORIES.map((cat) => (
               <option key={cat} value={cat}>
@@ -359,7 +360,7 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
           placeholder="Midnight Quartet"
           aria-invalid={fieldErrors.name ? 'true' : undefined}
           aria-describedby={fieldErrors.name ? nameErrId : undefined}
-          className="sc-input mt-1.5"
+          className={`${ui.input} mt-1.5`}
         />
         <p
           id={fieldErrors.name ? nameErrId : undefined}
@@ -384,7 +385,7 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
           placeholder="Harbour Hall"
           aria-invalid={fieldErrors.venue ? 'true' : undefined}
           aria-describedby={fieldErrors.venue ? venueErrId : undefined}
-          className="sc-input mt-1.5"
+          className={`${ui.input} mt-1.5`}
         />
         <p
           id={fieldErrors.venue ? venueErrId : undefined}
@@ -408,7 +409,7 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
             onChange={(e) => setValues((prev) => ({ ...prev, startsAtLocal: e.target.value }))}
             aria-invalid={fieldErrors.startsAtLocal ? 'true' : undefined}
             aria-describedby={startsAtDescribedBy || undefined}
-            className="sc-input mt-1.5"
+            className={`${ui.input} mt-1.5`}
           />
           {bookedSeatsCount > 0 ? (
             <p
@@ -442,7 +443,7 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
             placeholder="750 or 750.50"
             aria-invalid={fieldErrors.ticketPriceInr ? 'true' : undefined}
             aria-describedby={fieldErrors.ticketPriceInr ? priceErrId : undefined}
-            className="sc-input mt-1.5 tabular-nums"
+            className={`${ui.input} mt-1.5 tabular-nums`}
           />
           <p
             id={fieldErrors.ticketPriceInr ? priceErrId : undefined}
@@ -477,7 +478,7 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
             placeholder="50"
             aria-invalid={fieldErrors.capacity ? 'true' : undefined}
             aria-describedby={fieldErrors.capacity ? capacityErrId : undefined}
-            className="sc-input mt-1.5 tabular-nums sm:max-w-xs"
+            className={`${ui.input} mt-1.5 tabular-nums sm:max-w-xs`}
           />
           <p
             id={fieldErrors.capacity ? capacityErrId : undefined}
@@ -488,7 +489,7 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
         </div>
       ) : null}
 
-      <fieldset className="sc-well space-y-4 px-4 py-4">
+      <fieldset className="min-w-0 space-y-4 rounded-card border border-rule bg-paper-2 p-5">
         <legend className="px-1 text-sm font-semibold text-ink">Venue map pin (optional)</legend>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -497,7 +498,7 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
               key={city.id}
               type="button"
               onClick={() => handleSelectCityPreset(city)}
-              className="sc-btn sc-btn-secondary sc-btn-sm"
+              className={`${ui.secondary} min-h-9! px-3! py-1!`}
             >
               {city.name}
             </button>
@@ -505,7 +506,7 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
           <button
             type="button"
             onClick={handleClearPin}
-            className="sc-btn sc-btn-danger-outline sc-btn-sm"
+            className={`${ui.danger} min-h-9! px-3! py-1!`}
           >
             Clear pin
           </button>
@@ -527,7 +528,7 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
               placeholder="18.9220"
               aria-invalid={fieldErrors.latitude ? 'true' : undefined}
               aria-describedby={fieldErrors.latitude ? latitudeErrId : undefined}
-              className="sc-input mt-1.5 tabular-nums"
+              className={`${ui.input} mt-1.5 tabular-nums`}
             />
             <p
               id={fieldErrors.latitude ? latitudeErrId : undefined}
@@ -552,7 +553,7 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
               placeholder="72.8347"
               aria-invalid={fieldErrors.longitude ? 'true' : undefined}
               aria-describedby={fieldErrors.longitude ? longitudeErrId : undefined}
-              className="sc-input mt-1.5 tabular-nums"
+              className={`${ui.input} mt-1.5 tabular-nums`}
             />
             <p
               id={fieldErrors.longitude ? longitudeErrId : undefined}
@@ -577,7 +578,7 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
               placeholder="Colaba Waterfront, Mumbai"
               aria-invalid={fieldErrors.locationLabel ? 'true' : undefined}
               aria-describedby={fieldErrors.locationLabel ? locationLabelErrId : undefined}
-              className="sc-input mt-1.5"
+              className={`${ui.input} mt-1.5`}
             />
             <p
               id={fieldErrors.locationLabel ? locationLabelErrId : undefined}
@@ -598,10 +599,10 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
       </fieldset>
 
       <div className="flex flex-wrap items-center justify-end gap-3 border-t border-rule pt-4">
-        <Link to="/admin/events" className="sc-btn sc-btn-secondary">
+        <Link to="/admin/events" className={ui.secondary}>
           Cancel
         </Link>
-        <button type="submit" disabled={isSubmitting} className="sc-btn sc-btn-primary">
+        <button type="submit" disabled={isSubmitting} className={ui.primary}>
           {isSubmitting
             ? 'Saving…'
             : mode === 'create'

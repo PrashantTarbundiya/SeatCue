@@ -1,3 +1,4 @@
+import { ui } from '../components/ui.ts';
 import type { ReactNode } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.tsx';
@@ -25,7 +26,7 @@ export function Layout({ children }: { children: ReactNode }) {
   };
 
   return (
-    <div className="min-h-dvh bg-paper text-ink">
+    <div className="min-h-dvh bg-paper text-ink selection:bg-accent-soft selection:text-accent-soft-ink [scrollbar-color:var(--color-muted)_var(--color-paper)]">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[var(--z-toast)] focus:rounded-control focus:bg-ink focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-paper"
@@ -33,14 +34,14 @@ export function Layout({ children }: { children: ReactNode }) {
         Skip to main content
       </a>
 
-      <header className="border-b border-ink bg-paper">
-        <div className="mx-auto flex max-w-[var(--container)] flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6 lg:px-10">
+      <header className="[&_nav_a]:max-sm:px-2 [&_nav_a]:max-[23rem]:px-1.5 [&_nav_a]:max-[23rem]:text-[0.8125rem] border-b border-ink bg-paper">
+        <div className="mx-auto flex max-w-[var(--container)] flex-wrap items-center justify-between gap-2 px-4 sm:gap-4 py-3.5 sm:px-6 lg:px-10">
           <div className="flex min-w-0 items-center gap-3">
             <Link
               to="/"
-              className="inline-flex items-center gap-2.5 rounded-control py-1 font-display text-lg font-bold tracking-tight whitespace-nowrap text-ink transition-colors duration-[var(--dur-micro)] ease-out hover:text-accent active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              className="inline-flex items-center gap-2 rounded-control py-1 font-display text-lg sm:text-[1.375rem] font-bold tracking-tight whitespace-nowrap text-ink transition-colors duration-[var(--dur-micro)] ease-out hover:text-accent active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
             >
-              <TicketIcon className="h-5 w-5 shrink-0 text-accent" />
+              <TicketIcon className="size-5 shrink-0 text-accent sm:size-6" />
               <span>SeatCue</span>
             </Link>
             <span className="hidden h-4 w-px bg-rule sm:inline-block" aria-hidden="true" />
@@ -49,7 +50,7 @@ export function Layout({ children }: { children: ReactNode }) {
             </span>
           </div>
 
-          <nav aria-label="Primary" className="flex flex-wrap items-center gap-2">
+          <nav aria-label="Primary" className="flex flex-wrap items-center gap-0.5 sm:gap-2 max-lg:has-[button]:w-full">
             <NavLink to="/" end className={navLinkClass}>
               Home
             </NavLink>
@@ -66,19 +67,19 @@ export function Layout({ children }: { children: ReactNode }) {
                     Admin events
                   </NavLink>
                 ) : null}
-                <div className="flex flex-wrap items-center gap-2 sm:border-l sm:border-rule sm:pl-3">
+                <div className="max-lg:ml-auto max-sm:mt-2 max-sm:w-full max-sm:[&>span:first-child]:max-w-[43vw] max-sm:[&_button]:ml-auto flex flex-wrap items-center gap-2 sm:border-l sm:border-rule sm:pl-3">
                   <span className="max-w-44 truncate text-xs text-muted" title={user.email}>
                     {user.email}
                   </span>
                   {user.role === 'admin' ? (
-                    <span className="sc-tag border border-rule bg-paper-2 text-ink-2">
+                    <span className={`${ui.tag} border border-rule bg-paper-2 text-ink-2`}>
                       Admin
                     </span>
                   ) : null}
                   <button
                     type="button"
                     onClick={handleSignOut}
-                    className="sc-btn sc-btn-secondary sc-btn-sm"
+                    className={`${ui.secondary} min-h-9! px-3! py-1!`}
                   >
                     <LogOutIcon className="h-4 w-4 text-muted" />
                     <span>Sign out</span>
@@ -90,7 +91,7 @@ export function Layout({ children }: { children: ReactNode }) {
                 <NavLink to="/login" className={navLinkClass}>
                   Sign in
                 </NavLink>
-                <NavLink to="/register" className={navLinkClass}>
+                <NavLink to="/register" className={(props) => props.isActive ? navLinkClass(props) : `${navLinkClass(props)} bg-ink text-paper! hover:bg-accent!`}>
                   Register
                 </NavLink>
               </>

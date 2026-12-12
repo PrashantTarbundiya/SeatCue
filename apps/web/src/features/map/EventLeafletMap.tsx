@@ -1,3 +1,4 @@
+import { ui } from '../../components/ui.ts';
 import { useEffect, useMemo, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -49,7 +50,7 @@ function createVenueIcon(isSelected: boolean): L.DivIcon {
 
 function createUserLocationIcon(): L.DivIcon {
   return L.divIcon({
-    className: 'sc-map-user-pin',
+    className: 'border-none bg-transparent text-accent',
     html: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="var(--color-paper)" stroke="currentColor" stroke-width="3"/><circle cx="12" cy="12" r="4" fill="currentColor"/></svg>',
     iconSize: [22, 22],
     iconAnchor: [11, 11],
@@ -68,38 +69,38 @@ function createPopupElement(
   actionHref?: string
 ): HTMLElement {
   const root = document.createElement('div');
-  root.className = 'sc-map-popup';
+  root.className = 'grid gap-0.5 font-body text-ink';
 
   const title = document.createElement('p');
-  title.className = 'sc-map-popup-title';
+  title.className = 'm-0! text-sm font-bold leading-tight text-ink';
   title.textContent = event.name;
   root.appendChild(title);
 
   const venue = document.createElement('p');
-  venue.className = 'sc-map-popup-meta';
+  venue.className = 'm-0! text-xs leading-snug text-ink-2';
   venue.textContent = event.locationLabel
     ? `${event.venue}, ${event.locationLabel}`
     : event.venue;
   root.appendChild(venue);
 
   const coords = document.createElement('p');
-  coords.className = 'sc-map-popup-coords';
+  coords.className = 'm-0! font-outlier text-xs leading-snug text-ink-2 tabular-nums';
   coords.textContent = formatCoordinatePair(event.latitude, event.longitude);
   root.appendChild(coords);
 
   const timing = document.createElement('p');
-  timing.className = 'sc-map-popup-meta';
+  timing.className = 'm-0! text-xs leading-snug text-ink-2';
   timing.textContent = formatLocalDateTime(event.startsAt);
   root.appendChild(timing);
 
   const pricing = document.createElement('p');
-  pricing.className = 'sc-map-popup-meta';
+  pricing.className = 'm-0! text-xs leading-snug text-ink-2';
   pricing.textContent = `${formatInrFromMinor(event.ticketPriceMinor)}, ${event.seatsAvailable} of ${event.capacity} seats left`;
   root.appendChild(pricing);
 
   if (typeof event.distanceKm === 'number' && Number.isFinite(event.distanceKm)) {
     const dist = document.createElement('p');
-    dist.className = 'sc-map-popup-distance';
+    dist.className = 'm-0! text-xs font-semibold text-accent-soft-ink';
     dist.textContent = formatDistanceKm(event.distanceKm);
     root.appendChild(dist);
   }
@@ -107,14 +108,14 @@ function createPopupElement(
   if (actionLabel && onAction) {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'sc-map-popup-action';
+    btn.className = 'mt-1 inline-flex cursor-pointer items-center justify-center rounded-control border border-rule bg-paper-2 px-3 py-1 text-xs font-semibold whitespace-nowrap text-ink! no-underline hover:bg-paper-3';
     btn.textContent = actionLabel;
     btn.addEventListener('click', () => onAction(event));
     root.appendChild(btn);
   } else if (actionLabel && actionHref) {
     const link = document.createElement('a');
     link.href = actionHref;
-    link.className = 'sc-map-popup-action';
+    link.className = 'mt-1 inline-flex cursor-pointer items-center justify-center rounded-control border border-rule bg-paper-2 px-3 py-1 text-xs font-semibold whitespace-nowrap text-ink! no-underline hover:bg-paper-3';
     link.textContent = actionLabel;
     root.appendChild(link);
   }
@@ -246,7 +247,7 @@ export function EventLeafletMap({
           weight: 1.5,
           fillOpacity: 0.12,
           color: 'var(--color-accent)',
-          className: 'sc-map-user-radius'
+          className: 'stroke-accent fill-accent/10'
         }).addTo(group);
 
         const userMarker = L.marker([userLocation.lat, userLocation.lng], {
@@ -255,7 +256,7 @@ export function EventLeafletMap({
         }).addTo(group);
 
         const userPopup = document.createElement('p');
-        userPopup.className = 'sc-map-popup-title';
+        userPopup.className = 'm-0! text-sm font-bold leading-tight text-ink';
         userPopup.textContent = `Search center (${formatCoordinatePair(userLocation.lat, userLocation.lng)})`;
         userMarker.bindPopup(userPopup, POPUP_OPTIONS);
       }
@@ -353,7 +354,7 @@ export function EventLeafletMap({
   const selectedHasCoords = selectedEvent ? hasCoordinates(selectedEvent) : false;
 
   return (
-    <div className="sc-leaflet-map min-w-0 w-full overflow-hidden rounded-card border border-rule bg-paper">
+    <div className="sc-leaflet-map isolate [&_.sc-map-pin]:text-ink [&_.sc-map-pin-selected]:text-accent! [&_.leaflet-container]:font-body! [&_.leaflet-container]:bg-paper-2! [&_.leaflet-bar]:rounded-control! [&_.leaflet-bar]:overflow-hidden [&_.leaflet-popup-content-wrapper]:rounded-card! [&_.leaflet-popup-content-wrapper]:border [&_.leaflet-popup-content-wrapper]:shadow-none! [&_.leaflet-popup-content]:min-w-[210px] [&_.leaflet-control-attribution_a]:text-ink! [&_.leaflet-control-attribution_a]:underline [&_.leaflet-marker-icon:focus-visible]:outline-2 min-w-0 w-full overflow-hidden rounded-card border border-rule bg-paper">
       <div
         ref={containerRef}
         role="region"
@@ -407,14 +408,14 @@ export function EventLeafletMap({
               <button
                 type="button"
                 onClick={() => onActionEvent(selectedEvent)}
-                className="sc-btn sc-btn-secondary sc-btn-sm shrink-0"
+                className={`${ui.secondary} min-h-9! px-3! py-1! shrink-0`}
               >
                 {actionLabel}
               </button>
             ) : actionLabel && actionHrefForEvent ? (
               <Link
                 to={actionHrefForEvent(selectedEvent)}
-                className="sc-btn sc-btn-secondary sc-btn-sm shrink-0"
+                className={`${ui.secondary} min-h-9! px-3! py-1! shrink-0`}
               >
                 {actionLabel}
               </Link>

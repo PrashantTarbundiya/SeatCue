@@ -1,3 +1,4 @@
+import { ui } from '../../components/ui.ts';
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { SearchIcon } from '../../components/Icons.tsx';
 import {
@@ -80,11 +81,12 @@ export function EventFilters({
   return (
     <section
       aria-label="Filter upcoming events"
-      className="rounded-card border border-rule bg-paper-2 p-4 sm:p-5"
+      className="mx-auto max-w-lg rounded-card bg-paper-2 p-4 sm:p-5 [&_h2]:mb-5 [&_h2]:text-[1.375rem] [&_h2]:font-bold [&_button[type=submit]]:flex-1"
     >
+      <h2>Filters</h2>
       <form noValidate onSubmit={handleSubmit} className="space-y-4">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          <div className="min-w-0 lg:col-span-2">
+        <div className="grid gap-4">
+          <div className="min-w-0">
             <label htmlFor={nameId} className="block text-xs font-semibold text-ink-2">
               Event name
             </label>
@@ -95,11 +97,11 @@ export function EventFilters({
               value={draft.name}
               onChange={(e) => setDraft((prev) => ({ ...prev, name: e.target.value }))}
               placeholder="Midnight Quartet"
-              className="sc-input mt-1"
+              className={`${ui.searchInput} mt-1`}
             />
           </div>
 
-          <div className="min-w-0 lg:col-span-2">
+          <div className="min-w-0">
             <label htmlFor={venueId} className="block text-xs font-semibold text-ink-2">
               Venue
             </label>
@@ -110,11 +112,11 @@ export function EventFilters({
               value={draft.venue}
               onChange={(e) => setDraft((prev) => ({ ...prev, venue: e.target.value }))}
               placeholder="Harbour Hall"
-              className="sc-input mt-1"
+              className={`${ui.searchInput} mt-1`}
             />
           </div>
 
-          <div className="min-w-0 lg:col-span-1">
+          <div className="min-w-0">
             <label htmlFor={categoryId} className="block text-xs font-semibold text-ink-2">
               Category
             </label>
@@ -123,7 +125,7 @@ export function EventFilters({
               name="category"
               value={draft.category}
               onChange={(e) => setDraft((prev) => ({ ...prev, category: e.target.value }))}
-              className="sc-input mt-1"
+              className={`${ui.searchInput} mt-1`}
             >
               <option value="">All categories</option>
               {EVENT_CATEGORIES.map((cat) => (
@@ -135,8 +137,8 @@ export function EventFilters({
           </div>
         </div>
 
-        <div className="flex flex-col gap-3 border-t border-rule pt-3 lg:flex-row lg:items-end lg:justify-between">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="space-y-5">
+          <div className="grid grid-cols-1 gap-3 min-[23rem]:grid-cols-2">
             <div className="min-w-0">
               <label htmlFor={fromDateId} className="block text-xs font-semibold text-ink-2">
                 From date
@@ -149,7 +151,7 @@ export function EventFilters({
                 onChange={(e) => setDraft((prev) => ({ ...prev, fromDate: e.target.value }))}
                 aria-invalid={errors.fromDate || errors.dateRange ? 'true' : undefined}
                 aria-describedby={dateError ? dateErrId : undefined}
-                className="sc-input mt-1"
+                className={`${ui.searchInput} mt-1`}
               />
             </div>
 
@@ -165,7 +167,7 @@ export function EventFilters({
                 onChange={(e) => setDraft((prev) => ({ ...prev, toDate: e.target.value }))}
                 aria-invalid={errors.toDate || errors.dateRange ? 'true' : undefined}
                 aria-describedby={dateError ? dateErrId : undefined}
-                className="sc-input mt-1"
+                className={`${ui.searchInput} mt-1`}
               />
             </div>
 
@@ -183,7 +185,7 @@ export function EventFilters({
                 placeholder="0"
                 aria-invalid={errors.minPrice || errors.priceRange ? 'true' : undefined}
                 aria-describedby={priceError ? priceErrId : undefined}
-                className="sc-input mt-1 tabular-nums"
+                className={`${ui.searchInput} mt-1 tabular-nums`}
               />
             </div>
 
@@ -201,7 +203,7 @@ export function EventFilters({
                 placeholder="2500"
                 aria-invalid={errors.maxPrice || errors.priceRange ? 'true' : undefined}
                 aria-describedby={priceError ? priceErrId : undefined}
-                className="sc-input mt-1 tabular-nums"
+                className={`${ui.searchInput} mt-1 tabular-nums`}
               />
             </div>
           </div>
@@ -209,7 +211,7 @@ export function EventFilters({
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="submit"
-              className="sc-btn border border-ink bg-paper text-ink hover:bg-paper-3"
+              className={ui.primary}
             >
               <SearchIcon className="h-4 w-4" />
               <span>Apply filters</span>
@@ -217,7 +219,7 @@ export function EventFilters({
             <button
               type="button"
               onClick={handleClear}
-              className="sc-btn sc-btn-secondary"
+              className={`${ui.link} px-2 text-sm min-h-11`}
             >
               Clear filters
             </button>

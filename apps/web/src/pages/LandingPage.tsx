@@ -1,3 +1,4 @@
+import { ui } from '../components/ui.ts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiError, UnknownOutcomeError } from '../api/client.ts';
@@ -13,7 +14,6 @@ import { formatLocalDateTime, isEventUpcoming } from '../lib/datetime.ts';
 import { formatDistanceKm, hasCoordinates, type CityPreset } from '../lib/geo.ts';
 import { formatInrFromMinor } from '../lib/money.ts';
 import type { EventItem } from '../types/api.ts';
-import './landing.css';
 
 const EMPTY_EVENTS: EventItem[] = [];
 
@@ -28,7 +28,7 @@ const time = new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digi
 function ShowDate({ startsAt }: { startsAt: string }) {
   const date = new Date(startsAt);
   return (
-    <time className="sc-show-date" dateTime={startsAt} title={formatLocalDateTime(startsAt)}>
+    <time className="grid justify-items-center text-center font-outlier text-[0.95rem] leading-tight text-accent [&_strong]:font-display [&_strong]:text-[1.625rem] [&_strong]:leading-none [&_strong]:tracking-display sm:[&_strong]:text-[2rem]" dateTime={startsAt} title={formatLocalDateTime(startsAt)}>
       <strong>{day.format(date)}</strong>
       {month.format(date)}
     </time>
@@ -38,7 +38,7 @@ function ShowDate({ startsAt }: { startsAt: string }) {
 function FeaturedTicket({ event }: { event?: EventItem }) {
   const poster = <img src={jazzPoster} alt="" width="1796" height="876" fetchPriority="high" />;
   if (!event) {
-    return <div className="sc-poster">{poster}</div>;
+    return <div className="group relative block overflow-hidden rounded-card bg-ink text-paper no-underline">{poster}</div>;
   }
 
   const city = event.locationLabel?.split(',').at(-1)?.trim();
@@ -47,17 +47,17 @@ function FeaturedTicket({ event }: { event?: EventItem }) {
     <a
       href={`#show-${event.id}`}
       aria-label={`View ${event.name}, ${event.venue}, ${formatLocalDateTime(event.startsAt)}, ${price}`}
-      className="sc-poster"
+      className="group relative block overflow-hidden rounded-card bg-ink text-paper no-underline"
     >
       {poster}
-      <div className="sc-ticket-stub">
+      <div className="relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 p-4 before:absolute before:-top-3 before:-left-3 before:size-6 before:rounded-full before:bg-paper after:absolute after:-top-3 after:-right-3 after:size-6 after:rounded-full after:bg-paper sm:grid-cols-[auto_minmax(0,1fr)_auto_auto] sm:gap-[clamp(0.65rem,1.4vw,1.5rem)] sm:px-[clamp(1.25rem,2vw,2rem)] sm:py-5 [&_time]:row-span-2 [&_time]:border-r [&_time]:border-dashed [&_time]:border-muted [&_time]:pr-3 [&_time]:text-accent-soft sm:[&_time]:row-span-1 sm:[&_time]:pr-5">
         <ShowDate startsAt={event.startsAt} />
-        <div className="sc-ticket-info">
+        <div className="grid gap-1 wrap-anywhere [&_strong]:text-[clamp(1rem,1.45vw,1.375rem)] [&_strong]:leading-tight [&_strong]:tracking-tight [&_span]:text-[0.8125rem] [&_span]:text-paper-3 sm:[&_span]:text-sm group-hover:[&_strong]:underline group-focus-visible:[&_strong]:underline">
           <strong>{event.name} · {city || event.venue}</strong>
           <span>{city && `${event.venue} · `}{time.format(new Date(event.startsAt))}</span>
         </div>
-        <span className="sc-ticket-price">{price}</span>
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <span className="text-[0.9375rem] leading-tight font-bold tracking-tight text-accent-soft sm:text-[clamp(1rem,1.45vw,1.375rem)] sm:text-paper">{price}</span>
+        <svg className="text-accent-soft motion-safe:transition-transform motion-safe:group-hover:translate-x-1 max-sm:col-start-3 max-sm:row-span-2 max-sm:row-start-1" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <path d="M5 12h14m-7-7 7 7-7 7" stroke="currentColor" strokeWidth="2" />
         </svg>
       </div>
@@ -178,34 +178,34 @@ export function LandingPage() {
   );
 
   return (
-    <div className="sc-home">
-      <section aria-labelledby="landing-hero-heading" className="sc-home-hero">
+    <div className="grid grid-cols-1 gap-[clamp(2rem,4vw,4rem)] **:wrap-break-word [&_h2]:text-[clamp(1.6rem,3vw,2.75rem)] [&_h2]:font-bold [&_h2]:leading-[1.15] [&_h2]:tracking-display">
+      <section aria-labelledby="landing-hero-heading" className="grid grid-cols-1 items-center gap-6 lg:grid-cols-[minmax(0,43fr)_minmax(0,57fr)] lg:gap-[3vw] lg:pt-4">
         <div>
-          <h1 id="landing-hero-heading">
-            Live seats, <span>locked ticket</span> prices
+          <h1 id="landing-hero-heading" className="max-w-[16ch] text-[clamp(2.1rem,10.4vw,3.5rem)] leading-[1.02] font-bold tracking-[-0.055em]! text-balance sm:text-[clamp(3rem,8.4vw,4.25rem)] lg:max-w-none lg:text-[clamp(3rem,5.7vw,5.25rem)]">
+            Live seats, <span className="lg:block">locked ticket</span> prices
           </h1>
-          <p className="lead text-ink-2">
+          <p className="my-4 max-w-[42ch] text-[clamp(1rem,1.35vw,1.25rem)] text-ink-2 lg:mt-5 lg:mb-7">
             Find nearby events and see how many seats are still available.
           </p>
-          <div className="sc-home-actions">
+          <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 sm:gap-3">
             {isAuthenticated ? (
               <>
-                <Link to="/events" className="sc-btn sc-btn-primary min-h-11">
+                <Link to="/events" className={`${ui.primary} max-sm:w-full`}>
                   <TicketIcon /> Explore upcoming events
                 </Link>
-                <Link to="/bookings" className="sc-btn sc-btn-secondary min-h-11">
+                <Link to="/bookings" className={ui.secondary}>
                   My Bookings
                 </Link>
               </>
             ) : (
               <>
-                <a href="#nearby-catalogue" className="sc-btn sc-btn-primary min-h-11">
+                <a href="#nearby-catalogue" className={`${ui.primary} max-sm:w-full`}>
                   <TicketIcon /> Explore upcoming events
                 </a>
-                <Link to="/register" className="sc-btn sc-btn-secondary min-h-11">
+                <Link to="/register" className={`${ui.secondary} max-sm:border-none max-sm:bg-transparent max-sm:px-0!`}>
                   Create account
                 </Link>
-                <Link to="/login" className="sc-link text-sm">
+                <Link to="/login" className={`${ui.link} text-sm`}>
                   Sign in
                 </Link>
               </>
@@ -216,8 +216,8 @@ export function LandingPage() {
         <FeaturedTicket event={featured} />
       </section>
 
-      <section id="nearby-catalogue" aria-labelledby="landing-events-heading">
-        <div className="sc-program-heading">
+      <section id="nearby-catalogue" className="scroll-my-4 border-t border-ink pt-[clamp(1.5rem,2.6vw,2.5rem)]" aria-labelledby="landing-events-heading">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
           <h2 id="landing-events-heading">
             {userLocation ? 'Upcoming events sorted nearby' : 'Upcoming events'}
           </h2>
@@ -228,7 +228,7 @@ export function LandingPage() {
           ) : null}
         </div>
 
-        <div className="sc-home-cities">
+        <div className={`${ui.cities} mt-3 mb-4 sm:mt-4 sm:mb-6`}>
           <LocationToolbar
             userLocation={userLocation}
             activeCityId={activeCityId}
@@ -241,10 +241,10 @@ export function LandingPage() {
           />
         </div>
 
-        <div className="sc-program">
-          <div className="sc-program-list">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-[clamp(2rem,4vw,4rem)]">
+          <div className="self-start border-b border-rule">
             {isLoading && events === null ? (
-              <div role="status" className="sc-card p-8 text-center text-sm text-ink-2">
+              <div role="status" className={`${ui.card} p-8 text-center text-sm text-ink-2`}>
                 Loading upcoming events…
               </div>
             ) : null}
@@ -256,7 +256,7 @@ export function LandingPage() {
                   <button
                     type="button"
                     onClick={() => setRefreshNonce((n) => n + 1)}
-                    className="sc-btn sc-btn-danger-outline min-h-11"
+                    className={ui.danger}
                   >
                     Retry
                   </button>
@@ -267,7 +267,7 @@ export function LandingPage() {
             ) : null}
 
             {!isLoading && !loadError && events !== null && events.length === 0 ? (
-              <div className="sc-card p-8 text-center">
+              <div className={`${ui.card} p-8 text-center`}>
                 <h3 className="mx-auto font-display text-lg font-bold text-ink">
                   No upcoming events scheduled
                 </h3>
@@ -290,16 +290,16 @@ export function LandingPage() {
                   key={evt.id}
                   id={`show-${evt.id}`}
                   tabIndex={-1}
-                  className="sc-program-row"
+                  className="grid scroll-my-4 grid-cols-[2.5rem_minmax(0,1fr)] items-start gap-3.5 border-t border-rule py-5 target:border-accent target:bg-paper-2 data-[selected=true]:border-accent data-[selected=true]:bg-paper-2 sm:grid-cols-[3.25rem_minmax(0,1fr)_auto] sm:gap-x-5 sm:px-1 sm:py-6"
                   data-selected={selectedEventId === evt.id}
                 >
                   <ShowDate startsAt={evt.startsAt} />
-                  <div className="sc-show-info">
-                    <p className="sc-show-type">
+                  <div className="grid gap-2 text-sm text-ink-2 wrap-anywhere [&_p]:flex [&_p]:items-baseline [&_p]:gap-2 [&_svg]:mt-0.5 [&_svg]:shrink-0 [&_svg]:self-start">
+                    <p className="flex-wrap text-[0.8125rem] font-semibold [&_span]:text-xs [&_span]:font-normal">
                       {formatCategoryLabel(evt.category)}
                       <span className="font-outlier text-muted">{evt.code}</span>
                     </p>
-                    <h3>{evt.name}</h3>
+                    <h3 className="text-[clamp(1.125rem,1.6vw,1.5rem)] leading-tight font-bold tracking-tight text-ink">{evt.name}</h3>
                     <p>
                       <MapPinIcon />
                       <span>{evt.venue}{evt.locationLabel ? `, ${evt.locationLabel}` : ''}</span>
@@ -312,19 +312,19 @@ export function LandingPage() {
                       <p className="font-semibold text-accent">{formatDistanceKm(evt.distanceKm)}</p>
                     ) : null}
                   </div>
-                  <div className="sc-show-inventory">
-                    <strong><span className="sr-only">Ticket price </span>{formatInrFromMinor(evt.ticketPriceMinor)}</strong>
+                  <div className="col-span-full flex flex-wrap items-baseline gap-x-3 gap-y-1.5 text-[0.8125rem] text-ink-2 tabular-nums sm:col-auto sm:grid sm:justify-items-end sm:gap-2 [&>span:first-of-type]:font-semibold">
+                    <strong className="text-[clamp(1.125rem,1.6vw,1.5rem)] leading-tight tracking-tight text-ink max-sm:mr-auto"><span className="sr-only">Ticket price </span>{formatInrFromMinor(evt.ticketPriceMinor)}</strong>
                     <span className={status === 'Available' ? 'text-accent' : 'text-warning-soft-ink'}>
                       {status}
                     </span>
                     <span>{evt.seatsAvailable} of {evt.capacity} seats left</span>
                   </div>
-                  <div className="sc-show-actions">
+                  <div className="col-span-full flex flex-wrap items-center justify-between gap-2 sm:col-start-2">
                     {hasCoordinates(evt) ? (
                       <button
                         type="button"
                         onClick={() => handleCheckOnMap(evt)}
-                        className="sc-link min-h-11 text-sm"
+                        className={`${ui.link} min-h-11 text-sm`}
                       >
                         Check on map
                       </button>
@@ -335,7 +335,7 @@ export function LandingPage() {
                       <Link
                         to={isAuthenticated ? destination : '/login'}
                         state={isAuthenticated ? undefined : { from: destination }}
-                        className="sc-btn sc-btn-secondary min-h-11"
+                        className={ui.secondary}
                       >
                         {isAuthenticated ? 'Book on Events' : 'Sign in to book'}
                       </Link>
@@ -346,7 +346,7 @@ export function LandingPage() {
             })}
           </div>
 
-          <div ref={mapRegionRef} className="sc-home-map">
+          <div ref={mapRegionRef} className="scroll-my-4 self-start lg:sticky lg:top-4">
             <EventLeafletMap
               events={events ?? EMPTY_EVENTS}
               userLocation={userLocation}
@@ -364,7 +364,7 @@ export function LandingPage() {
 
       <section
         aria-labelledby="guarantees-heading"
-        className="sc-home-guarantees"
+        className="rounded-card bg-accent-soft p-[clamp(1.5rem,3.5vw,3.5rem)] text-accent-soft-ink"
       >
         <h2
           id="guarantees-heading"
@@ -441,24 +441,24 @@ export function LandingPage() {
         </div>
 
         <nav aria-label="Footer" className="flex flex-wrap items-center gap-4">
-          <Link to="/" className="sc-link whitespace-nowrap text-sm">
+          <Link to="/" className={`${ui.link} whitespace-nowrap text-sm`}>
             Home
           </Link>
           {isAuthenticated ? (
             <>
-              <Link to="/events" className="sc-link whitespace-nowrap text-sm">
+              <Link to="/events" className={`${ui.link} whitespace-nowrap text-sm`}>
                 Events
               </Link>
-              <Link to="/bookings" className="sc-link whitespace-nowrap text-sm">
+              <Link to="/bookings" className={`${ui.link} whitespace-nowrap text-sm`}>
                 My Bookings
               </Link>
             </>
           ) : (
             <>
-              <Link to="/login" className="sc-link whitespace-nowrap text-sm">
+              <Link to="/login" className={`${ui.link} whitespace-nowrap text-sm`}>
                 Sign in
               </Link>
-              <Link to="/register" className="sc-link whitespace-nowrap text-sm">
+              <Link to="/register" className={`${ui.link} whitespace-nowrap text-sm`}>
                 Register
               </Link>
             </>

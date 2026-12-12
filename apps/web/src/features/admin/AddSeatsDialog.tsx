@@ -1,3 +1,4 @@
+import { ui } from '../../components/ui.ts';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { ApiError, UnknownOutcomeError } from '../../api/client.ts';
 import { useAuth } from '../../auth/AuthContext.tsx';
@@ -105,7 +106,7 @@ export function AddSeatsDialog({
     >
       {event ? (
         <form noValidate onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-          <div className="sc-well grid grid-cols-2 gap-3 px-4 py-3 text-sm">
+          <div className="rounded-control bg-accent-soft grid grid-cols-2 gap-3 px-4 py-3 text-sm">
             <div>
               <p className="text-xs text-muted">Current capacity</p>
               <p className="mt-0.5 font-semibold text-ink tabular-nums">
@@ -147,7 +148,7 @@ export function AddSeatsDialog({
               }}
               aria-invalid={fieldError ? 'true' : undefined}
               aria-describedby={fieldError ? errId : undefined}
-              className="sc-input mt-1.5 tabular-nums"
+              className={`${ui.input} mt-1.5 tabular-nums`}
             />
             <p
               id={fieldError ? errId : undefined}
@@ -162,14 +163,14 @@ export function AddSeatsDialog({
               type="button"
               disabled={isSubmitting}
               onClick={onClose}
-              className="sc-btn sc-btn-secondary"
+              className={ui.secondary}
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="sc-btn sc-btn-primary"
+              className={ui.primary}
             >
               {isSubmitting ? 'Adding seats…' : 'Confirm add seats'}
             </button>
