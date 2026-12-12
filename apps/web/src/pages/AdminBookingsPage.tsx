@@ -3,12 +3,11 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { ApiError, UnknownOutcomeError } from '../api/client.ts';
 import { useAuth } from '../auth/AuthContext.tsx';
 import { FeedbackBanner } from '../components/FeedbackBanner.tsx';
-import { CalendarIcon, MapPinIcon } from '../components/Icons.tsx';
+import { CalendarIcon, TicketIcon } from '../components/Icons.tsx';
 import { ListSearch } from '../components/ListSearch.tsx';
-import { TicketDate } from '../components/TicketDate.tsx';
+import { BookingReceipt } from '../features/bookings/BookingReceipt.tsx';
 import { ui } from '../components/ui.ts';
-import { copyTextToClipboard } from '../lib/clipboard.ts';
-import { formatLocalDateTime } from '../lib/datetime.ts';
+import { useBookingReference } from '../hooks/useBookingReference.ts';
 import { formatInrFromMinor } from '../lib/money.ts';
 import type { AdminBookingsResponse, BookingStatus, EventItem } from '../types/api.ts';
 
@@ -26,26 +25,18 @@ export function AdminBookingsPage() {
   const selectedEventId = searchParams.get('eventId') ?? '';
 
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [order, setOrder] = useState('newest');
   const [search, setSearch] = useState('');
   const [data, setData] = useState<AdminBookingsResponse | null>(null);
   const [catalogEvents, setCatalogEvents] = useState<EventItem[]>(() => cachedEvents ?? []);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [refreshNonce, setRefreshNonce] = useState(0);
-  const [copiedBookingId, setCopiedBookingId] = useState<string | null>(null);
+  const { copiedBookingId, handleCopyReference } = useBookingReference(announce);
 
   const requestSeqRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
-  const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const manualRefreshPendingRef = useRef(false);
-
-  useEffect(() => {
-    return () => {
-      if (copyTimeoutRef.current !== null) {
-        globalThis.clearTimeout(copyTimeoutRef.current);
-      }
-    };
-  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -146,10 +137,7 @@ export function AdminBookingsPage() {
   const query = search.trim().toLowerCase();
   const visibleBookings = useMemo(() => {
     const list = data?.bookings ?? [];
-    if (!query) {
-      return list;
-    }
-    return list.filter((booking) =>
+    const matches = list.filter((booking) => !query ||
       [
         booking.customerEmail,
         booking.id,
@@ -158,7 +146,10 @@ export function AdminBookingsPage() {
         booking.event.venue
       ].some((field) => field.toLowerCase().includes(query))
     );
-  }, [data?.bookings, query]);
+    return matches.sort((a, b) => order === 'total'
+      ? b.totalPriceMinor - a.totalPriceMinor
+      : Date.parse(b.bookedAt) - Date.parse(a.bookedAt));
+  }, [data?.bookings, query, order]);
 
   // Event and status filters are server-side. Text search narrows that result locally.
   const summary = useMemo(() => {
@@ -202,47 +193,23 @@ export function AdminBookingsPage() {
     }
   };
 
-  const handleCopyReference = async (bookingId: string) => {
-    const copied = await copyTextToClipboard(bookingId);
-    if (copyTimeoutRef.current !== null) {
-      globalThis.clearTimeout(copyTimeoutRef.current);
-      copyTimeoutRef.current = null;
-    }
-    if (copied) {
-      setCopiedBookingId(bookingId);
-      announce(`Copied booking reference ${bookingId}.`);
-      copyTimeoutRef.current = globalThis.setTimeout(() => {
-        setCopiedBookingId((current) => (current === bookingId ? null : current));
-        copyTimeoutRef.current = null;
-      }, 3000);
-    } else {
-      setCopiedBookingId(null);
-      announce('Unable to copy booking reference in this browser.');
-    }
-  };
-
   const hasActiveServerFilter = Boolean(selectedEventId) || statusFilter !== 'all';
   const hasAnyFilter = hasActiveServerFilter || query.length > 0;
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
-      <div className={ui.heading}>
-        <div>
-          <h1 className={ui.title}>Ticket sales</h1>
-          <p className={ui.intro}>
-            Find a buyer, check a booking reference or review booking totals by event.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 sm:pt-2">
+        <h1 className={ui.title}>Ticket sales</h1>
+        <div className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:[&>*]:grow max-sm:[&>*]:px-2!">
           <Link to="/admin/events" className={ui.secondary}>
-            Manage events
+            <CalendarIcon className="size-4" /> Manage events
           </Link>
           <button
             type="button"
             onClick={handleRefresh}
             className={ui.primary}
           >
+            <svg viewBox="0 0 20 20" className="size-4" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M17 9a7 7 0 1 0-1 5M17 3v6h-6" /></svg>
             Refresh
           </button>
         </div>
@@ -292,20 +259,22 @@ export function AdminBookingsPage() {
         <div className="space-y-5">
           <section
             aria-label="Sales summary"
-            className="rounded-card bg-ink p-5 text-paper sm:px-8 sm:py-6"
+            className="rounded-card bg-ink px-4 py-5 text-paper sm:px-7 sm:py-6"
           >
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-[1fr_0.85fr_1.35fr_0.8fr] sm:divide-x sm:divide-paper/20 sm:[&>div+div]:pl-5">
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-[1.35fr_1fr_0.85fr_0.8fr] sm:divide-x sm:divide-paper/20 sm:[&>div+div]:pl-5">
               {(
                 [
+                  ['Confirmed value', formatInrFromMinor(summary.confirmedRevenueMinor)],
                   ['Confirmed bookings', summary.confirmedBookings.toLocaleString('en-IN')],
                   ['Tickets sold', summary.confirmedTickets.toLocaleString('en-IN')],
-                  ['Confirmed value', formatInrFromMinor(summary.confirmedRevenueMinor)],
                   ['Cancelled', summary.cancelledBookings.toLocaleString('en-IN')]
                 ] as const
               ).map(([label, amount]) => (
                 <div key={label} className="grid min-w-0 content-start gap-2">
-                  <dt className="text-xs text-paper-3 sm:text-sm">{label}</dt>
-                  <dd className="text-xl leading-tight font-bold tracking-tight text-accent-soft tabular-nums wrap-anywhere sm:text-2xl lg:text-3xl">
+                  <dt className="flex items-center gap-2 text-xs text-paper-3 sm:text-sm">
+                    {label === 'Tickets sold' && <TicketIcon className="size-4" />}{label}
+                  </dt>
+                  <dd className={`text-xl leading-tight font-bold tracking-tight tabular-nums wrap-anywhere sm:text-2xl lg:text-3xl ${label === 'Confirmed value' ? 'text-accent-soft' : 'text-paper'}`}>
                     {amount}
                   </dd>
                 </div>
@@ -313,7 +282,7 @@ export function AdminBookingsPage() {
             </dl>
           </section>
 
-          <div className="grid grid-cols-1 items-center gap-3 border-b border-ink pb-5 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.3fr)_auto]">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.1fr)_auto] max-sm:[&>label]:col-span-full [&>label]:max-w-none">
             <div className="w-full min-w-0">
               <label htmlFor="admin-bookings-event-filter" className="sr-only">
                 Filter by event
@@ -340,7 +309,7 @@ export function AdminBookingsPage() {
             <div
               role="group"
               aria-label="Filter purchases by status"
-              className={ui.segmented}
+              className={`${ui.segmented} max-lg:row-start-1 max-sm:col-span-full`}
             >
               {(
                 [
@@ -368,9 +337,18 @@ export function AdminBookingsPage() {
               onChange={setSearch}
             />
 
-            <p className="text-sm text-muted tabular-nums sm:text-right" role="status">
-              Showing {visibleBookings.length} of {data.bookings.length}
+            <select className={`${ui.input} max-sm:col-start-2 max-sm:row-start-2 max-sm:text-sm`} aria-label="Sort purchases" value={order} onChange={(e) => setOrder(e.target.value)}>
+              <option value="newest">Newest first</option>
+              <option value="total">Highest total</option>
+            </select>
+          </div>
+          <div className="flex items-center justify-between gap-3 border-t border-rule pt-4 text-sm font-semibold">
+            <p className="tabular-nums" role="status">
+              Showing {visibleBookings.length} of {data.bookings.length} {data.bookings.length === 1 ? 'purchase' : 'purchases'}
             </p>
+            {hasAnyFilter && visibleBookings.length > 0 && (
+              <button type="button" onClick={handleClearFilters} className={ui.link}>Clear filters</button>
+            )}
           </div>
 
           {!isLoading && data.bookings.length === 0 && !hasAnyFilter ? (
@@ -383,7 +361,7 @@ export function AdminBookingsPage() {
               </p>
               <div className="mt-4">
                 <Link to="/admin/events" className={ui.primary}>
-                  Manage events
+                  <CalendarIcon className="size-4" /> Manage events
                 </Link>
               </div>
             </section>
@@ -402,115 +380,16 @@ export function AdminBookingsPage() {
               </div>
             </section>
           ) : (
-            <div className="space-y-4">
-              {visibleBookings.map((booking) => {
-                const badgeClass =
-                  booking.status === 'confirmed'
-                    ? 'bg-accent-soft text-accent-soft-ink'
-                    : 'border border-rule bg-paper-3 text-ink-2';
-
-                return (
-                  <article key={booking.id} className={`${ui.card} overflow-hidden wrap-anywhere`}>
-                    <div className="grid grid-cols-[4.75rem_minmax(0,1fr)] sm:grid-cols-[7.5rem_minmax(0,1fr)_auto]">
-                      <div
-                        className={`grid place-items-center border-r border-dashed border-paper/40 py-5 ${
-                          booking.status === 'confirmed'
-                            ? 'bg-ink text-accent-soft'
-                            : 'bg-paper-3 text-muted'
-                        }`}
-                      >
-                        <TicketDate startsAt={booking.event.startsAt} />
-                      </div>
-
-                      <div className="min-w-0 space-y-2 p-4 sm:p-6">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span
-                            className={`${ui.tag} border border-rule bg-paper font-outlier font-normal text-ink-2`}
-                          >
-                            {booking.event.code}
-                          </span>
-                          <span className={`${ui.tag} ${badgeClass}`}>
-                            {booking.status === 'confirmed' ? 'Confirmed' : 'Cancelled'}
-                          </span>
-                        </div>
-
-                        <h2 className={ui.itemTitle}>{booking.event.name}</h2>
-
-                        <p className="text-sm text-ink-2 break-all">
-                          Buyer:{' '}
-                          <strong className="font-semibold text-ink">
-                            {booking.customerEmail}
-                          </strong>
-                        </p>
-
-                        <div className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-ink-2">
-                          <span className="inline-flex items-center gap-1.5">
-                            <MapPinIcon className="h-4 w-4 shrink-0 text-muted" />
-                            <span>{booking.event.venue}</span>
-                          </span>
-                          <span className="inline-flex items-center gap-1.5 tabular-nums">
-                            <CalendarIcon className="h-4 w-4 shrink-0 text-muted" />
-                            <span>{formatLocalDateTime(booking.event.startsAt)}</span>
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="col-span-full flex flex-wrap items-center justify-between gap-3 bg-paper-2 px-4 py-3 sm:col-auto sm:flex-col sm:items-end sm:justify-center sm:border-l sm:border-dashed sm:border-rule sm:px-6">
-                        <div className="text-left sm:text-right">
-                          <p className="text-xs text-muted">{booking.status === 'cancelled' ? 'Original total' : 'Booking total'}</p>
-                          <p className="font-display text-2xl font-bold tracking-tight text-ink tabular-nums">
-                            {formatInrFromMinor(booking.totalPriceMinor)}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-
-                    <dl className="grid grid-cols-2 gap-4 border-t border-dashed border-rule bg-paper p-4 text-sm sm:px-6 sm:py-5 lg:grid-cols-[0.8fr_1fr_1.7fr_2fr]">
-                      <div>
-                        <dt className="text-muted">Quantity</dt>
-                        <dd className="mt-0.5 font-semibold text-ink tabular-nums">
-                          {booking.tickets} {booking.tickets === 1 ? 'ticket' : 'tickets'}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-muted">Unit price</dt>
-                        <dd className="mt-0.5 font-semibold text-ink tabular-nums">
-                          {formatInrFromMinor(booking.unitPriceMinor)}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-muted">Booked at</dt>
-                        <dd className="mt-0.5 font-semibold text-ink tabular-nums">
-                          {formatLocalDateTime(booking.bookedAt)}
-                        </dd>
-                      </div>
-                      {booking.cancelledAt ? (
-                        <div>
-                          <dt className="text-muted">Cancelled at</dt>
-                          <dd className="mt-0.5 font-semibold text-ink tabular-nums">
-                            {formatLocalDateTime(booking.cancelledAt)}
-                          </dd>
-                        </div>
-                      ) : null}
-                      <div className={booking.cancelledAt ? 'col-span-full' : 'col-span-full lg:col-auto'}>
-                        <dt className="text-muted">Booking reference</dt>
-                        <dd className="mt-1 break-all font-outlier text-xs text-ink-2 tabular-nums">
-                          {booking.id}
-                        </dd>
-                        <dd className="mt-2">
-                          <button
-                            type="button"
-                            onClick={() => void handleCopyReference(booking.id)}
-                            className={`${ui.link} min-h-8 text-sm`}
-                          >
-                            {copiedBookingId === booking.id ? 'Copied reference' : 'Copy reference'}
-                          </button>
-                        </dd>
-                      </div>
-                    </dl>
-                  </article>
-                );
-              })}
+            <div className="space-y-3">
+              {visibleBookings.map((booking) => (
+                <BookingReceipt
+                  key={booking.id}
+                  view="sales"
+                  booking={booking}
+                  copied={copiedBookingId === booking.id}
+                  onCopy={handleCopyReference}
+                />
+              ))}
             </div>
           )}
         </div>
