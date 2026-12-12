@@ -1,4 +1,5 @@
 import { ui } from '../../components/ui.ts';
+import { TicketDate } from '../../components/TicketDate.tsx';
 import { useId } from 'react';
 import { CalendarIcon, MapPinIcon } from '../../components/Icons.tsx';
 import { formatLocalDateTime, isEventUpcoming } from '../../lib/datetime.ts';
@@ -8,6 +9,7 @@ import type { EventItem } from '../../types/api.ts';
 import { EventArt } from './EventArt.tsx';
 
 export interface EventCardProps {
+  listView: boolean;
   event: EventItem;
   nowMs: number;
   onBook: (event: EventItem) => void;
@@ -18,7 +20,7 @@ function formatCategoryLabel(category: string): string {
   return category.charAt(0).toUpperCase() + category.slice(1);
 }
 
-export function EventCard({ event, nowMs, onBook, onCheckOnMap }: EventCardProps) {
+export function EventCard({ listView, event, nowMs, onBook, onCheckOnMap }: EventCardProps) {
   const reasonId = useId();
   const hasStarted = !isEventUpcoming(event.startsAt, nowMs);
   const isSoldOut = event.seatsAvailable <= 0;
@@ -39,68 +41,77 @@ export function EventCard({ event, nowMs, onBook, onCheckOnMap }: EventCardProps
     disabledReason = 'Sold out — 0 seats remaining.';
   }
 
-  return (
-    <article className={`${ui.card} flex flex-col justify-between gap-5 px-(--inset) pb-(--inset) wrap-anywhere transition-colors duration-120 [--inset:clamp(1rem,1.55vw,1.5rem)] focus-within:border-accent hover:border-accent`}>
-      <div>
-        <EventArt category={event.category} />
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm font-semibold text-ink-2">
-              {formatCategoryLabel(event.category)}
-            </span>
-            <span className="font-outlier text-xs text-muted">
-              {event.code}
-            </span>
-          </div>
-          <span className={`${ui.tag} ${statusBadgeClass}`}>{statusLabel}</span>
-        </div>
+  const layout = listView
+    ? 'grid grid-cols-[auto_minmax(0,1fr)] gap-4 py-5 sm:grid-cols-[auto_minmax(0,1fr)_18rem] sm:items-center sm:gap-6'
+    : `${ui.card} flex flex-col gap-5 transition-colors focus-within:border-accent hover:border-accent`;
 
-        <h2 className={`${ui.itemTitle} mt-3`}>
+  return (
+    <article className={`${layout} min-w-0 wrap-anywhere`}>
+      {listView ? (
+        <div className="rounded-control bg-accent-soft py-3 text-accent-soft-ink sm:px-2">
+          <TicketDate startsAt={event.startsAt} />
+        </div>
+      ) : (
+        <div className="relative -m-px overflow-hidden rounded-t-card">
+          <EventArt category={event.category} />
+          <div className="absolute top-3 left-3 rounded-control bg-paper py-2.5 text-center text-ink [&_strong]:text-2xl [&_time]:gap-0.5 [&_time]:text-xs">
+            <TicketDate startsAt={event.startsAt} />
+          </div>
+        </div>
+      )}
+      <div className={listView ? 'min-w-0' : 'px-4 xl:px-5'}>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-sm font-semibold text-accent">{formatCategoryLabel(event.category)}</span>
+          <span className="font-outlier text-xs text-muted">{event.code}</span>
+          <span className={`${ui.tag} ml-auto ${statusBadgeClass}`}>{statusLabel}</span>
+        </div>
+        <h2 className={`${ui.itemTitle} mt-2 text-[clamp(1.25rem,1.65vw,1.55rem)]!`}>
           {event.name}
         </h2>
-
-        <dl className="mt-3 space-y-2 text-sm text-ink-2 [&_svg]:text-accent">
-          <div className="flex items-start gap-2">
-            <dt className="sr-only">Venue</dt>
-            <MapPinIcon className="mt-0.5 shrink-0 text-muted" />
-            <dd className="min-w-0 break-words">
-              {event.venue}
-              {event.locationLabel ? `, ${event.locationLabel}` : ''}
-            </dd>
-          </div>
+        <dl className="mt-3 space-y-1.5 text-sm text-ink-2 [&_svg]:mt-0.5 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-accent">
           <div className="flex items-start gap-2">
             <dt className="sr-only">Start time</dt>
-            <CalendarIcon className="mt-0.5 shrink-0 text-muted" />
+            <CalendarIcon />
             <dd className="tabular-nums">{formatLocalDateTime(event.startsAt)}</dd>
           </div>
+          <div className="flex items-start gap-2">
+            <dt className="sr-only">Venue</dt>
+            <MapPinIcon />
+            <dd>
+              {event.venue}{event.locationLabel ? `, ${event.locationLabel}` : ''}
+              {typeof event.distanceKm === 'number' ? (
+                <span className="mt-1 block font-semibold text-accent tabular-nums">
+                  {formatDistanceKm(event.distanceKm)}
+                </span>
+              ) : null}
+            </dd>
+          </div>
         </dl>
-
-        {typeof event.distanceKm === 'number' ? (
-          <p className="mt-3">
-            <span className={`${ui.tag} bg-accent-soft text-accent-soft-ink tabular-nums`}>
-              {formatDistanceKm(event.distanceKm)}
-            </span>
-          </p>
+        {disabledReason ? (
+          <p id={reasonId} className="mt-2 text-xs font-semibold text-ink-2">{disabledReason}</p>
         ) : null}
       </div>
-
-      <div className="border-t border-dashed border-rule pt-4 [&_p[id]]:flex-[1_1_9rem] [&_button:only-of-type:enabled]:grow [&_button+button]:ml-auto max-sm:[&_button]:px-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <div>
-            <p className="text-xs text-muted">Ticket price</p>
-            <p className={`${ui.itemTitle} tabular-nums`}>
-              {formatInrFromMinor(event.ticketPriceMinor)}
-            </p>
-          </div>
-          <div className="text-right">
-            <p className="text-xs text-muted">Availability</p>
-            <p className="text-sm font-semibold text-ink-2 tabular-nums">
+      <div className={listView
+        ? 'col-span-full sm:col-auto sm:border-l sm:border-dashed sm:border-rule sm:pl-5'
+        : 'relative mt-auto border-t border-dashed border-rule px-4 pt-4 pb-5 xl:px-5'}>
+        <div className="flex flex-wrap items-center justify-between gap-2 tabular-nums">
+          <p className="text-xl font-bold tracking-tight text-ink">
+            <span className="sr-only">Ticket price </span>
+            <span>{formatInrFromMinor(event.ticketPriceMinor)}</span>
+          </p>
+          <div className="grid gap-1.5 text-right">
+            <p className="text-xs font-semibold text-ink-2">
               {event.seatsAvailable} of {event.capacity} seats left
             </p>
+            <progress
+              className="h-1.5 w-full overflow-hidden rounded-full bg-paper-3 accent-accent [&::-moz-progress-bar]:bg-accent [&::-webkit-progress-bar]:bg-paper-3 [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-accent"
+              aria-label="Seats available"
+              max={Math.max(event.capacity, 1)}
+              value={event.seatsAvailable}
+            />
           </div>
         </div>
-
-        <div className="mt-4 flex flex-wrap items-center gap-2 [&_button]:grow">
+        <div className="mt-3 flex flex-wrap gap-2 [&_button]:grow [&_button]:px-2!">
           <button
             type="button"
             disabled={isDisabled}
@@ -111,19 +122,10 @@ export function EventCard({ event, nowMs, onBook, onCheckOnMap }: EventCardProps
             Book tickets
           </button>
           {isPinned && onCheckOnMap ? (
-            <button
-              type="button"
-              onClick={() => onCheckOnMap(event)}
-              className={ui.secondary}
-            >
+            <button type="button" onClick={() => onCheckOnMap(event)} className={ui.secondary}>
               <MapPinIcon className="size-4 text-accent" />
               Check on map
             </button>
-          ) : null}
-          {disabledReason ? (
-            <p id={reasonId} className="text-xs font-semibold text-ink-2">
-              {disabledReason}
-            </p>
           ) : null}
         </div>
       </div>

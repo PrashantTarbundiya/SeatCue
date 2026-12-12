@@ -81,9 +81,9 @@ export function EventFilters({
   return (
     <section
       aria-label="Filter upcoming events"
-      className="mx-auto max-w-lg rounded-card bg-paper-2 p-4 sm:p-5 [&_h2]:mb-5 [&_h2]:text-[1.375rem] [&_h2]:font-bold [&_button[type=submit]]:flex-1"
+      className="mx-auto max-w-lg rounded-card border border-rule bg-paper-2 p-4 sm:p-5 [&_button[type=submit]]:flex-1 [&_input]:border-rule [&_select]:border-rule [&_input:hover]:border-muted [&_select:hover]:border-muted"
     >
-      <h2>Filters</h2>
+      <h2 className="mb-5 border-b border-rule pb-4 text-lg font-bold tracking-tight">Filters</h2>
       <form noValidate onSubmit={handleSubmit} className="space-y-4">
         <div className="grid gap-4">
           <div className="min-w-0">
@@ -96,7 +96,7 @@ export function EventFilters({
               type="text"
               value={draft.name}
               onChange={(e) => setDraft((prev) => ({ ...prev, name: e.target.value }))}
-              placeholder="Midnight Quartet"
+              placeholder="Search by name"
               className={`${ui.searchInput} mt-1`}
             />
           </div>
@@ -111,7 +111,7 @@ export function EventFilters({
               type="text"
               value={draft.venue}
               onChange={(e) => setDraft((prev) => ({ ...prev, venue: e.target.value }))}
-              placeholder="Harbour Hall"
+              placeholder="Search by venue"
               className={`${ui.searchInput} mt-1`}
             />
           </div>
@@ -137,7 +137,7 @@ export function EventFilters({
           </div>
         </div>
 
-        <div className="space-y-5">
+        <div className="space-y-5 border-t border-rule pt-4">
           <div className="grid grid-cols-1 gap-3 min-[23rem]:grid-cols-2">
             <div className="min-w-0">
               <label htmlFor={fromDateId} className="block text-xs font-semibold text-ink-2">
@@ -200,7 +200,7 @@ export function EventFilters({
                 inputMode="decimal"
                 value={draft.maxPrice}
                 onChange={(e) => setDraft((prev) => ({ ...prev, maxPrice: e.target.value }))}
-                placeholder="2500"
+                placeholder="Any price"
                 aria-invalid={errors.maxPrice || errors.priceRange ? 'true' : undefined}
                 aria-describedby={priceError ? priceErrId : undefined}
                 className={`${ui.searchInput} mt-1 tabular-nums`}

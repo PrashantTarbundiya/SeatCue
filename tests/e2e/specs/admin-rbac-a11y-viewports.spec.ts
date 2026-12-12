@@ -286,7 +286,8 @@ test.describe('Admin Flows, RBAC, Keyboard Accessibility & Mobile/Desktop Viewpo
 
     // Complete booking via keyboard
     await page.keyboard.press('Enter');
-    await expect(dialog).toBeVisible();
+    await expect(dialog.getByLabel('Ticket quantity')).toBeFocused();
+    await expect(dialog.getByRole('button', { name: /Pay .* with Razorpay/ })).toBeEnabled();
     await page.keyboard.press('Enter'); // Submits form
     await expect(dialog.getByText('Booking confirmed')).toBeVisible();
     await page.keyboard.press('Escape');

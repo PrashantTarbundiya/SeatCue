@@ -8,7 +8,7 @@ export function EventArt({ category }: { category: EventCategory }) {
   const cream = 'var(--color-warning-soft)';
 
   return (
-    <svg className="-mt-px mb-4 h-[clamp(6.25rem,9vw,8rem)] w-[calc(100%+2*var(--inset)+2px)] rounded-t-card [margin-inline:calc(-1*var(--inset)-1px)]" viewBox="0 0 400 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <svg className="h-[clamp(7.5rem,10.5vw,9.5rem)] w-full" viewBox="0 0 400 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       {category === 'concert' && (
         <>
           <path fill={mint} d="M0 0h400v120H0z" />
@@ -17,7 +17,7 @@ export function EventArt({ category }: { category: EventCategory }) {
           {[112, 105, 98, 91, 83, 76, 69].map((r) => (
             <circle key={r} cx="269" cy="71" r={r} fill="none" stroke={mint} opacity=".42" />
           ))}
-          <circle cx="269" cy="71" r="53" fill={cream} />
+          <circle cx="269" cy="71" r="47" fill={cream} />
           <circle cx="269" cy="71" r="8" fill={ink} />
           <path d="M378 -5v53l-47 58" fill="none" stroke={mint} strokeWidth="6" />
           <path d="M342 92l-17 21" stroke={sea} strokeWidth="14" />

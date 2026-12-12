@@ -9,6 +9,7 @@ import { EventCard } from '../features/events/EventCard.tsx';
 import { EventFilters } from '../features/events/EventFilters.tsx';
 import type { FilterValues } from '../features/events/filterTypes.ts';
 import { EventLeafletMap } from '../features/map/EventLeafletMap.tsx';
+import { isEventUpcoming } from '../lib/datetime.ts';
 import { MapPinIcon } from '../components/Icons.tsx';
 import { formatInrFromMinor } from '../lib/money.ts';
 import { LocationToolbar } from '../features/map/LocationToolbar.tsx';
@@ -77,6 +78,8 @@ export function EventsPage() {
   const [rangeErrors, setRangeErrors] = useState<FilterRangeErrors | undefined>(undefined);
   const [refreshNonce, setRefreshNonce] = useState(0);
   const [selectedEvent, setSelectedEvent] = useState<EventItem | null>(null);
+  const [availableOnly, setAvailableOnly] = useState(false);
+  const [listView, setListView] = useState(false);
   const [sortNearby, setSortNearby] = useState(true);
   const [overviewNonce, setOverviewNonce] = useState(0);
   const [showVenueMap, setShowVenueMap] = useState(false);
@@ -198,6 +201,7 @@ export function EventsPage() {
   };
 
   const handleClearFilters = () => {
+    setAvailableOnly(false);
     setSelectedMapEventId(null);
     setSearchParams(new URLSearchParams());
     setRefreshNonce((n) => n + 1);
@@ -224,7 +228,7 @@ export function EventsPage() {
     [events, selectedEvent]
   );
 
-  const displayedEvents = useMemo(() => {
+  const sortedEvents = useMemo(() => {
     if (!events) {
       return null;
     }
@@ -246,6 +250,13 @@ export function EventsPage() {
         : item
     );
   }, [events, sortNearby, userLocation]);
+
+  const displayedEvents = useMemo(() => {
+    if (!sortedEvents || !availableOnly) return sortedEvents;
+    return sortedEvents.filter((event) =>
+      event.seatsAvailable > 0 && isEventUpcoming(event.startsAt, nowMs)
+    );
+  }, [sortedEvents, availableOnly, nowMs]);
 
   const mappedEvents = (displayedEvents ?? EMPTY_EVENTS).filter(hasCoordinates);
   const handleRequestBrowserLocation = () => {
@@ -306,22 +317,10 @@ export function EventsPage() {
   }, [mapFocusNonce, showVenueMap, selectedMapEventId]);
 
   return (
-    <div className="space-y-6">
-      <div className={ui.heading}>
-        <div>
-          <h1 className={ui.title}>
-            Upcoming events
-          </h1>
-          <p className={ui.intro}>
-            Choose a city, explore the map or filter by date and price.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-3 max-sm:w-full max-sm:justify-between">
-          {displayedEvents && displayedEvents.length > 0 ? (
-            <p className="text-sm font-semibold text-ink-2 tabular-nums">
-              Showing {displayedEvents.length} {displayedEvents.length === 1 ? 'event' : 'events'}
-            </p>
-          ) : null}
+    <div className="space-y-5 sm:space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 sm:pt-2">
+        <h1 className={ui.title}>Upcoming events</h1>
+        <div className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:[&_button]:grow max-sm:[&_button]:px-2">
           <button
             type="button"
             className={ui.secondary}
@@ -335,14 +334,23 @@ export function EventsPage() {
             </svg>
             {showFilters ? 'Hide filters' : 'Show filters'}
           </button>
+          <button
+            type="button"
+            aria-expanded={showVenueMap}
+            aria-controls={showVenueMap ? 'events-venue-panel' : undefined}
+            onClick={() => setShowVenueMap((visible) => !visible)}
+            className={showVenueMap ? ui.secondary : ui.primary}
+          >
+            <MapPinIcon className="size-4" />
+            {showVenueMap ? 'Hide venue map' : 'Show venue map'}
+          </button>
         </div>
       </div>
 
-      <section
-        aria-label="Location and map controls"
-        className={ui.cities}
-      >
+      <section aria-label="Location and map controls" className="space-y-4">
         <LocationToolbar
+          variant="catalogue"
+          nearbyFirst={sortNearby}
           userLocation={userLocation}
           activeCityId={activeCityId}
           locationLabel={locationLabel}
@@ -352,36 +360,16 @@ export function EventsPage() {
           onSelectCity={handleSelectCity}
           onReset={handleResetLocation}
           extraControls={
-            <>
-              {userLocation ? (
-                <button
-                  type="button"
-                  aria-pressed={sortNearby}
-                  onClick={() => setSortNearby((v) => !v)}
-                  className={
-                    sortNearby
-                      ? `${ui.button} border-ink bg-accent-soft text-accent-soft-ink`
-                      : ui.secondary
-                  }
-                >
-                  Sort nearby first
-                </button>
-              ) : null}
+            userLocation ? (
               <button
                 type="button"
-                aria-expanded={showVenueMap}
-                aria-controls={showVenueMap ? 'events-venue-panel' : undefined}
-                onClick={() => setShowVenueMap((v) => !v)}
-                className={
-                  showVenueMap
-                    ? `${ui.button} border-ink bg-ink text-paper`
-                    : ui.secondary
-                }
+                aria-pressed={sortNearby}
+                onClick={() => setSortNearby((v) => !v)}
+                className={`${ui.button} border-paper/40 text-paper hover:border-paper aria-pressed:bg-accent-soft aria-pressed:text-accent-soft-ink sm:ml-auto`}
               >
-                <MapPinIcon className="size-4" />
-                {showVenueMap ? 'Hide venue map' : 'Show venue map'}
+                Sort nearby first
               </button>
-            </>
+            ) : null
           }
         />
 
@@ -452,7 +440,7 @@ export function EventsPage() {
         ) : null}
       </section>
 
-      <div className={`grid grid-cols-1 items-start gap-[clamp(1.5rem,2.5vw,2.5rem)] ${showFilters ? 'lg:grid-cols-[20rem_minmax(0,1fr)]' : ''}`}>
+      <div className={`grid grid-cols-1 items-start gap-5 xl:gap-7 ${showFilters ? 'lg:grid-cols-[19rem_minmax(0,1fr)]' : ''}`}>
         <div id="catalogue-filters" hidden={!showFilters} className="lg:[@media(min-height:40rem)]:sticky lg:top-5">
           <EventFilters
             appliedFilters={appliedFilters}
@@ -462,6 +450,48 @@ export function EventsPage() {
           />
         </div>
         <div className="min-w-0 space-y-4">
+          <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <p className="text-sm font-semibold tabular-nums max-[23rem]:text-xs" aria-live="polite">
+              {displayedEvents && !loadError ? (
+                <>Showing {displayedEvents.length} {displayedEvents.length === 1 ? 'event' : 'events'}</>
+              ) : null}
+            </p>
+            <div className="flex items-center gap-2 sm:gap-5">
+              <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-semibold max-sm:text-xs">
+                <input
+                  type="checkbox"
+                  className="size-4 cursor-pointer accent-accent"
+                  checked={availableOnly}
+                  onChange={(e) => {
+                    setAvailableOnly(e.target.checked);
+                    setSelectedMapEventId(null);
+                  }}
+                />
+                Available only
+              </label>
+              <div role="group" aria-label="Event layout" className="flex rounded-control border border-rule bg-paper-2 p-0.5">
+                {[{ label: 'Grid view', list: false }, { label: 'List view', list: true }].map(({ label, list }) => (
+                  <button
+                    key={label}
+                    type="button"
+                    aria-label={label}
+                    title={label}
+                    aria-pressed={listView === list}
+                    onClick={() => setListView(list)}
+                    className="grid size-9 cursor-pointer place-items-center rounded-[0.5rem] text-muted hover:text-ink aria-pressed:bg-ink aria-pressed:text-paper"
+                  >
+                    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+                      {!list ? (
+                        <path d="M2 2h5v5H2zM11 2h5v5h-5zM2 11h5v5H2zM11 11h5v5h-5z" />
+                      ) : (
+                        <path d="M1 3h3m2 0h11M1 9h3m2 0h11M1 15h3m2 0h11" />
+                      )}
+                    </svg>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
           {isLoading && events === null ? (
             <div role="status" className={`${ui.card} p-8 text-center text-sm text-ink-2`}>
               Loading upcoming events…
@@ -491,7 +521,14 @@ export function EventsPage() {
             </FeedbackBanner>
           ) : null}
 
-          {!isLoading && !loadError && displayedEvents !== null && displayedEvents.length === 0 ? (
+          {!isLoading && !loadError && availableOnly && sortedEvents?.length && displayedEvents?.length === 0 ? (
+            <section className={ui.empty}>
+              <h2 className="font-bold">No tickets available</h2>
+              <button type="button" className={`${ui.secondary} mt-4`} onClick={() => setAvailableOnly(false)}>
+                Show all events
+              </button>
+            </section>
+          ) : !isLoading && !loadError && displayedEvents !== null && displayedEvents.length === 0 ? (
             <section className={ui.empty}>
               <h2 className="mx-auto font-display text-base font-bold text-ink">
                 {filtersActive
@@ -518,10 +555,11 @@ export function EventsPage() {
           ) : null}
 
           {displayedEvents !== null && displayedEvents.length > 0 ? (
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,21rem),1fr))] gap-6">
+            <div className={listView ? 'divide-y divide-rule border-y border-ink' : 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,18.5rem),1fr))] gap-5'}>
               {displayedEvents.map((evt) => (
                 <EventCard
                   key={evt.id}
+                  listView={listView}
                   event={evt}
                   nowMs={nowMs}
                   onBook={(chosen) => setSelectedEvent(chosen)}

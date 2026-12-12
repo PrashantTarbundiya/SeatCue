@@ -15,6 +15,8 @@ export interface LocationToolbarProps {
   onSelectCity: (city: CityPreset) => void;
   onReset: () => void;
   extraControls?: ReactNode;
+  variant?: 'default' | 'catalogue';
+  nearbyFirst?: boolean;
 }
 
 export function LocationToolbar({
@@ -26,16 +28,24 @@ export function LocationToolbar({
   onRequestBrowserLocation,
   onSelectCity,
   onReset,
+  variant = 'default',
+  nearbyFirst = true,
   extraControls
 }: LocationToolbarProps) {
+  const catalogue = variant === 'catalogue';
+  const locationButton = catalogue
+    ? `${ui.button} border-transparent bg-accent-soft text-accent-soft-ink hover:bg-paper`
+    : ui.secondary;
+  const cityButton = `${ui.button} border-transparent px-3! text-paper hover:bg-paper/10 aria-pressed:bg-paper aria-pressed:text-ink`;
+
   return (
-    <div className="space-y-2.5">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className={catalogue ? 'space-y-3 rounded-card bg-ink p-3 text-paper sm:px-4' : 'space-y-2.5'}>
+      <div className={catalogue ? 'flex flex-wrap items-center gap-1 sm:gap-2 max-sm:[&_button]:min-h-9 max-sm:[&_button]:px-2! max-sm:[&_button]:text-xs' : 'flex flex-wrap items-center gap-2'}>
         <button
           type="button"
           onClick={onRequestBrowserLocation}
           disabled={isLocating}
-          className={ui.secondary}
+          className={locationButton}
         >
           <MapPinIcon className="h-4 w-4 shrink-0 text-accent" />
           <span>{isLocating ? 'Locating…' : 'Use my location'}</span>
@@ -50,7 +60,7 @@ export function LocationToolbar({
               aria-pressed={isSelected}
               onClick={() => onSelectCity(city)}
               className={
-                isSelected
+                catalogue ? cityButton : isSelected
                   ? `${ui.button} border-ink bg-accent-soft text-accent-soft-ink`
                   : ui.secondary
               }
@@ -64,7 +74,7 @@ export function LocationToolbar({
           <button
             type="button"
             onClick={onReset}
-            className={ui.secondary}
+            className={catalogue ? cityButton : ui.secondary}
           >
             Reset
           </button>
@@ -80,8 +90,8 @@ export function LocationToolbar({
       ) : null}
 
       {userLocation && locationLabel ? (
-        <p role="status" className="text-xs font-semibold text-ink-2 tabular-nums">
-          Sorted nearest to {locationLabel} ({userLocation.lat.toFixed(4)},{' '}
+        <p role="status" className={`text-xs font-semibold tabular-nums ${catalogue ? 'px-2 text-paper-3' : 'text-ink-2'}`}>
+          {nearbyFirst ? 'Sorted nearest to' : 'Distance from'} {locationLabel} ({userLocation.lat.toFixed(4)},{' '}
           {userLocation.lng.toFixed(4)})
         </p>
       ) : null}
