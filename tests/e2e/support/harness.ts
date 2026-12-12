@@ -123,8 +123,8 @@ export class ApiServerController {
       JWT_ISSUER: jwt.jwtIssuer,
       JWT_AUDIENCE: jwt.jwtAudience,
       JWT_EXPIRES_IN_SECONDS: jwt.jwtExpiresInSeconds,
-      PORT: '4000',
-      CORS_ORIGIN: 'http://localhost:5173',
+      PORT: new URL(API_URL).port || '80',
+      CORS_ORIGIN: new URL(process.env.E2E_BASE_URL ?? 'http://localhost:5173').origin,
       RATE_LIMIT_REGISTER_MAX: '500',
       RATE_LIMIT_LOGIN_MAX: '500'
     };

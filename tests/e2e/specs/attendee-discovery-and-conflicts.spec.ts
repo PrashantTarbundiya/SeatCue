@@ -244,6 +244,7 @@ test.describe('Attendee Discovery Filters, Conflicts, Expiry & Error States (U02
     await dialog.getByLabel('Ticket quantity').fill('1');
     await dialog.getByRole('button', { name: 'Confirm booking' }).click();
     await expect(dialog.getByRole('link', { name: 'Check My Bookings' })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Confirm booking' })).toBeDisabled();
     await page.unroute(`**/api/events/${raceEventId}/book`);
     await dialog.getByRole('button', { name: 'Cancel' }).click();
 
