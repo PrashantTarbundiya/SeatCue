@@ -8,12 +8,27 @@ import type { EventItem } from '../../../types/api.ts';
 const mockLeafletState = vi.hoisted(() => {
   const clickHandlers: Array<(event: { latlng: { lat: number; lng: number } }) => void> = [];
   const markerClicks = new Map<string, () => void>();
+  const markersByTitle = new Map<
+    string,
+    {
+      setIcon: ReturnType<typeof vi.fn>;
+      bindPopup: ReturnType<typeof vi.fn>;
+      openPopup: ReturnType<typeof vi.fn>;
+    }
+  >();
   const openedPopups: string[] = [];
+  const callOrder: string[] = [];
+  let lastMapOptions: Record<string, unknown> | undefined;
 
   const mapInstance = {
     setView: vi.fn().mockReturnThis(),
     fitBounds: vi.fn().mockReturnThis(),
     getZoom: vi.fn(() => 5),
+    closePopup: vi.fn(() => {
+      callOrder.push('closePopup');
+      return mapInstance;
+    }),
+    invalidateSize: vi.fn().mockReturnThis(),
     remove: vi.fn(),
     on: vi.fn((eventName: string, cb: (event: { latlng: { lat: number; lng: number } }) => void) => {
       if (eventName === 'click') {
@@ -26,7 +41,9 @@ const mockLeafletState = vi.hoisted(() => {
 
   const layerGroupInstance = {
     addTo: vi.fn().mockReturnThis(),
-    clearLayers: vi.fn()
+    clearLayers: vi.fn(() => {
+      callOrder.push('clearLayers');
+    })
   };
 
   const tileLayerInstance = {
@@ -36,16 +53,27 @@ const mockLeafletState = vi.hoisted(() => {
   return {
     clickHandlers,
     markerClicks,
+    markersByTitle,
     openedPopups,
+    callOrder,
+    getLastMapOptions: () => lastMapOptions,
+    setLastMapOptions: (opts: Record<string, unknown> | undefined) => {
+      lastMapOptions = opts;
+    },
     mapInstance,
     layerGroupInstance,
     tileLayerInstance,
     reset() {
       clickHandlers.length = 0;
       markerClicks.clear();
+      markersByTitle.clear();
       openedPopups.length = 0;
+      callOrder.length = 0;
+      lastMapOptions = undefined;
       mapInstance.setView.mockClear();
       mapInstance.fitBounds.mockClear();
+      mapInstance.closePopup.mockClear();
+      mapInstance.invalidateSize.mockClear();
       mapInstance.remove.mockClear();
       mapInstance.on.mockClear();
       layerGroupInstance.clearLayers.mockClear();
@@ -54,7 +82,10 @@ const mockLeafletState = vi.hoisted(() => {
 });
 
 vi.mock('leaflet', () => {
-  const map = vi.fn(() => mockLeafletState.mapInstance);
+  const map = vi.fn((_host: HTMLElement, opts?: Record<string, unknown>) => {
+    mockLeafletState.setLastMapOptions(opts);
+    return mockLeafletState.mapInstance;
+  });
   const tileLayer = vi.fn(() => mockLeafletState.tileLayerInstance);
   const layerGroup = vi.fn(() => mockLeafletState.layerGroupInstance);
   const divIcon = vi.fn((opts: unknown) => ({ options: opts }));
@@ -67,6 +98,7 @@ vi.mock('leaflet', () => {
     const m = {
       addTo: vi.fn().mockReturnThis(),
       bindPopup: vi.fn().mockReturnThis(),
+      setIcon: vi.fn().mockReturnThis(),
       openPopup: vi.fn(() => {
         mockLeafletState.openedPopups.push(title);
         return m;
@@ -78,6 +110,7 @@ vi.mock('leaflet', () => {
         return m;
       })
     };
+    mockLeafletState.markersByTitle.set(title, m);
     return m;
   });
 
@@ -201,5 +234,150 @@ describe('EventLeafletMap component', () => {
     });
 
     expect(onPickCoordinates).toHaveBeenCalledWith(15.498912, 73.816543);
+  });
+
+  it('configures fadeAnimation: false, popup sizing/padding, updates marker icons via setIcon without clearLayers, and closes popup when selection clears', () => {
+    const mumbaiEvt = makeEvent();
+    const bengaluruEvt = makeEvent({
+      id: 'evt-blr',
+      code: 'CONF-01',
+      name: 'Systems Craft Summit',
+      venue: 'Civic Auditorium',
+      latitude: 12.9716,
+      longitude: 77.5946,
+      locationLabel: 'MG Road, Bengaluru',
+      distanceKm: 845.2
+    });
+
+    const { rerender } = render(
+      <MemoryRouter>
+        <EventLeafletMap
+          events={[mumbaiEvt, bengaluruEvt]}
+          selectedEventId={null}
+          focusNonce={0}
+        />
+      </MemoryRouter>
+    );
+
+    expect(mockLeafletState.getLastMapOptions()).toEqual(
+      expect.objectContaining({ fadeAnimation: false })
+    );
+
+    const canvas = screen.getByTestId('leaflet-map-canvas');
+    expect(canvas.className).toMatch(/min-h-\[288px\]/);
+
+    const mumbaiMarker = mockLeafletState.markersByTitle.get('Midnight Quartet at Harbour Hall');
+    const blrMarker = mockLeafletState.markersByTitle.get('Systems Craft Summit at Civic Auditorium');
+    expect(mumbaiMarker).toBeDefined();
+    expect(blrMarker).toBeDefined();
+
+    expect(mumbaiMarker!.bindPopup).toHaveBeenCalledWith(
+      expect.any(HTMLElement),
+      expect.objectContaining({
+        maxWidth: 260,
+        autoPanPadding: [16, 16]
+      })
+    );
+
+    mockLeafletState.layerGroupInstance.clearLayers.mockClear();
+    mockLeafletState.mapInstance.setView.mockClear();
+    mockLeafletState.mapInstance.closePopup.mockClear();
+    mumbaiMarker!.setIcon.mockClear();
+    blrMarker!.setIcon.mockClear();
+
+    rerender(
+      <MemoryRouter>
+        <EventLeafletMap
+          events={[mumbaiEvt, bengaluruEvt]}
+          selectedEventId={bengaluruEvt.id}
+          focusNonce={1}
+        />
+      </MemoryRouter>
+    );
+
+    expect(mockLeafletState.layerGroupInstance.clearLayers).not.toHaveBeenCalled();
+    expect(blrMarker!.setIcon).toHaveBeenCalledWith(
+      expect.objectContaining({
+        options: expect.objectContaining({ className: 'sc-map-pin sc-map-pin-selected' })
+      })
+    );
+    expect(mumbaiMarker!.setIcon).toHaveBeenCalledWith(
+      expect.objectContaining({
+        options: expect.objectContaining({ className: 'sc-map-pin' })
+      })
+    );
+    expect(mockLeafletState.mapInstance.setView).toHaveBeenCalledWith(
+      [12.9716, 77.5946],
+      13,
+      { animate: false }
+    );
+
+    mockLeafletState.layerGroupInstance.clearLayers.mockClear();
+    mockLeafletState.mapInstance.closePopup.mockClear();
+    blrMarker!.setIcon.mockClear();
+
+    rerender(
+      <MemoryRouter>
+        <EventLeafletMap
+          events={[mumbaiEvt, bengaluruEvt]}
+          selectedEventId={null}
+          focusNonce={1}
+        />
+      </MemoryRouter>
+    );
+
+    expect(mockLeafletState.layerGroupInstance.clearLayers).not.toHaveBeenCalled();
+    expect(mockLeafletState.mapInstance.closePopup).toHaveBeenCalledTimes(1);
+    expect(blrMarker!.setIcon).toHaveBeenCalledWith(
+      expect.objectContaining({
+        options: expect.objectContaining({ className: 'sc-map-pin' })
+      })
+    );
+  });
+
+  it('calls closePopup before clearLayers on events refresh and does not re-open popups when only pinnedEvents changes', () => {
+    const mumbaiEvt = makeEvent();
+    const bengaluruEvt = makeEvent({
+      id: 'evt-blr',
+      code: 'CONF-01',
+      name: 'Systems Craft Summit',
+      venue: 'Civic Auditorium',
+      latitude: 12.9716,
+      longitude: 77.5946,
+      locationLabel: 'MG Road, Bengaluru',
+      distanceKm: 845.2
+    });
+
+    const { rerender } = render(
+      <MemoryRouter>
+        <EventLeafletMap
+          events={[mumbaiEvt, bengaluruEvt]}
+          selectedEventId={bengaluruEvt.id}
+          focusNonce={1}
+        />
+      </MemoryRouter>
+    );
+
+    expect(mockLeafletState.openedPopups).toEqual(['Systems Craft Summit at Civic Auditorium']);
+
+    mockLeafletState.openedPopups.length = 0;
+    mockLeafletState.callOrder.length = 0;
+    mockLeafletState.mapInstance.setView.mockClear();
+
+    rerender(
+      <MemoryRouter>
+        <EventLeafletMap
+          events={[
+            { ...mumbaiEvt, distanceKm: 0.2 },
+            { ...bengaluruEvt, distanceKm: 842.0 }
+          ]}
+          selectedEventId={bengaluruEvt.id}
+          focusNonce={1}
+        />
+      </MemoryRouter>
+    );
+
+    expect(mockLeafletState.callOrder).toEqual(['closePopup', 'clearLayers']);
+    expect(mockLeafletState.openedPopups).toEqual([]);
   });
 });

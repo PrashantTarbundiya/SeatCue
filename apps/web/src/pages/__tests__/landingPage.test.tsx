@@ -12,6 +12,8 @@ vi.mock('leaflet', () => {
     setView: vi.fn().mockReturnThis(),
     fitBounds: vi.fn().mockReturnThis(),
     getZoom: vi.fn(() => 5),
+    closePopup: vi.fn().mockReturnThis(),
+    invalidateSize: vi.fn().mockReturnThis(),
     remove: vi.fn(),
     on: vi.fn().mockReturnThis(),
     off: vi.fn()
@@ -24,6 +26,7 @@ vi.mock('leaflet', () => {
   const markerInstance = {
     addTo: vi.fn().mockReturnThis(),
     bindPopup: vi.fn().mockReturnThis(),
+    setIcon: vi.fn().mockReturnThis(),
     openPopup: vi.fn().mockReturnThis(),
     on: vi.fn().mockReturnThis()
   };
@@ -275,5 +278,129 @@ describe('Hallmark LandingPage (/)', () => {
         '/events'
       );
     });
+  });
+
+  it('clears selectedEventId when switching cities, clicking Use my location, or clicking Reset', async () => {
+    const user = userEvent.setup();
+    const mumbaiEvt = makeEvent();
+    const bengaluruEvt = makeEvent({
+      id: 'evt-blr',
+      code: 'DEMO-CONF-01',
+      name: 'Systems Craft Summit',
+      venue: 'Civic Auditorium',
+      category: 'conference',
+      startsAt: '2099-12-18T14:00:00.000Z',
+      ticketPriceMinor: 250000,
+      capacity: 120,
+      seatsAvailable: 80,
+      latitude: 12.9716,
+      longitude: 77.5946,
+      locationLabel: 'MG Road, Bengaluru'
+    });
+
+    const fetchMock = vi.fn<typeof fetch>((input) => {
+      const url = String(input);
+      if (url.includes('lat=12.9716')) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              events: [
+                { ...bengaluruEvt, distanceKm: 0 },
+                { ...mumbaiEvt, distanceKm: 845.2 }
+              ],
+              userLocation: { lat: 12.9716, lng: 77.5946 }
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          )
+        );
+      }
+      if (url.includes('lat=18.922')) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              events: [
+                { ...mumbaiEvt, distanceKm: 0 },
+                { ...bengaluruEvt, distanceKm: 845.2 }
+              ],
+              userLocation: { lat: 18.922, lng: 72.8347 }
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          )
+        );
+      }
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            events: [mumbaiEvt, bengaluruEvt],
+            userLocation: null
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      );
+    });
+
+    const getCurrentPosition = vi.fn<Geolocation['getCurrentPosition']>((success) => {
+      success({
+        coords: {
+          latitude: 18.922,
+          longitude: 72.8347,
+          accuracy: 10,
+          altitude: null,
+          altitudeAccuracy: null,
+          heading: null,
+          speed: null,
+          toJSON: () => ({})
+        },
+        timestamp: Date.now(),
+        toJSON: () => ({})
+      });
+    });
+
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: { getCurrentPosition }
+    });
+
+    renderLanding(fetchMock);
+
+    await waitFor(() => {
+      expect(screen.getByText('Midnight Quartet')).toBeInTheDocument();
+    });
+
+    const main = screen.getByRole('main');
+    const catalogueRegion = screen.getByRole('region', { name: /upcoming events/i });
+    const firstCards = within(catalogueRegion).getAllByRole('article');
+    await user.click(within(firstCards[0]!).getByRole('button', { name: /check on map/i }));
+
+    expect(within(main).getByText(/Midnight Quartet at Harbour Hall/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Bengaluru' }));
+    await waitFor(() => {
+      expect(screen.getByText(/Sorted nearest to Bengaluru/i)).toBeInTheDocument();
+    });
+    expect(within(main).queryByText(/Midnight Quartet at Harbour Hall/i)).not.toBeInTheDocument();
+    expect(within(main).getByText(/Select a map marker or choose Check on map/i)).toBeInTheDocument();
+
+    const blrCards = within(catalogueRegion).getAllByRole('article');
+    await user.click(within(blrCards[0]!).getByRole('button', { name: /check on map/i }));
+    expect(within(main).getByText(/Systems Craft Summit at Civic Auditorium/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /use my location/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Sorted nearest to Your current location/i)).toBeInTheDocument();
+    });
+    expect(within(main).queryByText(/Systems Craft Summit at Civic Auditorium/i)).not.toBeInTheDocument();
+    expect(within(main).getByText(/Select a map marker or choose Check on map/i)).toBeInTheDocument();
+
+    const gpsCards = within(catalogueRegion).getAllByRole('article');
+    await user.click(within(gpsCards[0]!).getByRole('button', { name: /check on map/i }));
+    expect(within(main).getByText(/Midnight Quartet at Harbour Hall/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Reset' }));
+    await waitFor(() => {
+      expect(screen.queryByText(/Sorted nearest to/i)).not.toBeInTheDocument();
+    });
+    expect(within(main).queryByText(/Midnight Quartet at Harbour Hall/i)).not.toBeInTheDocument();
+    expect(within(main).getByText(/Select a map marker or choose Check on map/i)).toBeInTheDocument();
   });
 });
