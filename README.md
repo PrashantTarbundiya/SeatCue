@@ -93,6 +93,18 @@ npm run test:e2e
 
 > **Note for `npm run test:e2e`:** Run `npm run db:migrate:test` (and optionally `npm run build` so the E2E harness launches compiled `apps/api/dist/index.js`) before executing Playwright. The Playwright suite resets and seeds only `TEST_DATABASE_URL`, never `DATABASE_URL`.
 
+If the development servers are already running, start the browser tests on two free local ports. The Playwright configuration reads these environment variables for the browser, Vite, the API and CORS. In PowerShell, use a dedicated terminal for the test run.
+
+```powershell
+$env:E2E_BASE_URL = 'http://localhost:15173'
+$env:E2E_API_URL = 'http://localhost:14000/api'
+npm run test:e2e
+```
+
+### If a booking request times out
+
+Open **Check My Bookings** to see whether the server saved the purchase. The current dialog disables confirmation when the response is missing or unreadable. If a ticket quantity exceeds the remaining stock, the dialog refreshes the count and lets you adjust it.
+
 ## Screenshots
 
 All screenshots below were captured from the live Hallmark `Ink` SeatCue application running against PostgreSQL 16 via Playwright Chromium:
@@ -113,6 +125,7 @@ All screenshots below were captured from the live Hallmark `Ink` SeatCue applica
 
 ### Tools Used
 
+- **OpenAI Codex** helped plan the kata and review the booking flow. It added regression tests, fixed receipt handling, session expiry and currency formatting, and verified the changes against a disposable PostgreSQL database and Chromium.
 - **Google Antigravity** (`gemini-4-hydrogen-xhigh` across coordinated agent roles: `coordinator`, `infra`, `api`, `api-2`, `api-3`, `web`, `web-2`, `web-3`, `verifier`, `verifier-2`, `verifier-3`, `verifier-4`, `fixer`, `fixer-2`, `fixer-3`, `designer`, `auditor`, and `monitor`).
 - **Hallmark (`nutlope/hallmark` v2.0.0)** design skill and automated `sloplint.mjs` / `theme.mjs` verification scripts installed globally (`~/.agents/skills/hallmark`).
 
@@ -152,7 +165,9 @@ All screenshots below were captured from the live Hallmark `Ink` SeatCue applica
 
 AI-assisted multi-agent execution accelerated Red-Green-Refactor test authoring, principal engineering audits, Leaflet/PostgreSQL geo integration, and exhaustive concurrency/edge-case coverage, while separating independent verifiers (`verifier`, `verifier-2`, `verifier-3`, `verifier-4`) and running live Playwright + `sloplint --render` caught subtle issues mocked unit tests missed (such as `<StrictMode>` mount effects clearing notices, Leaflet's stylesheet specificity inflating popups, stale `.leaflet-popup` fade layers, render-phase `AuthProvider` state updates, and contrast defects). Reviewing live browser runs, real PostgreSQL race barriers, rendered desktop/mobile screenshots, and raw git commit metadata remained essential to proving correctness.
 
-Complete session exports are preserved in [`prompts/`](prompts/README.md) ([`coordinator-session.jsonl`](prompts/coordinator-session.jsonl) and [`swarm-board.jsonl`](prompts/swarm-board.jsonl)).
+The review exposed a gap in the previous network failure tests. They checked the warning text while the purchase button was still active. The new checks also verify that a second click cannot send another request from that dialog.
+
+See the [AI session records](prompts/README.md) for the original Antigravity exports and the remaining Codex export step.
 
 ## Test Report & CI
 

@@ -1,5 +1,25 @@
 # SeatCue Verification & Test Report
 
+## Local review on 12 December 2026
+
+**157 automated tests passed across the runs below.** The application fixes are in `acf8e49`, the test configuration is in `0f57b10` and the production bundle change is in `0511d33`. The total counts each test once. The 72 assessment checks include manual checks and are tracked separately.
+
+| Check | Result | Evidence |
+|---|---|---|
+| API unit | 16 passed | `npm run test:unit`, 4 files |
+| Web unit and component | 89 passed | `npm run test:unit`, 15 files. Two tests initially hit the 5-second timeout under load. The complete rerun passed with a three-worker limit. |
+| PostgreSQL integration | 45 passed | `npm run test:integration`, 10 files. Ran on an isolated local database after migrations 001 and 002. API code was unchanged throughout this review. |
+| Chromium end to end | 7 passed | `npm run test:e2e`, 4 specs against the live test API and Vite on ports 14000 and 15173. Includes a check that an uncertain purchase disables confirmation. |
+| Lint and type checks | Passed | `npm run lint` and `npm run typecheck` completed for both workspaces. |
+| Production build | Passed | `npm run build` emitted 377.84 kB of application JavaScript and 149.55 kB for Leaflet. The two Vite configuration tests and web lint passed again after the split. |
+| Production smoke check | Passed | Chromium rendered login and landing from the built assets using an empty catalogue fixture. Both JavaScript assets loaded with no uncaught page errors. |
+
+The focused regression run reproduced six failures before the fixes. All 27 checks in those three files passed afterwards. The test cases cover an incomplete receipt, a delayed response body, an old session returning 401, exact paise display, and confirmation controls after uncertain or closed bookings.
+
+The review used local runs. The following historical record describes the earlier revision, including its original workbook and submission checklist. The current Codex conversation still needs to be included in `prompts/` before the final hand-in.
+
+## Previous verification record
+
 - **Tested Revision:** `9beb81716f07587c54e284317a9b60349203afee` (`docs(submission): update README and AI prompt logs for landing page and Leaflet map`)
 - **Application & UI Tip Verified:** `746ab84` (geo coordinates migration `002`, `GET /api/public/events`, demo geo seed) -> `3a86ceb` (Hallmark editorial `LandingPage`, `EventLeafletMap`, nearby-first sorting, admin coordinate pinning) -> `2046f6e` (Leaflet popup/lifecycle fixes) -> `4431388` (`landing-and-leaflet-map.spec.ts` + 9 `docs/screenshots/*.png`) -> `9beb817` (updated README & prompts; no code changes after `2046f6e`)
 - **Run Date:** `2026-12-12` (`13:01` IST / `07:31` UTC)

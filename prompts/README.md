@@ -1,6 +1,6 @@
 # AI Conversation Exports (`prompts/`)
 
-This directory preserves the complete, ordered AI session history for the **SeatCue | Event Ticket Booking System** assessment (`D03`).
+This directory contains the original Antigravity records for **SeatCue**. Before submission, include the complete Codex planning and review conversation here as a native export or a public share link. Preserve every session used for the assessment. Only credentials, personal information and local paths may be redacted. If a tool cannot export or store its history, the brief permits a complete verbatim copy with the tool name.
 
 ## Contents
 
