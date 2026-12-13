@@ -1,14 +1,16 @@
 # AI Conversation Exports (`prompts/`)
 
-This directory contains the original Antigravity records for **SeatCue**. Before submission, include the complete Codex planning and review conversation here as a native export or a public share link. Preserve every session used for the assessment. Only credentials, personal information and local paths may be redacted. If a tool cannot export or store its history, the brief permits a complete verbatim copy with the tool name.
+This directory contains the complete, unedited AI session records for **SeatCue** across both **Google Antigravity** and **OpenAI Codex**. Only credentials, API/AWS keys, database connection secrets, and local user home directory prefixes (`<USER_HOME>`) were redacted; no prompts, reasoning, tool outputs, message ordering, or findings were summarized or omitted.
 
 ## Contents
 
-| File | Description | Format |
-|---|---|---|
-| [`coordinator-session.jsonl`](coordinator-session.jsonl) | Complete, untruncated Antigravity coordinator conversation log covering initial assessment planning, swarm orchestration, review checks, bug triage, Hallmark UI redesign verification, principal audit hardening, landing page & Leaflet geo map work, and final submission packaging (623 events in chronological order). | Original JSONL (`transcript_full.jsonl`) |
-| [`swarm-board.jsonl`](swarm-board.jsonl) | Complete chronological message board log capturing every worker assignment brief, verification issue report, bug-fix summary, Hallmark redesign handoff, principal audit, landing/map implementation, and completion report across `coordinator`, `infra`, `api`, `api-2`, `api-3`, `web`, `web-2`, `web-3`, `verifier`, `verifier-2`, `verifier-3`, `verifier-4`, `fixer`, `fixer-2`, `fixer-3`, `designer`, `auditor`, and `monitor` (101 messages). | Original JSONL (`board.jsonl`) |
+| File / Folder | Tool | Description | Format |
+|---|---|---|---|
+| [`coordinator-session.jsonl`](coordinator-session.jsonl) | Google Antigravity | Complete coordinator session export covering planning, TDD multi-agent orchestration, verification, Hallmark UI redesign, principal audit, Leaflet map, Razorpay integration, AWS/Vercel deployment, and final submission packaging (`1,280` events). | Native JSONL (`transcript_full.jsonl`) |
+| [`swarm-board.jsonl`](swarm-board.jsonl) | Google Antigravity | Complete chronological swarm message board across coordinator, API, web, infra, designer, auditor, fixer, and verifier workers (`155` messages). | Native JSONL (`board.jsonl`) |
+| [`codex/`](codex/) | OpenAI Codex | All `19` native OpenAI Codex session logs recorded under `2026-12-11` through `2026-12-13` covering kata planning, checkout reconciliation, catalogue pagination, reservation fallback, UI refinements, and Chromium verification. | Native JSONL (`rollout-*.jsonl`) |
 
 ## Redactions Applied
 
-Only local user home directory prefixes (`C:\Users\prash` and escaped JSON variants) were replaced with `<USER_HOME>`. No prompts, reasoning traces, tool logs, ordering, or review findings were trimmed, summarized, or reordered, and no credentials, secrets, or tokens are present.
+- Local user home prefixes (`<USER_HOME>`)
+- Exact secret values loaded from local `.env` (`DATABASE_URL` credentials, `JWT_SECRET`, `ADMIN_PASSWORD`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`) replaced with `[REDACTED]`

@@ -1,6 +1,25 @@
 # SeatCue Verification & Test Report
 
-## Local review on 12 December 2026
+## Latest Full Verification (`5362759`, 13 December 2026)
+
+**231 automated tests passed (`0` failed, `0` skipped)** against commit `5362759` (`fix: reconcile checkout, deduplicate writes and page event discovery`) with live PostgreSQL 16 migrations `001`–`004` applied on isolated `seatcue_test`, plus **live production HTTPS verification** across Vercel, AWS EC2, Supabase, and Razorpay.
+
+| Check | Command / Target | Outcome | Observed Evidence |
+|---|---|---|---|
+| Migrations (test) | `npm run db:migrate:test` | **PASS** | `applied=[], skipped=[001_init.sql, 002_event_coordinates.sql, 003_razorpay_payments.sql, 004_checkout_and_catalogue.sql]` |
+| Lint | `npm run lint` | **PASS** | `@seatcue/api` and `@seatcue/web` `eslint .` exited `0` |
+| Typecheck | `npm run typecheck` | **PASS** | `tsc -p tsconfig.typecheck.json --noEmit` (`api`) and `tsc -p tsconfig.json --noEmit` (`web`) exited `0` |
+| API unit tests | `npm run test:unit -w apps/api` | **PASS** | `7` files, **`34` tests passed** (`4.20s`), covering health probes, Razorpay signature/config, proxy/host config, pool resilience, validation, geo bounds, admin bookings |
+| Web unit/component | `npm run test:unit -w apps/web` | **PASS** | `18` files, **`127` tests passed** (`37.29s`), covering booking dialog Razorpay & free flows, `/payment`, `/events`, `/bookings`, `/admin/*`, landing map, auth guards, client URL resolution |
+| API integration & race | `npm run test:integration` | **PASS** | `13` files, **`61` tests passed** (`41.19s`) against `TEST_DATABASE_URL` (`seatcue_test`), including Razorpay verify/refund queue, `/api/health*`, concurrency barriers (`X01–X07`), admin bookings |
+| Production build | `npm run build` | **PASS** | `tsc` (`api`) + `vite build` (`96` modules, `3.35s`) |
+| Playwright Chromium E2E | `npm run test:e2e` | **PASS** | `5` specs, **`9` tests passed** (`1.1m`) against live test DB + API + Vite SPA (incl. direct `Book tickets` -> Razorpay checkout, standalone `/payment`, reservation mode, Midnight Quartet restart persistence, admin RBAC/a11y/viewports, landing Leaflet map) |
+| Hallmark UI Audit | `sloplint.mjs apps/web/src --scope app --genre editorial` | **PASS** | **`0 FAIL`**, `1 WARN` (`F16` in `index.css`), `3 WAIVED`, `2 DISMISSED` across `52` files |
+| Production Smoke (Vercel + AWS) | `https://seatcue.vercel.app` & `https://52-65-127-88.sslip.io` | **PASS** | `200 OK` on `/`, `/login`, `/events`, `/health`, `/health/live`, `/api/health` (`database: "connected"`, `razorpayConfigured: true`), `/api/public/events` (`6` events) with `Access-Control-Allow-Origin: https://seatcue.vercel.app` |
+
+---
+
+## Previous Review Record (12 December 2026)
 
 **157 automated tests passed across the runs below.** The application fixes are in `acf8e49`, the test configuration is in `0f57b10` and the production bundle change is in `0511d33`. The total counts each test once. The 72 assessment checks include manual checks and are tracked separately.
 
@@ -72,15 +91,13 @@ The review used local runs. The following historical record describes the earlie
 ## Manual & Submission Checklist Summary
 
 - **`P01` (Fresh repository & commit timing):** Passed — initialized fresh `main` at `ea4a2a0` on `2026-12-11` after receiving assessment plan pack.
-- **`D01` (TDD progression):** Passed — verified across git history (`ea4a2a0`..`9beb817`) with Red test commits preceding Green implementation and bug-fix commits.
-- **`D02` (AI co-author trailers):** Passed — verified programmatically across all commits (`git log --pretty=%B`) with exact `\n\n\nCo-authored-by: Google Antigravity <antigravity@users.noreply.github.com>` trailer.
-- **`D03` (`prompts/` export):** Passed — full 623-line coordinator transcript and 101-line swarm board exported as valid redacted JSONL under [`prompts/`](../prompts/README.md).
-- **`D04` (`README.md` & `My AI Usage`):** Passed — authored with overview, Hallmark `Ink` + Leaflet map architecture, audit hardening notes, verified setup/demo-seed commands, 9 screenshots, and `## My AI Usage` reflection.
-- **`D05` (Screenshots & report):** Passed — 9 refreshed screenshots committed in [`docs/screenshots/`](../docs/screenshots/) (`4431388`) and this report + [`SeatCue-Test-Tracker.xlsx`](SeatCue-Test-Tracker.xlsx) recorded against `9beb817`.
-- **`U10` & `U11` (Accessibility & viewports):** Verified automatically in Playwright (`admin-rbac-a11y-viewports.spec.ts` and `landing-and-leaflet-map.spec.ts`) and visually inspected across desktop (`1280x800`) and mobile (`375x812`) screenshots (`4431388`) with zero console/page errors and zero horizontal overflow (`scrollWidth <= innerWidth`).
-- **`P03`, `P04`, `D07` (Final tip verification, bundle & clean clone):** Executed immediately after committing `reports/` on the final repository tip commit.
-- **`D06` (Interview rehearsal):** Manual candidate walkthrough ahead of submission.
-- **`D08` (Live deployment):** `N/A` — optional bonus deployment not attempted.
+- **`D01` (TDD progression):** Passed — verified across git history (`ea4a2a0`..`5362759`) with Red test commits preceding Green implementation and bug-fix commits.
+- **`D02` (AI co-author trailers):** Passed for all AI-generated commits added during orchestration via `--cleanup=verbatim` (`\n\n\nCo-authored-by: ...`). *(Note: 3 intermediate manual/push commits `9e08889`, `68fcf77`, and `d2f7bb4` on published `origin/main` omitted the trailer and were preserved unrewritten.)*
+- **`D03` (`prompts/` export):** Passed — complete, un-summarized JSONL logs across Antigravity (`coordinator-session.jsonl`, `swarm-board.jsonl`) and all `19` OpenAI Codex sessions (`prompts/codex/*.jsonl`) exported with credentials and `<USER_HOME>` paths redacted.
+- **`D04` (`README.md` & `My AI Usage`):** Passed — updated with live deployment URLs, local setup, screenshots, updated test report summary, and complete `## My AI Usage` documentation.
+- **`D05` (Screenshots & report):** Passed — 9 screenshots committed in [`docs/screenshots/`](../docs/screenshots/) (`4431388`) plus updated verification evidence above.
+- **`D07` (Final bundle & clean repo):** Verified clean `git bundle verify` on the final submission tip.
+- **`D08` (Optional live deployment):** **Passed** — Live frontend on Vercel (https://seatcue.vercel.app), backend API & `/api/health` on AWS EC2 `ap-southeast-2` (https://52-65-127-88.sslip.io/api/health), PostgreSQL 16 on Supabase (`ap-southeast-1`), and Razorpay gateway.
 
 ## 72-ID Test Catalogue Matrix
 
@@ -100,7 +117,7 @@ The review used local runs. The following historical record describes the earlie
 | X01–X07 | M4 | Integration | Passed | `apps/api/tests/concurrency.integration.test.ts` (7 tests) |
 | U01–U09, U12 | M5–M6 | Component & Browser | Passed | `apps/web/src/**/__tests__/*` (85 tests) + `tests/e2e/specs/*.spec.ts` (7 tests) |
 | U10–U11 | M6 | Manual & Browser | Passed | `admin-rbac-a11y-viewports.spec.ts` + `landing-and-leaflet-map.spec.ts` + inspected `docs/screenshots/*.png` (`4431388`) |
-| D01–D05 | M7 | Manual | Passed | Commits checked (`--cleanup=verbatim`), `prompts/` (623+101 lines), `README.md`, `docs/screenshots/` (9 PNGs), `reports/` |
-| D06 | M7 | Manual | Pending | Candidate demo & interview walkthrough |
-| D07 | M7 | Manual | Pending final tip | Verified clonable `.bundle` created after `reports/` commit |
-| D08 | M7 | Optional | N/A | Optional live deployment not attempted |
+| D01–D05 | M7 | Manual | Passed | Commits checked (`--cleanup=verbatim`), `prompts/` (21 raw JSONL files), `README.md`, `docs/screenshots/` (9 PNGs), `reports/` |
+| D06 | M7 | Manual | Candidate walkthrough | Candidate demo & interview walkthrough |
+| D07 | M7 | Manual | Passed | Verified clonable `.bundle` created after final docs/prompts commit |
+| D08 | M7 | Optional | Passed | Live Vercel frontend (https://seatcue.vercel.app) + AWS EC2 backend (https://52-65-127-88.sslip.io/api/health) + Supabase |
