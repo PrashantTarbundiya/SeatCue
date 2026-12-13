@@ -59,6 +59,7 @@
   --radius-control: 10px;
   --radius-pill: 999px;
   --shadow-card: 0 20px 40px oklch(20% 0 0 / 0.16);
+  --shadow-filters: 0 10px 12px -12px oklch(20% 0 0 / 0.4);
   --tracking-display: -0.04em;
   --dur-micro: 120ms;
   --container: 1440px;

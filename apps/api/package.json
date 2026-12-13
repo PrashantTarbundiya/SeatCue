@@ -12,8 +12,10 @@
     "test:unit": "vitest run tests/unit --passWithNoTests",
     "test:integration": "vitest run tests --exclude \"**/unit/**\"",
     "db:migrate": "tsx src/db/migrate.ts",
+    "db:migrate:prod": "node dist/db/migrate.js",
     "db:migrate:test": "tsx src/db/migrate.ts --test",
     "db:seed": "tsx src/db/seedAdmin.ts",
+    "db:seed:prod": "node dist/db/seedAdmin.js",
     "db:seed:demo": "tsx src/db/seedDemo.ts"
   },
   "dependencies": {

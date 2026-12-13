@@ -5,7 +5,7 @@ import { loadAppConfig } from './config.js';
 import { closePool, getPool } from './db/pool.js';
 import { defaultLogger, type AppLogger } from './middleware/errorHandler.js';
 
-export const SEAT_CUE_SERVICE = 'seatcue-api';
+export { SEAT_CUE_SERVICE } from './routes/healthRoutes.js';
 
 export interface ShutdownServer {
   close(callback?: (err?: Error) => void): unknown;
@@ -81,9 +81,14 @@ if (isMain) {
   const pool = getPool();
   const app = createApp({ pool });
 
-  const server = app.listen(config.port, () => {
-    console.info(`SeatCue API listening on port ${config.port}`);
-  });
+  const onListening = () => {
+    const hostSuffix = config.host ? ` (${config.host})` : '';
+    console.info(`SeatCue API listening on port ${config.port}${hostSuffix}`);
+  };
+
+  const server = config.host
+    ? app.listen(config.port, config.host, onListening)
+    : app.listen(config.port, onListening);
 
   const shutdown = createGracefulShutdown({ server, closePool });
 

@@ -216,6 +216,37 @@ describe('API client', () => {
     expect(fetchMock.mock.calls[3]?.[0]).toBe('/api/events');
   });
 
+  it('normalizes HTTPS AWS API URLs and relative /api paths from VITE_API_URL without double slashes', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(() =>
+      Promise.resolve(
+        new Response(JSON.stringify({ events: [], userLocation: null }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' }
+        })
+      )
+    );
+
+    vi.stubEnv('VITE_API_URL', 'https://api.seatcue.example.com/api/');
+    expect(resolveBaseUrl()).toBe('https://api.seatcue.example.com/api');
+    await createApiClient({ fetchFn: fetchMock, getAccessToken: () => 'tok' }).listEvents();
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('https://api.seatcue.example.com/api/events');
+
+    vi.stubEnv('VITE_API_URL', '  https://api.seatcue.example.com/api///  ');
+    expect(resolveBaseUrl()).toBe('https://api.seatcue.example.com/api');
+    await createApiClient({ fetchFn: fetchMock }).getPublicEvents();
+    expect(fetchMock.mock.calls[1]?.[0]).toBe('https://api.seatcue.example.com/api/public/events');
+
+    vi.stubEnv('VITE_API_URL', '/api');
+    expect(resolveBaseUrl()).toBe('/api');
+    await createApiClient({ fetchFn: fetchMock, getAccessToken: () => 'tok' }).listEvents();
+    expect(fetchMock.mock.calls[2]?.[0]).toBe('/api/events');
+
+    vi.stubEnv('VITE_API_URL', '/api/');
+    expect(resolveBaseUrl()).toBe('/api');
+    await createApiClient({ fetchFn: fetchMock }).getPublicEvents();
+    expect(fetchMock.mock.calls[3]?.[0]).toBe('/api/public/events');
+  });
+
   it('calls GET /api/public/events without auth and appends lat/lng when provided', async () => {
     const fetchMock = vi
       .fn<typeof fetch>()

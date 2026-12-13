@@ -1,11 +1,15 @@
 import { loadRepoEnv } from './db/pool.js';
 
+export type TrustProxySetting = boolean | number | string;
+
 export interface AppConfig {
   jwtSecret: string;
   jwtIssuer: string;
   jwtAudience: string;
   jwtExpiresInSeconds: number;
   port: number;
+  host?: string;
+  trustProxy: TrustProxySetting;
   corsOrigin: string | string[];
   registerRateLimitWindowMs: number;
   registerRateLimitMax: number;
@@ -14,6 +18,51 @@ export interface AppConfig {
   reservationOnly: boolean;
   razorpayKeyId: string | null;
   razorpayKeySecret: string | null;
+}
+
+export function parseHost(raw: string | undefined): string | undefined {
+  if (raw === undefined) {
+    return undefined;
+  }
+  const trimmed = raw.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
+export function parseTrustProxy(raw: string | undefined): TrustProxySetting {
+  if (raw === undefined) {
+    return false;
+  }
+  const trimmed = raw.trim();
+  if (trimmed === '') {
+    return false;
+  }
+
+  const lower = trimmed.toLowerCase();
+  if (lower === 'true') {
+    return true;
+  }
+  if (lower === 'false') {
+    return false;
+  }
+
+  if (/^-?\d+(\.\d+)?$/.test(trimmed)) {
+    const hopCount = Number(trimmed);
+    if (!Number.isSafeInteger(hopCount) || hopCount <= 0) {
+      throw new Error(
+        'TRUST_PROXY numeric hop count must be a positive integer.'
+      );
+    }
+    return hopCount;
+  }
+
+  const entries = trimmed
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter((entry) => entry.length > 0);
+  if (entries.length === 0) {
+    throw new Error('TRUST_PROXY must not be an empty list.');
+  }
+  return entries.join(', ');
 }
 
 function parseOptionalSecretOrId(raw: string | null | undefined): string | null {
@@ -85,6 +134,15 @@ export function loadAppConfig(overrides: Partial<AppConfig> = {}): AppConfig {
   const port =
     overrides.port ?? parsePositiveInt(process.env.PORT, 4000, 'PORT');
 
+  const host = parseHost(
+    overrides.host !== undefined ? overrides.host : process.env.HOST
+  );
+
+  const trustProxy =
+    overrides.trustProxy !== undefined
+      ? overrides.trustProxy
+      : parseTrustProxy(process.env.TRUST_PROXY);
+
   const corsOrigin =
     overrides.corsOrigin !== undefined
       ? Array.isArray(overrides.corsOrigin)
@@ -139,6 +197,8 @@ export function loadAppConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     jwtAudience,
     jwtExpiresInSeconds,
     port,
+    host,
+    trustProxy,
     corsOrigin,
     registerRateLimitWindowMs,
     registerRateLimitMax,

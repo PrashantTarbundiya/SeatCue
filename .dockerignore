@@ -1,0 +1,17 @@
+node_modules
+**/node_modules
+.git
+.env*
+apps/web
+apps/api/dist
+apps/api/coverage
+apps/api/tests
+tests
+.hallmark
+*.bundle
+reports
+docs
+playwright-report
+test-results
+.DS_Store
+Thumbs.db

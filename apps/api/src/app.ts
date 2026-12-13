@@ -2,7 +2,7 @@ import cors from 'cors';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
 import type { Pool } from 'pg';
-import { loadAppConfig } from './config.js';
+import { loadAppConfig, type TrustProxySetting } from './config.js';
 import type { ClockFn } from './db/clock.js';
 import { getPool } from './db/pool.js';
 import type { TestHooks } from './domain/testHooks.js';
@@ -20,6 +20,7 @@ import {
   createBookingRouter
 } from './routes/bookingRoutes.js';
 import { createEventRouter } from './routes/eventRoutes.js';
+import { createHealthRouter } from './routes/healthRoutes.js';
 import { createPaymentRouter } from './routes/paymentRoutes.js';
 import { createPublicEventRouter } from './routes/publicEventRoutes.js';
 import {
@@ -41,6 +42,7 @@ export interface CreateAppOptions {
   jwtAudience?: string;
   jwtExpiresInSeconds?: number;
   corsOrigin?: string | string[];
+  trustProxy?: TrustProxySetting;
   registerRateLimit?: RateLimitConfig;
   loginRateLimit?: RateLimitConfig;
   clock?: ClockFn;
@@ -62,6 +64,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
     jwtAudience: options.jwtAudience,
     jwtExpiresInSeconds: options.jwtExpiresInSeconds,
     corsOrigin: options.corsOrigin,
+    trustProxy: options.trustProxy,
     registerRateLimitWindowMs: options.registerRateLimit?.windowMs,
     registerRateLimitMax: options.registerRateLimit?.limit,
     loginRateLimitWindowMs: options.loginRateLimit?.windowMs,
@@ -80,7 +83,12 @@ export function createApp(options: CreateAppOptions = {}): Express {
 
   const app = express();
   app.disable('x-powered-by');
-  app.use(helmet());
+  app.set('trust proxy', config.trustProxy);
+  app.use(
+    helmet({
+      crossOriginResourcePolicy: { policy: 'cross-origin' }
+    })
+  );
   app.use(
     cors({
       origin: allowedOrigins,
@@ -103,16 +111,13 @@ export function createApp(options: CreateAppOptions = {}): Express {
     next();
   });
 
-  app.get('/health', async (_req, res) => {
-    try {
-      await pool.query('SELECT 1');
-      res.status(200).json({ ok: true });
-    } catch (error: unknown) {
-      const errorName = error instanceof Error ? error.name : 'UnknownError';
-      logger.error('Health check database query failed', { errorName });
-      res.status(503).json({ ok: false });
-    }
-  });
+  app.use(
+    createHealthRouter({
+      pool,
+      logger,
+      razorpayConfigured: Boolean(config.razorpayKeyId && config.razorpayKeySecret)
+    })
+  );
 
   const registerRateLimiter = createAuthRateLimiter({
     windowMs: config.registerRateLimitWindowMs,

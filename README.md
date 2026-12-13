@@ -105,6 +105,10 @@ npm run test:e2e
 
 Open **Check My Bookings** to see whether the server saved the purchase. The current dialog disables confirmation when the response is missing or unreadable. If a ticket quantity exceeds the remaining stock, the dialog refreshes the count and lets you adjust it.
 
+## Production Deployment
+
+For deploying SeatCue across **Vercel** (`apps/web`), **AWS** (App Runner / ECS Fargate / EC2 Docker for `apps/api`), and **Supabase** (PostgreSQL 16 IPv4 Session Pooler), see [`docs/deployment.md`](docs/deployment.md) and [`.env.production.example`](.env.production.example).
+
 ## Screenshots
 
 All screenshots below were captured from the live Hallmark `Ink` SeatCue application running against PostgreSQL 16 via Playwright Chromium:

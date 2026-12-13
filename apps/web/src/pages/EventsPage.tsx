@@ -531,7 +531,7 @@ export function EventsPage() {
           <div
             id="catalogue-filters"
             hidden={!showFilters}
-            className="min-w-0 self-start max-lg:py-2 max-lg:shadow-[0_10px_12px_-12px_rgb(0_0_0/0.4)] lg:sticky lg:top-20"
+            className="min-w-0 self-start max-lg:py-2 max-lg:shadow-filters lg:sticky lg:top-20"
           >
             <EventFilters
               appliedFilters={appliedFilters}
