@@ -141,32 +141,35 @@ describe('App routing, 404, and accessible dialog keyboard/focus lifecycle (U10)
 
     const { rerender } = render(
       <div>
-        <button type="button">Outside button</button>
         <Dialog open onClose={onClose} title="Checkout dialog" suspendFocusTrap>
           <button type="button">Inside action</button>
         </Dialog>
+        <button type="button">Outside button</button>
       </div>
     );
 
     const insideBtn = screen.getByRole('button', { name: 'Inside action' });
-    const outsideBtn = screen.getByRole('button', { name: 'Outside button' });
     insideBtn.focus();
 
     await user.keyboard('{Escape}');
     expect(onClose).not.toHaveBeenCalled();
 
-    outsideBtn.focus();
+    // Without focus trap, Tab from the last dialog button advances to Outside button
     await user.tab();
-    expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(false);
+    expect(screen.getByRole('button', { name: 'Outside button' })).toHaveFocus();
 
     rerender(
       <div>
-        <button type="button">Outside button</button>
         <Dialog open onClose={onClose} title="Checkout dialog" suspendFocusTrap={false}>
           <button type="button">Inside action</button>
         </Dialog>
+        <button type="button">Outside button</button>
       </div>
     );
+
+    insideBtn.focus();
+    await user.tab();
+    expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(true);
 
     await user.keyboard('{Escape}');
     expect(onClose).toHaveBeenCalledTimes(1);

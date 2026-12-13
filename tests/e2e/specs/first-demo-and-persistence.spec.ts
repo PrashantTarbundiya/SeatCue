@@ -97,13 +97,13 @@ test.describe('First End-to-End Demo, Price Snapshot, Cancellation & Restart Per
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
     await dialog.getByLabel('Ticket quantity').fill('2');
-    await expect(dialog.getByText('₹1,500.00')).toBeVisible();
+    await expect(dialog.getByText('₹1,500.00', { exact: true })).toBeVisible();
     await saveEvidenceScreenshot(page, '03-booking-dialog.png');
 
     await dialog.getByRole('button', { name: 'Pay ₹1,500.00 with Razorpay' }).click();
     await expect(dialog.getByText('Booking confirmed')).toBeVisible();
     await expect(dialog.getByText('Reserved 2 tickets for Midnight Quartet.')).toBeVisible();
-    await expect(dialog.getByText('₹1,500.00')).toBeVisible();
+    await expect(dialog.getByText('₹1,500.00', { exact: true })).toBeVisible();
     const bookingIdText = (await dialog.locator('dd').first().textContent())?.trim() ?? '';
     expect(bookingIdText).toMatch(/^[0-9a-f-]{36}$/i);
     await saveEvidenceScreenshot(page, '04-booking-receipt.png');

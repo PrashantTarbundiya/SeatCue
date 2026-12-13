@@ -132,7 +132,7 @@ test.describe('Razorpay Direct BookingDialog & Standalone /payment Checkout', ()
     await expect(page).toHaveURL(new RegExp(`/payment\\?eventId=${symphonyId}&tickets=1$`));
     await expect(main.getByRole('heading', { level: 1, name: /checkout & payment/i })).toBeVisible();
     await expect(
-      main.getByRole('complementary', { name: 'Order summary' }).getByText('₹1,200.00', { exact: true })
+      main.getByRole('complementary', { name: 'Order summary' }).getByText('₹1,200.00', { exact: true }).last()
     ).toBeVisible();
 
     await page.setViewportSize({ width: 1280, height: 800 });
