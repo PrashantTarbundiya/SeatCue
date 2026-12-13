@@ -10,8 +10,8 @@ interface ListSearchProps {
 
 export function ListSearch({ label, placeholder, value, onChange }: ListSearchProps) {
   return (
-    <label className="relative block w-full sm:max-w-sm">
-      <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-accent" />
+    <label className="group relative block w-full min-w-0 sm:max-w-sm">
+      <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted transition-colors group-focus-within:text-accent" />
       <input
         type="search"
         aria-label={label}

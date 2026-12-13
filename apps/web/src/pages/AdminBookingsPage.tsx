@@ -7,6 +7,7 @@ import { CalendarIcon, TicketIcon } from '../components/Icons.tsx';
 import { ListSearch } from '../components/ListSearch.tsx';
 import { BookingReceipt } from '../features/bookings/BookingReceipt.tsx';
 import { ui } from '../components/ui.ts';
+import { PageHeading } from '../components/PageHeading.tsx';
 import { useBookingReference } from '../hooks/useBookingReference.ts';
 import { formatInrFromMinor } from '../lib/money.ts';
 import type { AdminBookingsResponse, BookingStatus, EventItem } from '../types/api.ts';
@@ -198,22 +199,19 @@ export function AdminBookingsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 sm:pt-2">
-        <h1 className={ui.title}>Ticket sales</h1>
-        <div className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:[&>*]:grow max-sm:[&>*]:px-2!">
-          <Link to="/admin/events" className={ui.secondary}>
-            <CalendarIcon className="size-4" /> Manage events
-          </Link>
-          <button
-            type="button"
-            onClick={handleRefresh}
-            className={ui.primary}
-          >
-            <svg viewBox="0 0 20 20" className="size-4" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M17 9a7 7 0 1 0-1 5M17 3v6h-6" /></svg>
-            Refresh
-          </button>
-        </div>
-      </div>
+      <PageHeading title="Ticket sales">
+        <Link to="/admin/events" className={ui.secondary}>
+          <CalendarIcon className="size-4" /> Manage events
+        </Link>
+        <button
+          type="button"
+          onClick={handleRefresh}
+          className={ui.primary}
+        >
+          <svg viewBox="0 0 20 20" className="size-4" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M17 9a7 7 0 1 0-1 5M17 3v6h-6" /></svg>
+          Refresh
+        </button>
+      </PageHeading>
 
       {isLoading && data === null ? (
         <div role="status" className={`${ui.card} p-8 text-center text-sm text-ink-2`}>

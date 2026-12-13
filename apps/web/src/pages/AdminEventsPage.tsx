@@ -1,6 +1,7 @@
 import { ListSearch } from '../components/ListSearch.tsx';
 import { TicketDate } from '../components/TicketDate.tsx';
 import { ui } from '../components/ui.ts';
+import { PageHeading } from '../components/PageHeading.tsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ApiError, UnknownOutcomeError } from '../api/client.ts';
@@ -143,18 +144,15 @@ export function AdminEventsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 sm:pt-2">
-        <h1 className={ui.title}>Manage events</h1>
-        <div className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:[&>*]:grow max-sm:[&>*]:px-2!">
-          <Link to="/admin/bookings" className={ui.secondary}>
-            <TicketIcon className="size-5" /> Ticket sales
-          </Link>
-          <Link to="/admin/events/new" className={ui.primary}>
-            <PlusIcon className="h-4 w-4" />
-            <span>New event</span>
-          </Link>
-        </div>
-      </div>
+      <PageHeading title="Manage events">
+        <Link to="/admin/bookings" className={ui.secondary}>
+          <TicketIcon className="size-5" /> Ticket sales
+        </Link>
+        <Link to="/admin/events/new" className={ui.primary}>
+          <PlusIcon className="h-4 w-4" />
+          <span>New event</span>
+        </Link>
+      </PageHeading>
 
       {statusNotice ? (
         <FeedbackBanner

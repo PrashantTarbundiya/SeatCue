@@ -1,6 +1,7 @@
 import { ListSearch } from '../components/ListSearch.tsx';
 import { BookingReceipt } from '../features/bookings/BookingReceipt.tsx';
 import { ui } from '../components/ui.ts';
+import { PageHeading } from '../components/PageHeading.tsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiError, UnknownOutcomeError } from '../api/client.ts';
@@ -127,12 +128,11 @@ export function BookingsPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 sm:pt-2">
-        <h1 className={ui.title}>My Bookings</h1>
-        <Link to="/events" className={`${ui.primary} max-sm:w-full`}>
+      <PageHeading title="My Bookings">
+        <Link to="/events" className={ui.primary}>
           <CalendarIcon className="size-4" /> Browse events
         </Link>
-      </div>
+      </PageHeading>
 
       {statusNotice ? (
         <FeedbackBanner variant="success">
@@ -188,7 +188,7 @@ export function BookingsPage() {
 
       {bookings !== null && bookings.length > 0 ? (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-y border-rule py-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-1">
             <div role="group" aria-label="Filter bookings by status" className={`${ui.segmented} max-sm:grid max-sm:w-full max-sm:grid-cols-2`}>
               {([
                 ['all', 'All', bookings.length],

@@ -43,18 +43,18 @@ export function EventCard({ listView, event, nowMs, onBook, onCheckOnMap }: Even
 
   const layout = listView
     ? 'grid grid-cols-[auto_minmax(0,1fr)] gap-4 py-5 sm:grid-cols-[auto_minmax(0,1fr)_18rem] sm:items-center sm:gap-6'
-    : `${ui.card} flex flex-col gap-5 transition-colors focus-within:border-accent hover:border-accent`;
+    : `${ui.card} flex flex-col gap-4 focus-within:border-accent hover:border-accent hover:shadow-md`;
 
   return (
-    <article className={`${layout} min-w-0 wrap-anywhere`}>
+    <article className={`${layout} group/event min-w-0 wrap-anywhere motion-safe:transition-[opacity,translate,border-color,box-shadow] motion-safe:duration-300 motion-safe:starting:translate-y-2 motion-safe:starting:opacity-0`}>
       {listView ? (
         <div className="rounded-control bg-accent-soft py-3 text-accent-soft-ink sm:px-2">
           <TicketDate startsAt={event.startsAt} />
         </div>
       ) : (
-        <div className="relative -m-px overflow-hidden rounded-t-card">
+        <div className="relative -m-px overflow-hidden rounded-t-card motion-safe:[&>svg]:transition-transform motion-safe:[&>svg]:duration-500 motion-safe:group-hover/event:[&>svg]:scale-105">
           <EventArt category={event.category} />
-          <div className="absolute top-3 left-3 rounded-control bg-paper py-2.5 text-center text-ink [&_strong]:text-2xl [&_time]:gap-0.5 [&_time]:text-xs">
+          <div className="absolute top-3 left-3 rounded-control bg-paper py-2.5 text-center text-ink shadow-sm [&_strong]:text-2xl [&_time]:gap-0.5 [&_time]:text-xs">
             <TicketDate startsAt={event.startsAt} />
           </div>
         </div>
@@ -93,7 +93,7 @@ export function EventCard({ listView, event, nowMs, onBook, onCheckOnMap }: Even
       </div>
       <div className={listView
         ? 'col-span-full sm:col-auto sm:border-l sm:border-dashed sm:border-rule sm:pl-5'
-        : 'relative mt-auto border-t border-dashed border-rule px-4 pt-4 pb-5 xl:px-5'}>
+        : 'relative mt-auto rounded-b-card border-t border-dashed border-ink/20 bg-paper-2 px-4 py-4 xl:px-5'}>
         <div className="flex flex-wrap items-center justify-between gap-2 tabular-nums">
           <p className="text-xl font-bold tracking-tight text-ink">
             <span className="sr-only">Ticket price </span>

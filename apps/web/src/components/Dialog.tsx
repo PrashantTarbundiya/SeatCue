@@ -138,7 +138,7 @@ export function Dialog({
 
   return (
     <div
-      className="fixed inset-0 z-[var(--z-modal)] flex items-center justify-center bg-scrim p-4"
+      className="fixed inset-0 z-[var(--z-modal)] flex items-center justify-center bg-scrim p-3 backdrop-blur-xs sm:p-5 motion-safe:transition-opacity motion-safe:duration-150 motion-safe:starting:opacity-0"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !preventClose) {
           onClose();
@@ -152,9 +152,9 @@ export function Dialog({
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
-        className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-card bg-paper p-[clamp(1.125rem,3vw,2rem)] wrap-anywhere text-ink shadow-card focus:outline-none"
+        className="max-h-[calc(100dvh-2.5rem)] w-full max-w-lg overflow-y-auto overscroll-contain rounded-[1.125rem] bg-paper p-5 wrap-anywhere text-ink shadow-card focus:outline-none sm:p-6 motion-safe:transition-[translate,opacity] motion-safe:duration-300 motion-safe:ease-out motion-safe:starting:translate-y-4 motion-safe:starting:opacity-0"
       >
-        <div className="flex items-start justify-between gap-4 border-b border-ink pb-4">
+        <div className="-mx-5 -mt-5 flex items-start justify-between gap-3 border-b border-dashed border-accent/40 bg-accent-soft p-5 sm:-mx-6 sm:-mt-6 sm:p-6">
           <div className="min-w-0">
             <h2 id={titleId} className={ui.itemTitle}>
               {title}
@@ -170,7 +170,7 @@ export function Dialog({
             onClick={onClose}
             disabled={preventClose}
             aria-label="Close dialog"
-            className={`${ui.secondary} min-h-9! px-3! py-1! shrink-0 px-2.5`}
+            className={`${ui.secondary} size-10! min-h-10! shrink-0 rounded-full! p-0!`}
           >
             <CloseIcon />
           </button>

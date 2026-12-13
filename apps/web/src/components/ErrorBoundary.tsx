@@ -47,9 +47,9 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
           <section
             role="alert"
             aria-labelledby="error-boundary-heading"
-            className={`${ui.card} p-6 sm:p-8`}
+            className={ui.status}
           >
-            <div className="flex items-start gap-3.5 border-b border-ink pb-4">
+            <div className="flex items-start gap-3.5 border-b border-dashed border-ink/25 pb-4">
               <AlertIcon className="mt-1 h-5 w-5 shrink-0 text-error" />
               <div className="min-w-0">
                 <h1

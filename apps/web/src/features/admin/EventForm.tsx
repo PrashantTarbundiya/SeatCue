@@ -268,8 +268,8 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
           <span>{formError}</span>
         </FeedbackBanner>
       ) : null}
-      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:gap-12">
-        <div className="min-w-0 space-y-5">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div className={`${ui.card} min-w-0 space-y-5 p-4 sm:p-6`}>
           <h2 className={`${ui.itemTitle} border-b border-rule pb-4`}>Event details</h2>
           {mode === 'edit' && initialEvent ? (
             <div className="grid grid-cols-1 gap-3 rounded-control bg-accent-soft p-4 text-sm sm:grid-cols-2">
@@ -493,7 +493,7 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
           ) : null}
         </div>
 
-        <fieldset className="min-w-0 space-y-4 rounded-card bg-paper-2 p-4 sm:p-6">
+        <fieldset className="min-w-0 space-y-4 rounded-card border border-ink/15 bg-paper-2 p-4 sm:p-6">
           <legend className="sr-only">Venue map pin (optional)</legend>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className={ui.itemTitle}>Venue map pin <span className="text-sm font-normal tracking-normal text-muted">(optional)</span></h2>
@@ -608,7 +608,7 @@ export function EventForm({ mode, initialEvent, onSubmitPayload }: EventFormProp
         </fieldset>
       </div>
 
-      <div className="flex flex-wrap items-center justify-end gap-3 border-t border-ink pt-5 max-sm:[&>*]:grow">
+      <div className="flex flex-wrap items-center justify-end gap-3 border-t border-dashed border-ink/30 pt-5 max-sm:[&>*]:grow">
         <Link to="/admin/events" className={ui.secondary}>
           Cancel
         </Link>

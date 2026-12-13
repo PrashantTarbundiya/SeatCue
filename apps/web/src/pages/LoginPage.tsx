@@ -1,5 +1,5 @@
 import { ui } from '../components/ui.ts';
-import jazzPoster from '../assets/seatcue-jazz.jpg';
+import { AuthPoster } from '../components/AuthPoster.tsx';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ApiError, UnknownOutcomeError } from '../api/client.ts';
@@ -110,7 +110,7 @@ export function LoginPage() {
   return (
     <div className={ui.auth}>
       <section aria-labelledby="login-heading" className="min-w-0 self-center p-[clamp(1.25rem,3.5vw,4rem)] lg:col-start-1 lg:row-start-1">
-        <div className="border-b border-rule pb-5">
+        <div className="border-b border-dashed border-ink/25 pb-5">
           <h1 id="login-heading" className={`${ui.title} text-[clamp(2rem,3.25vw,3rem)]!`}>
             Sign in to SeatCue
           </h1>
@@ -211,7 +211,7 @@ export function LoginPage() {
           </Link>
         </p>
       </section>
-      <img src={jazzPoster} alt="" className={ui.authPoster} />
+      <AuthPoster />
     </div>
   );
 }

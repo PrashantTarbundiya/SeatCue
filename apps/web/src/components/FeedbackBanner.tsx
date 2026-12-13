@@ -24,7 +24,7 @@ const VARIANT_CLASSES: Record<FeedbackVariant, { box: string; icon: string }> = 
     icon: 'text-success'
   },
   info: {
-    box: 'border-rule bg-paper-2 text-ink',
+    box: 'border-accent/30 bg-accent-soft/50 text-accent-soft-ink',
     icon: 'text-accent'
   }
 };
@@ -42,13 +42,13 @@ export function FeedbackBanner({
   return (
     <div
       role={role}
-      className={`flex flex-wrap items-center justify-between gap-3 rounded-card border px-4 py-3 text-sm ${styles.box} ${className}`.trim()}
+      className={`flex flex-wrap items-center justify-between gap-3 rounded-card border border-l-4 px-4 py-3 text-sm wrap-anywhere motion-safe:transition-[opacity,translate] motion-safe:duration-200 motion-safe:starting:-translate-y-1 motion-safe:starting:opacity-0 ${styles.box} ${className}`.trim()}
     >
       <div className="flex min-w-0 items-start gap-2.5">
         <Icon className={`mt-0.5 shrink-0 ${styles.icon}`} />
         <div className="min-w-0">{children}</div>
       </div>
-      {action ? <div className="shrink-0">{action}</div> : null}
+      {action ? <div className="max-w-full">{action}</div> : null}
     </div>
   );
 }

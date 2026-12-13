@@ -6,10 +6,10 @@ import { LogOutIcon, TicketIcon } from './Icons.tsx';
 
 function navLinkClass({ isActive }: { isActive: boolean }): string {
   return [
-    'inline-flex min-h-10 items-center rounded-control px-3 py-1.5 text-sm font-semibold whitespace-nowrap transition-transform duration-[var(--dur-micro)] ease-out active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
+    'inline-flex min-h-10 items-center rounded-control px-3 py-1.5 text-sm font-semibold whitespace-nowrap transition-colors duration-150 motion-safe:active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
     isActive
       ? 'bg-accent-soft text-accent-soft-ink'
-      : 'text-ink-2 hover:bg-paper-2 hover:text-ink'
+      : 'text-ink-2 hover:bg-accent-soft/40 hover:text-accent'
   ].join(' ');
 }
 
@@ -34,14 +34,14 @@ export function Layout({ children }: { children: ReactNode }) {
         Skip to main content
       </a>
 
-      <header className="[&_nav_a]:max-sm:px-2 [&_nav_a]:max-[23rem]:px-1.5 [&_nav_a]:max-[23rem]:text-[0.8125rem] border-b border-ink bg-paper">
+      <header className="[&_nav_a]:max-sm:px-2 [&_nav_a]:max-[23rem]:px-1.5 [&_nav_a]:max-[23rem]:text-[0.8125rem] border-b border-ink/15 bg-paper">
         <div className={`mx-auto max-w-[var(--container)] items-center gap-x-2 gap-y-2 px-4 py-3 sm:px-6 lg:px-10 ${isAuthenticated ? 'grid grid-cols-[auto_minmax(0,1fr)] xl:grid-cols-[auto_minmax(0,1fr)_auto]' : 'flex flex-wrap justify-between'}`}>
           <div className="flex min-w-0 items-center gap-3">
             <Link
               to="/"
-              className="inline-flex items-center gap-2 rounded-control py-1 font-display text-lg sm:text-[1.375rem] font-bold tracking-tight whitespace-nowrap text-ink transition-colors duration-[var(--dur-micro)] ease-out hover:text-accent active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              className="group inline-flex items-center gap-2 rounded-control py-1 font-display text-lg sm:text-[1.375rem] font-bold tracking-tight whitespace-nowrap text-ink transition-colors duration-[var(--dur-micro)] ease-out hover:text-accent active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
             >
-              <TicketIcon className="size-5 shrink-0 text-accent sm:size-6" />
+              <span className="grid size-6 shrink-0 place-items-center rounded-lg bg-ink text-accent-soft sm:size-9 sm:rounded-control motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:-rotate-12"><TicketIcon className="size-5 sm:size-7" /></span>
               <span>SeatCue</span>
             </Link>
           </div>
@@ -59,7 +59,7 @@ export function Layout({ children }: { children: ReactNode }) {
                   My Bookings
                 </NavLink>
                 {user.role === 'admin' ? (
-                  <div className="flex items-center gap-1 border-rule max-[32rem]:w-full max-[32rem]:border-t max-[32rem]:pt-1 min-[32rem]:ml-1 min-[32rem]:border-l min-[32rem]:pl-2 sm:gap-2">
+                  <div className="flex items-center gap-1 border-rule max-[32rem]:w-full max-[32rem]:justify-center max-[32rem]:border-t max-[32rem]:pt-1 min-[32rem]:ml-1 min-[32rem]:border-l min-[32rem]:pl-2 sm:gap-2">
                     <NavLink to="/admin/events" className={navLinkClass}>
                       Admin events
                     </NavLink>
@@ -110,7 +110,7 @@ export function Layout({ children }: { children: ReactNode }) {
       <main
         id="main-content"
         tabIndex={-1}
-        className="mx-auto max-w-[var(--container)] px-4 py-6 sm:px-6 sm:py-8 lg:px-10"
+        className="mx-auto max-w-[var(--container)] px-4 pt-5 pb-10 sm:px-6 sm:pt-6 lg:px-10 lg:pb-14"
       >
         {children}
       </main>

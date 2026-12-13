@@ -33,7 +33,7 @@ export function BookingReceipt(props: ReceiptProps) {
   const sales = props.view === 'sales';
 
   return (
-    <article className={`${ui.card} overflow-hidden wrap-anywhere transition-colors focus-within:border-accent hover:border-accent`}>
+    <article className={`${ui.card} overflow-hidden wrap-anywhere transition-[border-color,box-shadow,translate,opacity] duration-200 focus-within:border-accent hover:border-accent hover:shadow-sm motion-safe:starting:translate-y-2 motion-safe:starting:opacity-0`}>
       <div className={sales
         ? 'grid items-center gap-3 p-4 sm:px-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)_minmax(9rem,0.55fr)] lg:gap-5'
         : 'grid grid-cols-[4.5rem_minmax(0,1fr)] sm:grid-cols-[7rem_minmax(0,1fr)_minmax(11.5rem,0.35fr)]'}>
@@ -44,7 +44,7 @@ export function BookingReceipt(props: ReceiptProps) {
             </span>
             <div className="min-w-0">
               <p className="text-xs text-muted">Buyer</p>
-              <p className="mt-1 text-sm font-semibold">{props.booking.customerEmail}</p>
+              <p className="mt-1 text-base font-semibold tracking-tight">{props.booking.customerEmail}</p>
             </div>
           </div>
         ) : (
@@ -89,7 +89,7 @@ export function BookingReceipt(props: ReceiptProps) {
           ))}
         </div>
       </div>
-      <dl className="grid grid-cols-2 items-start gap-x-4 gap-y-3 border-t border-dashed border-rule bg-paper-2 px-4 py-3 text-xs tabular-nums sm:grid-cols-[auto_auto_1fr_1fr] sm:gap-x-5 sm:px-5 xl:grid-cols-[auto_auto_1fr_1fr_auto] [&_dt]:mb-1 [&_dt]:text-muted">
+      <dl className="grid grid-cols-2 items-start gap-x-4 gap-y-3 border-t border-dashed border-ink/20 bg-paper-2 px-4 py-4 text-xs tabular-nums sm:grid-cols-[auto_auto_1fr_1fr] sm:gap-x-5 sm:px-5 xl:grid-cols-[auto_auto_1fr_1fr_auto] [&_dt]:mb-1 [&_dt]:text-muted">
         <div>
           <dt>Quantity</dt>
           <dd className="flex items-center gap-1 text-sm font-semibold"><TicketIcon className="size-4 text-accent" />{booking.tickets} {booking.tickets === 1 ? 'ticket' : 'tickets'}</dd>

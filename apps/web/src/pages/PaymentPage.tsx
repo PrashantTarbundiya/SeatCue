@@ -7,6 +7,7 @@ import { FeedbackBanner } from '../components/FeedbackBanner.tsx';
 import { CalendarIcon, MapPinIcon, ShieldIcon } from '../components/Icons.tsx';
 import { TicketDate } from '../components/TicketDate.tsx';
 import { ui } from '../components/ui.ts';
+import { PageHeading } from '../components/PageHeading.tsx';
 import { useNow } from '../hooks/useNow.ts';
 import { copyTextToClipboard } from '../lib/clipboard.ts';
 import { formatLocalDateTime, isEventUpcoming } from '../lib/datetime.ts';
@@ -423,17 +424,12 @@ export function PaymentPage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      <div className={ui.heading}>
-        <div>
-          <h1 className={ui.title}>Checkout &amp; Payment</h1>
-          <p className={ui.intro}>
-            {receipt ? 'Your receipt is saved in My Bookings.' : 'Choose your tickets and review the total before confirming.'}
-          </p>
-        </div>
-        <Link to="/events" className={ui.secondary}>
-          Back to events
-        </Link>
-      </div>
+      <PageHeading
+        title="Checkout &amp; Payment"
+        description={receipt ? 'Your receipt is saved in My Bookings.' : 'Choose your tickets and review the total before confirming.'}
+      >
+        <Link to="/events" className={ui.secondary}>Back to events</Link>
+      </PageHeading>
 
       {isLoading && events === null ? (
         <div role="status" className={`${ui.card} p-8 text-center text-sm text-ink-2`}>
@@ -635,7 +631,7 @@ export function PaymentPage() {
               id={checkoutFormId}
               noValidate
               onSubmit={handleSubmit}
-              className="min-w-0 space-y-6 wrap-anywhere lg:pr-6 lg:pt-3"
+              className={`${ui.card} min-w-0 space-y-6 p-4 wrap-anywhere sm:p-6`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rule pb-4">
                 <h2 className={ui.itemTitle}>Ticket selection</h2>

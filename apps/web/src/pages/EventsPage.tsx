@@ -1,4 +1,5 @@
 import { ui } from '../components/ui.ts';
+import { PageHeading } from '../components/PageHeading.tsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ApiError, UnknownOutcomeError } from '../api/client.ts';
@@ -51,24 +52,15 @@ function buildSearchParamsFromFilters(filters: FilterValues): URLSearchParams {
   return next;
 }
 
-function hasAnyFilter(filters: FilterValues): boolean {
-  return Boolean(
-    filters.name ||
-      filters.venue ||
-      filters.category ||
-      filters.fromDate ||
-      filters.toDate ||
-      filters.minPrice ||
-      filters.maxPrice
-  );
-}
+const COMPACT_QUERY = '(width < 64rem)';
 
 export function EventsPage() {
   const { api, cachedEvents, setCachedEvents, announce } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const appliedFilters = useMemo(() => readFiltersFromParams(searchParams), [searchParams]);
-  const filtersActive = useMemo(() => hasAnyFilter(appliedFilters), [appliedFilters]);
+  const filterCount = Object.values(appliedFilters).filter(Boolean).length;
+  const filtersActive = filterCount > 0;
 
   const [events, setEvents] = useState<EventItem[] | null>(() =>
     filtersActive ? null : cachedEvents
@@ -83,9 +75,45 @@ export function EventsPage() {
   const [sortNearby, setSortNearby] = useState(true);
   const [overviewNonce, setOverviewNonce] = useState(0);
   const [showVenueMap, setShowVenueMap] = useState(false);
-  const [showFilters, setShowFilters] = useState(
-    () => !window.matchMedia?.('(max-width: 63.99rem)').matches || filtersActive
-  );
+  const [desktopFilters, setDesktopFilters] = useState(true);
+  const [compactFilters, setCompactFilters] = useState(false);
+  const [compact, setCompact] = useState(() => window.matchMedia?.(COMPACT_QUERY).matches ?? false);
+  const showFilters = compact ? compactFilters : desktopFilters;
+  const filterButtonRef = useRef<HTMLButtonElement>(null);
+  const resultsRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const media = window.matchMedia?.(COMPACT_QUERY);
+    const update = (event: MediaQueryListEvent) => {
+      setCompact(event.matches);
+      setCompactFilters(false);
+    };
+    media?.addEventListener?.('change', update);
+    return () => media?.removeEventListener?.('change', update);
+  }, []);
+
+  useEffect(() => {
+    if (compact && compactFilters) {
+      const results = resultsRef.current;
+      if (results && results.getBoundingClientRect().top > 0) {
+        results.scrollIntoView?.({ block: 'start' });
+      }
+    }
+  }, [compact, compactFilters]);
+
+  const dismissCompactFilters = () => {
+    setCompactFilters(false);
+    filterButtonRef.current?.focus({ preventScroll: true });
+  };
+
+  const revealResults = () => {
+    if (compact && compactFilters) dismissCompactFilters();
+    const results = resultsRef.current;
+    if (results && results.getBoundingClientRect().top < 0) {
+      results.scrollIntoView?.({ block: 'start' });
+    }
+  };
+
   const [selectedMapEventId, setSelectedMapEventId] = useState<string | null>(null);
   const [mapFocusNonce, setMapFocusNonce] = useState(0);
 
@@ -121,6 +149,8 @@ export function EventsPage() {
 
     if (Object.keys(validatedRange.errors).length > 0) {
       setRangeErrors(validatedRange.errors);
+      setDesktopFilters(true);
+      setCompactFilters(true);
       setIsLoading(false);
       return;
     }
@@ -193,6 +223,7 @@ export function EventsPage() {
   }, [fetchCatalogue, refreshNonce]);
 
   const handleApplyFilters = (next: FilterValues) => {
+    revealResults();
     const nextParams = buildSearchParamsFromFilters(next);
     setSelectedMapEventId(null);
     setSearchParams(nextParams);
@@ -201,6 +232,7 @@ export function EventsPage() {
   };
 
   const handleClearFilters = () => {
+    revealResults();
     setAvailableOnly(false);
     setSelectedMapEventId(null);
     setSearchParams(new URLSearchParams());
@@ -317,35 +349,19 @@ export function EventsPage() {
   }, [mapFocusNonce, showVenueMap, selectedMapEventId]);
 
   return (
-    <div className="space-y-5 sm:space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 sm:pt-2">
-        <h1 className={ui.title}>Upcoming events</h1>
-        <div className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:[&_button]:grow max-sm:[&_button]:px-2">
-          <button
-            type="button"
-            className={ui.secondary}
-            aria-controls="catalogue-filters"
-            aria-expanded={showFilters}
-            onClick={() => setShowFilters((visible) => !visible)}
-          >
-            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
-              <path d="M1 5h5m4 0h7M1 13h8m4 0h4" />
-              <circle cx="8" cy="5" r="2" /><circle cx="11" cy="13" r="2" />
-            </svg>
-            {showFilters ? 'Hide filters' : 'Show filters'}
-          </button>
-          <button
-            type="button"
-            aria-expanded={showVenueMap}
-            aria-controls={showVenueMap ? 'events-venue-panel' : undefined}
-            onClick={() => setShowVenueMap((visible) => !visible)}
-            className={showVenueMap ? ui.secondary : ui.primary}
-          >
-            <MapPinIcon className="size-4" />
-            {showVenueMap ? 'Hide venue map' : 'Show venue map'}
-          </button>
-        </div>
-      </div>
+    <div className="space-y-4">
+      <PageHeading title="Upcoming events">
+        <button
+          type="button"
+          aria-expanded={showVenueMap}
+          aria-controls={showVenueMap ? 'events-venue-panel' : undefined}
+          onClick={() => setShowVenueMap((visible) => !visible)}
+          className={showVenueMap ? ui.secondary : ui.primary}
+        >
+          <MapPinIcon className="size-4" />
+          {showVenueMap ? 'Hide venue map' : 'Show venue map'}
+        </button>
+      </PageHeading>
 
       <section aria-label="Location and map controls" className="space-y-4">
         <LocationToolbar
@@ -440,34 +456,54 @@ export function EventsPage() {
         ) : null}
       </section>
 
-      <div className={`grid grid-cols-1 items-start gap-5 xl:gap-7 ${showFilters ? 'lg:grid-cols-[19rem_minmax(0,1fr)]' : ''}`}>
-        <div id="catalogue-filters" hidden={!showFilters} className="lg:[@media(min-height:40rem)]:sticky lg:top-5">
-          <EventFilters
-            appliedFilters={appliedFilters}
-            externalErrors={rangeErrors}
-            onApply={handleApplyFilters}
-            onClear={handleClearFilters}
-          />
-        </div>
-        <div className="min-w-0 space-y-4">
-          <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1">
-            <p className="text-sm font-semibold tabular-nums max-[23rem]:text-xs" aria-live="polite">
-              {displayedEvents && !loadError ? (
-                <>Showing {displayedEvents.length} {displayedEvents.length === 1 ? 'event' : 'events'}</>
-              ) : null}
-            </p>
-            <div className="flex items-center gap-2 sm:gap-5">
+      <div
+        ref={resultsRef}
+        className={`grid grid-cols-1 items-start gap-x-5 gap-y-4 xl:gap-x-7 ${showFilters ? 'lg:grid-cols-[19rem_minmax(0,1fr)]' : ''}`}
+      >
+        <div
+          className="sticky top-0 z-20 min-w-0 bg-paper lg:contents"
+          onKeyDown={(event) => {
+            if (compact && compactFilters && event.key === 'Escape') dismissCompactFilters();
+          }}
+        >
+          <div className="col-span-full flex min-h-16 flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-rule bg-paper py-2 lg:sticky lg:top-0 lg:z-20">
+            <div className="flex min-w-0 items-center gap-4">
+              <button
+                ref={filterButtonRef}
+                type="button"
+                className={`${showFilters ? ui.primary : ui.secondary} gap-1.5! px-3! max-sm:px-2! max-sm:text-xs!`}
+                aria-label={showFilters ? 'Hide filters' : 'Show filters'}
+                aria-controls="catalogue-filters"
+                aria-expanded={showFilters}
+                onClick={() => compact ? setCompactFilters(!showFilters) : setDesktopFilters(!showFilters)}
+              >
+                <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+                  <path d="M1 5h5m4 0h7M1 13h8m4 0h4" />
+                  <circle cx="8" cy="5" r="2" /><circle cx="11" cy="13" r="2" />
+                </svg>
+                <span className="hidden sm:inline">{showFilters ? 'Hide filters' : 'Show filters'}</span>
+                <span className="sm:hidden">{showFilters ? 'Hide' : 'Filters'}</span>
+                {filterCount > 0 && <span className="rounded-full bg-accent-soft px-1.5 py-0.5 text-xs text-accent-soft-ink">{filterCount}</span>}
+              </button>
+              <p className="text-sm font-semibold tabular-nums max-sm:sr-only" aria-live="polite">
+                {displayedEvents && !loadError ? (
+                  <>Showing {displayedEvents.length} {displayedEvents.length === 1 ? 'event' : 'events'}</>
+                ) : null}
+              </p>
+            </div>
+            <div className="flex items-center gap-2 sm:gap-5 max-[23rem]:gap-1">
               <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-semibold max-sm:text-xs">
                 <input
                   type="checkbox"
-                  className="size-4 cursor-pointer accent-accent"
+                  className="size-4 cursor-pointer rounded accent-accent focus-visible:outline-2 focus-visible:outline-offset-2"
                   checked={availableOnly}
                   onChange={(e) => {
+                    revealResults();
                     setAvailableOnly(e.target.checked);
                     setSelectedMapEventId(null);
                   }}
                 />
-                Available only
+                <span>Available<span className="max-[23rem]:sr-only"> only</span></span>
               </label>
               <div role="group" aria-label="Event layout" className="flex rounded-control border border-rule bg-paper-2 p-0.5">
                 {[{ label: 'Grid view', list: false }, { label: 'List view', list: true }].map(({ label, list }) => (
@@ -478,7 +514,7 @@ export function EventsPage() {
                     title={label}
                     aria-pressed={listView === list}
                     onClick={() => setListView(list)}
-                    className="grid size-9 cursor-pointer place-items-center rounded-[0.5rem] text-muted hover:text-ink aria-pressed:bg-ink aria-pressed:text-paper"
+                    className="grid size-9 cursor-pointer place-items-center rounded-[0.5rem] text-muted transition-colors hover:bg-accent-soft hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 aria-pressed:bg-ink aria-pressed:text-paper"
                   >
                     <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
                       {!list ? (
@@ -492,6 +528,31 @@ export function EventsPage() {
               </div>
             </div>
           </div>
+          <div
+            id="catalogue-filters"
+            hidden={!showFilters}
+            className="min-w-0 self-start max-lg:py-2 max-lg:shadow-[0_10px_12px_-12px_rgb(0_0_0/0.4)] lg:sticky lg:top-20"
+          >
+            <EventFilters
+              appliedFilters={appliedFilters}
+              externalErrors={rangeErrors}
+              onApply={handleApplyFilters}
+              onClear={handleClearFilters}
+            />
+          </div>
+        </div>
+
+        <div
+          className="min-w-0 space-y-4 [&_button]:scroll-mt-20"
+          onFocusCapture={() => {
+            if (compact && compactFilters) setCompactFilters(false);
+          }}
+        >
+          {displayedEvents && !loadError && (
+            <p className="text-xs font-semibold text-muted sm:hidden" aria-hidden="true">
+              {displayedEvents.length} {displayedEvents.length === 1 ? 'event' : 'events'}
+            </p>
+          )}
           {isLoading && events === null ? (
             <div role="status" className={`${ui.card} p-8 text-center text-sm text-ink-2`}>
               Loading upcoming events…

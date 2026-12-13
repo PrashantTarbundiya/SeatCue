@@ -16,10 +16,10 @@ export function TicketQuantity({ id, inputRef, value, available, disabled, error
   const count = Number(value);
   const valid = Number.isSafeInteger(count) && count >= LIMITS.ticketsMin;
   const limit = Math.min(available, LIMITS.ticketsMax);
-  const stepButton = `${ui.secondary} size-12! px-0! text-xl!`;
+  const stepButton = `${ui.primary} size-11! px-0! text-xl! disabled:bg-paper-3 disabled:border-rule disabled:text-muted`;
 
   return (
-    <div className="mt-2 grid grid-cols-[auto_minmax(0,1fr)_auto] gap-2">
+    <div className="mt-2 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-card border border-rule bg-paper-2 p-1.5">
       <button
         type="button"
         aria-label="Remove one ticket"
@@ -43,7 +43,7 @@ export function TicketQuantity({ id, inputRef, value, available, disabled, error
         onChange={(e) => onChange(e.currentTarget.value, e.currentTarget.validity.badInput)}
         aria-invalid={errorId ? 'true' : undefined}
         aria-describedby={errorId}
-        className={`${ui.input} text-center font-semibold tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none`}
+        className={`${ui.input} text-center text-lg! font-bold tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none`}
       />
       <button
         type="button"

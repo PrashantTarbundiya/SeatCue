@@ -1,4 +1,5 @@
 import { ui } from '../components/ui.ts';
+import { PageHeading } from '../components/PageHeading.tsx';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ApiError, UnknownOutcomeError } from '../api/client.ts';
@@ -139,19 +140,14 @@ export function AdminEventFormPage({ mode }: { mode: 'create' | 'edit' }) {
 
   return (
     <div className="mx-auto max-w-7xl space-y-7">
-      <div className="border-b border-ink pb-6">
-        <Link to="/admin/events" className={`${ui.link} inline-flex min-h-10 items-center text-sm`}>
-          Back to Manage events
-        </Link>
-        <h1 className={`${ui.title} mt-2`}>
-          {mode === 'create' ? 'Create event' : 'Edit event'}
-        </h1>
-        <p className={ui.intro}>
-          {mode === 'create'
-            ? 'Set the time, venue, ticket price and number of seats.'
-            : 'Update the listing here. Use Add seats to change capacity.'}
-        </p>
-      </div>
+      <PageHeading
+        title={mode === 'create' ? 'Create event' : 'Edit event'}
+        description={mode === 'create'
+          ? 'Set the time, venue, ticket price and number of seats.'
+          : 'Update the listing here. Use Add seats to change capacity.'}
+      >
+        <Link to="/admin/events" className={ui.secondary}>Back to Manage events</Link>
+      </PageHeading>
 
       <section className="min-w-0">
         {isLoading ? (
