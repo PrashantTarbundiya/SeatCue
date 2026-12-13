@@ -57,6 +57,38 @@ describe('Events discovery, filters, and booking flows (U02, U03, U04, U06, U12)
     delete window.Razorpay;
   });
 
+  it('appends a second catalogue page and keeps the first seats visible', async () => {
+    const user = userEvent.setup();
+    const fetchFn = vi.fn<typeof fetch>(async input => String(input).includes('cursor=more')
+      ? Response.json({ events: [makeEvent({ id: 'two', name: 'Second event' })] })
+      : Response.json({ events: [makeEvent()], nextCursor: 'more' }));
+    renderEventsPage({ fetchFn });
+    await user.click(await screen.findByRole('button', { name: 'Load more events' }));
+    expect(await screen.findByText('Second event')).toBeVisible();
+    expect(screen.getByText('Midnight Quartet')).toBeVisible();
+    expect(screen.queryByText('Load more events')).toBeNull();
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+  });
+
+  it('ignores an older browser location when the customer has picked a city', async () => {
+    const user = userEvent.setup();
+    let resolve!: PositionCallback;
+    const original = Object.getOwnPropertyDescriptor(navigator, 'geolocation');
+    Object.defineProperty(navigator, 'geolocation', { configurable: true,
+      value: { getCurrentPosition: (cb: PositionCallback) => { resolve = cb; } } });
+    try {
+      renderEventsPage({ fetchFn: async () => Response.json({ events: [makeEvent()] }) });
+      await user.click(await screen.findByRole('button', { name: 'Use my location' }));
+      const city = screen.getByRole('button', { name: 'Mumbai' });
+      await user.click(city);
+      act(() => resolve({ coords: { latitude: 15, longitude: 70 } } as GeolocationPosition));
+      expect(city).toHaveAttribute('aria-pressed', 'true');
+    } finally {
+      if (original) Object.defineProperty(navigator, 'geolocation', original);
+      else Reflect.deleteProperty(navigator, 'geolocation');
+    }
+  });
+
   it('switches layouts and limits both the catalogue and the map to bookable events without another request', async () => {
     const user = userEvent.setup();
     const events = [
@@ -158,7 +190,7 @@ describe('Events discovery, filters, and booking flows (U02, U03, U04, U06, U12)
 
     const fetchMock = vi.fn<typeof fetch>((input) => {
       const url = String(input);
-      if (url.endsWith('/events')) {
+      if (url.split('?')[0]!.endsWith('/events')) {
         return Promise.resolve(
           new Response(JSON.stringify({ events: initialList }), {
             status: 200,
@@ -258,7 +290,7 @@ describe('Events discovery, filters, and booking flows (U02, U03, U04, U06, U12)
     let orderCalls = 0;
     const fetchMock = vi.fn<typeof fetch>((input, init) => {
       const url = String(input);
-      if (url.endsWith('/events') && (!init?.method || init.method === 'GET')) {
+      if (url.split('?')[0]!.endsWith('/events') && (!init?.method || init.method === 'GET')) {
         return Promise.resolve(
           new Response(
             JSON.stringify({
@@ -376,7 +408,7 @@ describe('Events discovery, filters, and booking flows (U02, U03, U04, U06, U12)
     let listCount = 0;
     const fetchMock = vi.fn<typeof fetch>((input) => {
       const url = String(input);
-      if (url.endsWith('/events')) {
+      if (url.split('?')[0]!.endsWith('/events')) {
         listCount += 1;
         return Promise.resolve(
           new Response(
@@ -433,7 +465,7 @@ describe('Events discovery, filters, and booking flows (U02, U03, U04, U06, U12)
 
     const fetchMock = vi.fn<typeof fetch>((input) => {
       const url = String(input);
-      if (url.endsWith('/events')) {
+      if (url.split('?')[0]!.endsWith('/events')) {
         return Promise.resolve(
           new Response(JSON.stringify({ events: [evt] }), {
             status: 200,
@@ -474,7 +506,7 @@ describe('Events discovery, filters, and booking flows (U02, U03, U04, U06, U12)
 
     const fetchMock = vi.fn<typeof fetch>((input) => {
       const url = String(input);
-      if (url.endsWith('/events')) {
+      if (url.split('?')[0]!.endsWith('/events')) {
         listCalls += 1;
         return Promise.resolve(
           new Response(
@@ -588,7 +620,7 @@ describe('Events discovery, filters, and booking flows (U02, U03, U04, U06, U12)
 
       const fetchMock = vi.fn<typeof fetch>((input, init) => {
         const url = String(input);
-        if (url.endsWith('/events') && (!init?.method || init.method === 'GET')) {
+        if (url.split('?')[0]!.endsWith('/events') && (!init?.method || init.method === 'GET')) {
           return Promise.resolve(
             new Response(JSON.stringify({ events: [evt] }), {
               status: 200,
@@ -656,7 +688,7 @@ describe('Events discovery, filters, and booking flows (U02, U03, U04, U06, U12)
 
     const fetchMock = vi.fn<typeof fetch>((input, init) => {
       const url = String(input);
-      if (url.endsWith('/events') && (!init?.method || init.method === 'GET')) {
+      if (url.split('?')[0]!.endsWith('/events') && (!init?.method || init.method === 'GET')) {
         listCalls += 1;
         return Promise.resolve(
           new Response(
@@ -731,7 +763,7 @@ describe('Events discovery, filters, and booking flows (U02, U03, U04, U06, U12)
 
     const fetchMock = vi.fn<typeof fetch>((input, init) => {
       const url = String(input);
-      if (url.endsWith('/events') && (!init?.method || init.method === 'GET')) {
+      if (url.split('?')[0]!.endsWith('/events') && (!init?.method || init.method === 'GET')) {
         return Promise.resolve(
           new Response(JSON.stringify({ events: [evt] }), {
             status: 200,

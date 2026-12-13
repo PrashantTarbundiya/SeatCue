@@ -76,6 +76,25 @@ function formatInr(rupees: number): string {
 }
 
 describe('Admin Ticket sales (/admin/bookings)', () => {
+  it('loads captured payments without allocated tickets on demand', async () => {
+    const user = userEvent.setup();
+    const fetchFn = vi.fn<typeof fetch>(async input => {
+      if (String(input).endsWith('/refunds')) return Response.json({
+        refunds: [{ paymentId: 'pay_late', bookingId: null, amountMinor: '75000' }]
+      });
+      if (String(input).endsWith('/events')) return Response.json({ events: [] });
+      return Response.json({ bookings: [], summary: summarize([]) });
+    });
+    render(
+      <MemoryRouter initialEntries={['/admin/bookings']}>
+        <AppShell initialSession={{ user: adminUser, accessToken: 'admin' }} fetchFn={fetchFn} />
+      </MemoryRouter>
+    );
+    await user.click(screen.getByRole('button', { name: 'Refunds' }));
+    expect(await screen.findByText('pay_late')).toBeVisible();
+    expect(screen.getByText('No tickets allocated')).toBeVisible();
+  });
+
   it('sorts purchases by the original booking total without requesting new sales data', async () => {
     const user = userEvent.setup();
     const bookings = [

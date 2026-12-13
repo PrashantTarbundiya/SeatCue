@@ -1,3 +1,4 @@
+import type { CataloguePage } from '../domain/cataloguePage.js';
 import type { Pool, PoolClient } from 'pg';
 import { parseSafeDbInt } from '../db/rowParsing.js';
 import { AppError } from '../domain/errors.js';
@@ -43,6 +44,7 @@ interface EventDbRow {
   latitude: number | string | null;
   longitude: number | string | null;
   location_label: string | null;
+  distance_km?: string;
 }
 
 const EVENT_SELECT_COLUMNS = `
@@ -259,7 +261,7 @@ export async function deleteUnusedEvent(
     const result = await client.query('DELETE FROM events WHERE id = $1', [eventId]);
     return (result.rowCount ?? 0) > 0;
   } catch (error) {
-    if (isPgErrorCode(error, '23503')) {
+    if (isPgErrorCode(error, '23503') || isPgErrorCode(error, '23001')) {
       throw new AppError(
         409,
         'EVENT_HAS_BOOKINGS',
@@ -297,11 +299,32 @@ export async function addEventSeats(
  */
 export async function searchUpcomingEvents(
   db: Queryable,
-  sampledNow: Date,
-  filters: EventSearchFilters = {}
+  sampledNow: Date | null,
+  filters: EventSearchFilters = {},
+  page?: CataloguePage
 ): Promise<EventDto[]> {
-  const conditions: string[] = ['starts_at > $1'];
-  const params: unknown[] = [sampledNow];
+  const conditions: string[] = [sampledNow ? 'starts_at > $1' : 'starts_at > statement_timestamp()'];
+  const params: unknown[] = sampledNow ? [sampledNow] : [];
+  let distance = '';
+  if (page?.availableOnly) conditions.push('seats_available > 0');
+  if (page?.nearby) {
+    const lat = `$${params.push(page.nearby.lat)}::float8`;
+    const lng = `$${params.push(page.nearby.lng)}::float8`;
+    // Use the same rounded distance for sorting and keyset continuation.
+    // Missing coordinates sort beyond the largest great-circle distance.
+    distance = `CASE WHEN latitude IS NULL THEN 21000 ELSE
+      round((12742 * asin(sqrt(least(1, greatest(0,
+        power(sin(radians(latitude - ${lat})/2),2) +
+        cos(radians(${lat})) * cos(radians(latitude)) *
+        power(sin(radians(longitude - ${lng})/2),2)
+      )))))::numeric, 2) END`;
+  }
+  if (page?.after) {
+    const prefix = distance ? `$${params.push(page.after.distance)}, ` : '';
+    params.push(page.after.startsAt, page.after.id);
+    conditions.push(`(${distance ? distance + ', ' : ''}starts_at, id) >
+      (${prefix}$${params.length - 1}, $${params.length})`);
+  }
 
   const pushCondition = (buildSql: (paramIndex: number) => string, value: unknown) => {
     params.push(value);
@@ -330,13 +353,18 @@ export async function searchUpcomingEvents(
     pushCondition((idx) => `ticket_price_minor <= $${idx}`, filters.maxPriceMinor);
   }
 
+  const limit = page ? `LIMIT $${params.push(page.limit + 1)}` : '';
   const result = await db.query<EventDbRow>(
-    `SELECT ${EVENT_SELECT_COLUMNS}
+    `SELECT ${EVENT_SELECT_COLUMNS}${distance ? ', ' + distance + ' AS distance_km' : ''}
      FROM events
      WHERE ${conditions.join(' AND ')}
-     ORDER BY starts_at ASC, id ASC`,
+     ORDER BY ${distance ? 'distance_km, ' : ''}starts_at ASC, id ASC ${limit}`,
     params
   );
 
-  return result.rows.map((row) => mapEventRow(row).dto);
+  return result.rows.map(row => {
+    const dto = mapEventRow(row).dto;
+    return row.distance_km !== undefined && row.latitude !== null
+      ? { ...dto, distanceKm: Number(row.distance_km) } : dto;
+  });
 }

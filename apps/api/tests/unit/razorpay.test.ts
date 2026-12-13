@@ -183,6 +183,16 @@ describe('Razorpay unit tests (config, validation, HTTP client, HMAC-SHA256 sign
     ).toBe(false);
   });
 
+  it('fetches a payment by id and rejects a mismatched gateway response', async () => {
+    const payment = { id: 'pay_one', order_id: 'order_one', captured: true, status: 'captured',
+      amount: 4500, amount_refunded: 0, currency: 'INR' };
+    const fetchImpl = vi.fn(async () => Response.json(payment));
+    const client = createHttpRazorpayClient({ keyId: 'local', keySecret: 'local', fetchImpl });
+    await expect(client.fetchPayment('pay_one')).resolves.toEqual(payment);
+    expect(fetchImpl).toHaveBeenCalledWith('https://api.razorpay.com/v1/payments/pay_one', expect.anything());
+    await expect(client.fetchPayment('pay_two')).rejects.toMatchObject({ code: 'PAYMENT_GATEWAY_ERROR' });
+  });
+
   it('creates orders via Razorpay HTTP API with Basic Auth and surfaces gateway errors cleanly', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(

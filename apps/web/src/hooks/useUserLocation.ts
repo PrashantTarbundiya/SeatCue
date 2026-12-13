@@ -20,13 +20,9 @@ export function useUserLocation(): UseUserLocationResult {
   const [isLocating, setIsLocating] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
 
-  const mountedRef = useRef(true);
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-    };
-  }, []);
+  const generation = useRef(0);
+  const invalidate = useCallback(() => { generation.current++; }, []);
+  useEffect(() => invalidate, [invalidate]);
 
   const requestBrowserLocation = useCallback(() => {
     if (
@@ -41,9 +37,10 @@ export function useUserLocation(): UseUserLocationResult {
     setIsLocating(true);
     setLocationError(null);
 
+    const request = ++generation.current;
     navigator.geolocation.getCurrentPosition(
       (position) => {
-        if (!mountedRef.current) {
+        if (request !== generation.current) {
           return;
         }
         const lat = Number(position.coords.latitude.toFixed(6));
@@ -55,7 +52,7 @@ export function useUserLocation(): UseUserLocationResult {
         setIsLocating(false);
       },
       (error) => {
-        if (!mountedRef.current) {
+        if (request !== generation.current) {
           return;
         }
         let message = 'Unable to read your location. Pick a city preset instead.';
@@ -78,6 +75,7 @@ export function useUserLocation(): UseUserLocationResult {
   }, []);
 
   const selectCityPreset = useCallback((city: CityPreset) => {
+    generation.current++;
     setUserLocation({ lat: city.lat, lng: city.lng });
     setActiveCityId(city.id);
     setLocationLabel(city.name);
@@ -86,6 +84,7 @@ export function useUserLocation(): UseUserLocationResult {
   }, []);
 
   const resetLocation = useCallback(() => {
+    generation.current++;
     setUserLocation(null);
     setActiveCityId(null);
     setLocationLabel(null);

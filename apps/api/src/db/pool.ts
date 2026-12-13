@@ -203,7 +203,15 @@ export function buildPgConnectionConfig(connectionString: string): PgConnectionC
 
 export function createPool(connectionString?: string): Pool {
   const resolvedConnectionString = connectionString ?? resolveDatabaseUrl('dev');
-  const pool = new Pool(buildPgConnectionConfig(resolvedConnectionString));
+  // Budget per replica. Keep the driver default when no limit was specified.
+  const max = Number(process.env.DB_POOL_MAX?.trim() || 10);
+  if (!Number.isSafeInteger(max) || max < 1) throw new Error('DB_POOL_MAX must be a positive integer.');
+  const pool = new Pool({
+    ...buildPgConnectionConfig(resolvedConnectionString),
+    max,
+    idleTimeoutMillis: 30_000,
+    keepAlive: true
+  });
 
   pool.on('error', (error: unknown) => {
     const errorName = error instanceof Error ? error.name : 'UnknownError';

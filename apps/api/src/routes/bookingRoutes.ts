@@ -12,6 +12,7 @@ import {
 } from '../services/bookingService.js';
 
 export interface BookingHandlersDeps {
+  allowReservation: boolean;
   pool: Pool;
   clock?: ClockFn;
   testHooks?: TestHooks;
@@ -25,6 +26,8 @@ export function createBookEventHandler(deps: BookingHandlersDeps): RequestHandle
       userId: req.authUser!.id,
       eventId,
       tickets: input.tickets,
+      allowReservation: deps.allowReservation,
+      requestKey: req.get('Idempotency-Key'),
       clock: deps.clock,
       testHooks: deps.testHooks
     });

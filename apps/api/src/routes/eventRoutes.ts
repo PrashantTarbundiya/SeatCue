@@ -1,3 +1,5 @@
+import { cataloguePage } from '../domain/cataloguePage.js';
+import type { AuthenticatedRequest } from '../middleware/auth.js';
 import { Router, type RequestHandler } from 'express';
 import type { Pool } from 'pg';
 import type { ClockFn } from '../db/clock.js';
@@ -34,8 +36,9 @@ export function createEventRouter(deps: EventRouterDeps): Router {
   router.get(
     '/',
     deps.requireAuth,
-    asyncHandler(async (_req, res) => {
-      const result = await listUpcomingCatalogue(deps.pool, deps.clock);
+    asyncHandler(async (req, res) => {
+      const result = await listUpcomingCatalogue(deps.pool, deps.clock,
+        cataloguePage(req.query));
       res.status(200).json(result);
     })
   );
@@ -45,7 +48,8 @@ export function createEventRouter(deps: EventRouterDeps): Router {
     deps.requireAuth,
     asyncHandler(async (req, res) => {
       const filters = validateEventSearchQuery(req.query as Record<string, unknown>);
-      const result = await searchUpcomingCatalogue(deps.pool, filters, deps.clock);
+      const result = await searchUpcomingCatalogue(deps.pool, filters, deps.clock,
+        cataloguePage(req.query));
       res.status(200).json(result);
     })
   );
@@ -85,7 +89,7 @@ export function createEventRouter(deps: EventRouterDeps): Router {
     deps.requireAdmin,
     asyncHandler(async (req, res) => {
       const eventId = validateUuidParam(req.params.id, 'id');
-      await deleteEventById(deps.pool, eventId);
+      await deleteEventById(deps.pool, eventId, deps.clock);
       res.status(204).send();
     })
   );
@@ -97,7 +101,10 @@ export function createEventRouter(deps: EventRouterDeps): Router {
     asyncHandler(async (req, res) => {
       const eventId = validateUuidParam(req.params.id, 'id');
       const input = validateAddSeatsInput(req.body ?? {});
-      const result = await addSeatsToEvent(deps.pool, eventId, input, deps.clock);
+      const result = await addSeatsToEvent(deps.pool, eventId, input, deps.clock, {
+        userId: (req as AuthenticatedRequest).authUser!.id,
+        key: req.get('Idempotency-Key')
+      });
       res.status(200).json(result);
     })
   );

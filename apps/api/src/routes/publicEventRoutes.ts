@@ -1,3 +1,4 @@
+import { cataloguePage } from '../domain/cataloguePage.js';
 import { Router } from 'express';
 import type { Pool } from 'pg';
 import type { ClockFn } from '../db/clock.js';
@@ -19,7 +20,8 @@ export function createPublicEventRouter(deps: PublicEventRouterDeps): Router {
       const { userLocation } = validatePublicEventsQuery(
         req.query as Record<string, unknown>
       );
-      const result = await listPublicUpcomingEvents(deps.pool, userLocation, deps.clock);
+      const result = await listPublicUpcomingEvents(deps.pool, userLocation, deps.clock,
+        cataloguePage(req.query));
       res.status(200).json(result);
     })
   );

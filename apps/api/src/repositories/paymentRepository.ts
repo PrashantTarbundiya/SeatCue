@@ -1,12 +1,12 @@
 import type { Pool, PoolClient } from 'pg';
 import { parseSafeDbInt } from '../db/rowParsing.js';
 
-export type PaymentOrderStatus = 'created' | 'paid' | 'failed' | 'refund_required';
+export type PaymentOrderStatus = 'created' | 'paid' | 'failed' | 'refund_required' | 'refunded';
 
 export interface PaymentOrderRecord {
   id: string;
   userId: string;
-  eventId: string;
+  eventId: string | null;
   tickets: number;
   unitPriceMinor: number;
   amountMinor: number;
@@ -23,7 +23,7 @@ export interface PaymentOrderRecord {
 interface PaymentOrderRow {
   id: string;
   user_id: string;
-  event_id: string;
+  event_id: string | null;
   tickets: number;
   unit_price_minor: string | number;
   amount_minor: string | number;
@@ -85,6 +85,7 @@ export async function insertPaymentOrder(
     amountMinor: number;
     currency: 'INR';
     razorpayOrderId: string;
+    createdAt: Date;
   }
 ): Promise<PaymentOrderRecord> {
   const result = await db.query<PaymentOrderRow>(
@@ -96,9 +97,10 @@ export async function insertPaymentOrder(
        amount_minor,
        currency,
        razorpay_order_id,
+       created_at,
        status
      )
-     VALUES ($1, $2, $3, $4, $5, $6, $7, 'created')
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'created')
      RETURNING ${PAYMENT_ORDER_SELECT_COLUMNS}`,
     [
       params.userId,
@@ -107,7 +109,8 @@ export async function insertPaymentOrder(
       params.unitPriceMinor,
       params.amountMinor,
       params.currency,
-      params.razorpayOrderId
+      params.razorpayOrderId,
+      params.createdAt
     ]
   );
 
@@ -138,7 +141,7 @@ export async function markPaymentOrderPaid(
   params: {
     id: string;
     razorpayPaymentId: string;
-    razorpaySignature: string;
+    razorpaySignature: string | null;
     bookingId: string;
     paidAt: Date;
   }
@@ -174,10 +177,10 @@ export async function markPaymentOrderRefundRequired(
   params: {
     id: string;
     razorpayPaymentId: string;
-    razorpaySignature: string;
+    razorpaySignature: string | null;
   }
 ): Promise<void> {
-  await db.query(
+  const result = await db.query(
     `UPDATE payment_orders
      SET status = 'refund_required',
          razorpay_payment_id = $2,
@@ -186,4 +189,23 @@ export async function markPaymentOrderRefundRequired(
        AND status = 'created'`,
     [params.id, params.razorpayPaymentId, params.razorpaySignature]
   );
+  if (result.rowCount !== 1) throw new Error('Could not record refund.');
+}
+
+export async function readPaymentOrder(db: Queryable, orderId: string) {
+  const result = await db.query<PaymentOrderRow>(
+    `SELECT ${PAYMENT_ORDER_SELECT_COLUMNS} FROM payment_orders WHERE razorpay_order_id=$1`, [orderId]
+  );
+  return result.rows[0] ? mapPaymentOrderRow(result.rows[0]) : null;
+}
+
+// The order stays addressable after expiry so a late capture can be refunded.
+export const checkoutWindowMs = 15 * 60_000;
+
+export async function hasActiveCheckout(db: Queryable, eventId: string, now: Date) {
+  const result = await db.query(
+    `SELECT 1 FROM payment_orders WHERE event_id=$1 AND status='created'
+       AND created_at > $2 LIMIT 1`, [eventId, new Date(now.getTime() - checkoutWindowMs)]
+  );
+  return Boolean(result.rowCount);
 }

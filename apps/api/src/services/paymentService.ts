@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import type { Pool } from 'pg';
 import { sampleDbClock, type ClockFn } from '../db/clock.js';
 import { withTransaction } from '../db/pool.js';
-import { AppError, validationError, type ApiErrorCode } from '../domain/errors.js';
+import { AppError, validationError } from '../domain/errors.js';
 import type { TestHooks } from '../domain/testHooks.js';
 import {
   calculateBookingTotalMinor,
@@ -16,6 +16,8 @@ import {
 } from '../repositories/bookingRepository.js';
 import { findEventById, findEventByIdForUpdate, type EventDto } from '../repositories/eventRepository.js';
 import {
+  checkoutWindowMs,
+  readPaymentOrder,
   findPaymentOrderByRazorpayOrderIdForUpdate,
   insertPaymentOrder,
   markPaymentOrderPaid,
@@ -23,6 +25,7 @@ import {
 } from '../repositories/paymentRepository.js';
 import {
   verifyRazorpaySignature,
+  type GatewayPayment,
   type RazorpayClient
 } from './razorpayClient.js';
 
@@ -58,17 +61,6 @@ export interface VerifyRazorpayPaymentResult {
     paymentId: string;
     status: 'paid';
   };
-}
-
-class PostCaptureConflictError extends Error {
-  readonly paymentOrderId: string;
-  readonly code: ApiErrorCode;
-
-  constructor(paymentOrderId: string, code: ApiErrorCode, message: string) {
-    super(message);
-    this.paymentOrderId = paymentOrderId;
-    this.code = code;
-  }
 }
 
 function assertRazorpayConfigured(config: RazorpayGatewayConfig): {
@@ -168,14 +160,23 @@ export async function createRazorpayPaymentOrder(
     }
   });
 
-  await insertPaymentOrder(pool, {
-    userId: params.userId,
-    eventId: params.eventId,
-    tickets: params.tickets,
-    unitPriceMinor: eventRecord.dto.ticketPriceMinor,
-    amountMinor,
-    currency: 'INR',
-    razorpayOrderId: order.id
+  if (order.amount !== amountMinor || order.currency !== 'INR') {
+    throw new AppError(502, 'PAYMENT_GATEWAY_ERROR', 'The payment order amount is incorrect.');
+  }
+  // Do not hold a row lock during network I/O. Revalidate before publishing the order.
+  await withTransaction(pool, async client => {
+    const current = await findEventByIdForUpdate(client, params.eventId);
+    const now = await sampleDbClock(client, deps.clock);
+    if (!current || current.dto.startsAt !== eventRecord.dto.startsAt ||
+        current.dto.ticketPriceMinor !== eventRecord.dto.ticketPriceMinor ||
+        !isEventUpcoming(current.startsAtDate, now) || current.dto.seatsAvailable < params.tickets) {
+      throw new AppError(409, 'PAYMENT_ORDER_CONFLICT', 'This listing changed. Refresh before paying.');
+    }
+    await insertPaymentOrder(client, {
+      userId: params.userId, eventId: params.eventId, tickets: params.tickets,
+      unitPriceMinor: current.dto.ticketPriceMinor, amountMinor,
+      currency: 'INR', razorpayOrderId: order.id, createdAt: now
+    });
   });
 
   return {
@@ -195,6 +196,7 @@ export async function verifyAndConfirmRazorpayPayment(
   pool: Pool,
   deps: {
     gateway: RazorpayGatewayConfig;
+    razorpayClient?: RazorpayClient;
     clock?: ClockFn;
     testHooks?: TestHooks;
   },
@@ -221,153 +223,83 @@ export async function verifyAndConfirmRazorpayPayment(
     );
   }
 
-  try {
-    return await withTransaction(pool, async (client) => {
-      const paymentOrder = await findPaymentOrderByRazorpayOrderIdForUpdate(
-        client,
-        params.razorpayOrderId
-      );
-
-      if (!paymentOrder || paymentOrder.userId !== params.userId) {
-        throw new AppError(
-          404,
-          'PAYMENT_ORDER_NOT_FOUND',
-          'Payment order not found.'
-        );
-      }
-
-      if (paymentOrder.status === 'paid' && paymentOrder.bookingId) {
-        if (
-          paymentOrder.razorpayPaymentId &&
-          paymentOrder.razorpayPaymentId !== params.razorpayPaymentId
-        ) {
-          throw new AppError(
-            409,
-            'PAYMENT_ORDER_CONFLICT',
-            'Payment order has already been settled with a different payment ID.'
-          );
-        }
-
-        const existing = await findBookingWithSeatsById(client, paymentOrder.bookingId);
-        if (!existing) {
-          throw new AppError(404, 'BOOKING_NOT_FOUND', 'Booking not found.');
-        }
-
-        return {
-          booking: existing.booking,
-          seatsAvailable: existing.seatsAvailable,
-          payment: {
-            orderId: paymentOrder.razorpayOrderId,
-            paymentId: paymentOrder.razorpayPaymentId ?? params.razorpayPaymentId,
-            status: 'paid' as const
-          }
-        };
-      }
-
-      if (paymentOrder.status === 'refund_required') {
-        throw new AppError(
-          409,
-          'PAYMENT_REFUND_REQUIRED',
-          `Payment ${paymentOrder.razorpayPaymentId ?? params.razorpayPaymentId} requires a refund because seats could not be allocated.`
-        );
-      }
-
-      if (paymentOrder.status === 'failed') {
-        throw new AppError(
-          409,
-          'PAYMENT_ORDER_FAILED',
-          'Payment order has already failed.'
-        );
-      }
-
-      const lockedEvent = await findEventByIdForUpdate(client, paymentOrder.eventId);
-      if (!lockedEvent) {
-        throw new PostCaptureConflictError(
-          paymentOrder.id,
-          'EVENT_NOT_FOUND',
-          `Event not found after payment capture (paymentId: ${params.razorpayPaymentId}). A refund is required.`
-        );
-      }
-
-      const sampledNow = await sampleDbClock(client, deps.clock);
-      if (!isEventUpcoming(lockedEvent.startsAtDate, sampledNow)) {
-        throw new PostCaptureConflictError(
-          paymentOrder.id,
-          'EVENT_STARTED',
-          `Tickets cannot be booked after the event has started (paymentId: ${params.razorpayPaymentId}). A refund is required.`
-        );
-      }
-
-      if (lockedEvent.dto.seatsAvailable < paymentOrder.tickets) {
-        const seatsMsg =
-          lockedEvent.dto.seatsAvailable === 1
-            ? 'Only 1 ticket remains.'
-            : `Only ${lockedEvent.dto.seatsAvailable} tickets remain.`;
-        throw new PostCaptureConflictError(
-          paymentOrder.id,
-          'INSUFFICIENT_SEATS',
-          `${seatsMsg} Payment ${params.razorpayPaymentId} has been marked for refund.`
-        );
-      }
-
-      const seatsAvailable = await decrementEventSeatsForBooking(
-        client,
-        paymentOrder.eventId,
-        paymentOrder.tickets
-      );
-
-      if (deps.testHooks?.beforeSecondWrite) {
-        await deps.testHooks.beforeSecondWrite('book', client);
-      }
-
-      const booking = await insertBooking(client, {
-        userId: params.userId,
-        eventId: paymentOrder.eventId,
-        tickets: paymentOrder.tickets,
-        unitPriceMinor: paymentOrder.unitPriceMinor,
-        totalPriceMinor: paymentOrder.amountMinor,
-        bookedAt: sampledNow,
-        eventSummary: {
-          id: lockedEvent.dto.id,
-          code: lockedEvent.dto.code,
-          name: lockedEvent.dto.name,
-          venue: lockedEvent.dto.venue,
-          startsAt: lockedEvent.dto.startsAt
-        }
-      });
-
-      await markPaymentOrderPaid(client, {
-        id: paymentOrder.id,
-        razorpayPaymentId: params.razorpayPaymentId,
-        razorpaySignature: params.razorpaySignature,
-        bookingId: booking.id,
-        paidAt: sampledNow
-      });
-
-      return {
-        booking,
-        seatsAvailable,
-        payment: {
-          orderId: paymentOrder.razorpayOrderId,
-          paymentId: params.razorpayPaymentId,
-          status: 'paid' as const
-        }
-      };
-    });
-  } catch (error: unknown) {
-    if (error instanceof PostCaptureConflictError) {
-      // Transaction has rolled back and released the row lock; record refund_required in a separate update.
-      await markPaymentOrderRefundRequired(pool, {
-        id: error.paymentOrderId,
-        razorpayPaymentId: params.razorpayPaymentId,
-        razorpaySignature: params.razorpaySignature
-      });
-      throw new AppError(
-        error.code === 'EVENT_NOT_FOUND' ? 404 : 409,
-        error.code,
-        error.message
-      );
-    }
-    throw error;
+  const previous = await readPaymentOrder(pool, params.razorpayOrderId);
+  if (!previous || previous.userId !== params.userId) {
+    throw new AppError(404, 'PAYMENT_ORDER_NOT_FOUND', 'Payment order not found.');
   }
+  if (!deps.razorpayClient) {
+    throw new AppError(503, 'PAYMENT_GATEWAY_NOT_CONFIGURED', 'Payment verification is unavailable.');
+  }
+
+  const payment = await deps.razorpayClient.fetchPayment(params.razorpayPaymentId);
+  if (payment.id !== params.razorpayPaymentId || payment.order_id !== params.razorpayOrderId) {
+    throw new AppError(409, 'PAYMENT_ORDER_CONFLICT', 'Payment and order do not match.');
+  }
+  return settlePayment(pool, deps, payment, params.razorpaySignature, previous.eventId);
+}
+
+// Both authenticated callbacks and signed webhook deliveries use this transition.
+// Lock the event before the payment row, matching cancellation and deletion.
+export async function settlePayment(
+  pool: Pool,
+  deps: { clock?: ClockFn; testHooks?: TestHooks },
+  payment: GatewayPayment,
+  signature: string | null,
+  knownEventId?: string | null
+): Promise<VerifyRazorpayPaymentResult> {
+  const eventId = knownEventId === undefined
+    ? (await readPaymentOrder(pool, payment.order_id))?.eventId : knownEventId;
+  if (eventId === undefined) throw new AppError(404, 'PAYMENT_ORDER_NOT_FOUND', 'Payment order not found.');
+  const result = await withTransaction(pool, async client => {
+    const event = eventId ? await findEventByIdForUpdate(client, eventId) : null;
+    const order = await findPaymentOrderByRazorpayOrderIdForUpdate(client, payment.order_id);
+    if (!order || (event && order.eventId !== event.dto.id) || payment.amount !== order.amountMinor || payment.currency !== order.currency ||
+        (order.razorpayPaymentId && payment.id !== order.razorpayPaymentId)) {
+      throw new AppError(409, 'PAYMENT_ORDER_CONFLICT', 'Payment details do not match this order.');
+    }
+    if (order.status === 'refunded') {
+      throw new AppError(409, 'PAYMENT_REFUNDED', 'This payment has been refunded.');
+    }
+    const refundMessage = `Payment ${payment.id} requires a refund. Do not pay again. Contact the organiser with this reference.`;
+    if (order.status === 'refund_required') {
+      throw new AppError(409, 'PAYMENT_REFUND_REQUIRED', refundMessage);
+    }
+    if (order.status === 'failed') {
+      throw new AppError(409, 'PAYMENT_ORDER_FAILED', 'Payment order has failed.');
+    }
+    if (!payment.captured || payment.status !== 'captured' || payment.amount_refunded !== 0) {
+      throw new AppError(409, 'PAYMENT_PENDING', 'Payment is not confirmed. Check My Bookings before retrying.');
+    }
+    const summary = { orderId: order.razorpayOrderId, paymentId: payment.id, status: 'paid' as const };
+    if (order.status === 'paid' && order.bookingId) {
+      const existing = await findBookingWithSeatsById(client, order.bookingId);
+      if (!existing) throw new AppError(404, 'BOOKING_NOT_FOUND', 'Booking not found.');
+      return { ...existing, payment: summary };
+    }
+    const now = await sampleDbClock(client, deps.clock);
+    if (!event || !isEventUpcoming(event.startsAtDate, now) ||
+        now.getTime() >= order.createdAt.getTime() + checkoutWindowMs ||
+        event.dto.seatsAvailable < order.tickets) {
+      await markPaymentOrderRefundRequired(client, {
+        id: order.id, razorpayPaymentId: payment.id, razorpaySignature: signature
+      });
+      // Return the error as data so the refund decision commits before the HTTP error.
+      return new AppError(409, 'PAYMENT_REFUND_REQUIRED', refundMessage);
+    }
+    const { id, code, name, venue, startsAt } = event.dto;
+    const seatsAvailable = await decrementEventSeatsForBooking(client, id, order.tickets);
+    await deps.testHooks?.beforeSecondWrite?.('book', client);
+    const booking = await insertBooking(client, {
+      userId: order.userId, eventId: id, tickets: order.tickets,
+      unitPriceMinor: order.unitPriceMinor, totalPriceMinor: order.amountMinor, bookedAt: now,
+      eventSummary: { id, code, name, venue, startsAt }
+    });
+    await markPaymentOrderPaid(client, {
+      id: order.id, razorpayPaymentId: payment.id, razorpaySignature: signature,
+      bookingId: booking.id, paidAt: now
+    });
+    return { booking, seatsAvailable, payment: summary };
+  });
+  if (result instanceof AppError) throw result;
+  return result;
 }

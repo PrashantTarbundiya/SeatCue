@@ -5,6 +5,7 @@ import { useAuth } from '../auth/AuthContext.tsx';
 import { FeedbackBanner } from '../components/FeedbackBanner.tsx';
 import { CalendarIcon, TicketIcon } from '../components/Icons.tsx';
 import { ListSearch } from '../components/ListSearch.tsx';
+import { RefundQueue } from '../features/admin/RefundQueue.tsx';
 import { BookingReceipt } from '../features/bookings/BookingReceipt.tsx';
 import { ui } from '../components/ui.ts';
 import { PageHeading } from '../components/PageHeading.tsx';
@@ -32,6 +33,7 @@ export function AdminBookingsPage() {
   const [catalogEvents, setCatalogEvents] = useState<EventItem[]>(() => cachedEvents ?? []);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [showRefunds, setShowRefunds] = useState(false);
   const [refreshNonce, setRefreshNonce] = useState(0);
   const { copiedBookingId, handleCopyReference } = useBookingReference(announce);
 
@@ -200,6 +202,10 @@ export function AdminBookingsPage() {
   return (
     <div className="space-y-6">
       <PageHeading title="Ticket sales">
+        <button type="button" className={ui.secondary} aria-expanded={showRefunds}
+          onClick={() => setShowRefunds(open => !open)}>
+          {showRefunds ? 'Hide refunds' : 'Refunds'}
+        </button>
         <Link to="/admin/events" className={ui.secondary}>
           <CalendarIcon className="size-4" /> Manage events
         </Link>
@@ -212,6 +218,7 @@ export function AdminBookingsPage() {
           Refresh
         </button>
       </PageHeading>
+      {showRefunds && <RefundQueue />}
 
       {isLoading && data === null ? (
         <div role="status" className={`${ui.card} p-8 text-center text-sm text-ink-2`}>

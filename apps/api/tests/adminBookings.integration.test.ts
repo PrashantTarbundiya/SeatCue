@@ -75,6 +75,7 @@ describe('Admin Bookings Oversight (GET /api/admin/bookings)', () => {
 
   function buildApp() {
     return createApp({
+      reservationOnly: true, razorpayKeyId: null, razorpayKeySecret: null,
       pool,
       jwtSecret: TEST_JWT_SECRET,
       jwtIssuer: 'seatcue-api',

@@ -45,6 +45,7 @@ export class UnknownOutcomeError extends Error {
 export interface ApiClientOptions {
   baseUrl?: string;
   fetchFn?: typeof fetch;
+  getUserId?: () => string | undefined;
   getAccessToken?: () => string | null;
   onUnauthorized?: () => void;
   timeoutMs?: number;
@@ -54,10 +55,25 @@ export interface RequestOptions {
   signal?: AbortSignal;
 }
 
+interface PageOptions extends RequestOptions {
+  cursor?: string;
+  nearby?: GeoCoordinates;
+  availableOnly?: boolean;
+}
+
+export interface RefundItem {
+  paymentId: string;
+  bookingId: string | null;
+  amountMinor: string;
+  createdAt: string;
+}
+
 export interface ApiClient {
+  getRefunds(options?: RequestOptions): Promise<RefundItem[]>;
+  catalogue(params: EventSearchParams | undefined, options: PageOptions): Promise<{ events: EventItem[]; nextCursor?: string }>;
   register(email: string, password: string): Promise<User>;
   login(email: string, password: string): Promise<LoginResponse>;
-  getPublicEvents(location?: GeoCoordinates, options?: RequestOptions): Promise<PublicEventsResponse>;
+  getPublicEvents(location?: GeoCoordinates, options?: RequestOptions & { page?: boolean; cursor?: string }): Promise<PublicEventsResponse>;
   listEvents(options?: RequestOptions): Promise<EventItem[]>;
   searchEvents(params: EventSearchParams, options?: RequestOptions): Promise<EventItem[]>;
   createEvent(payload: CreateEventPayload): Promise<EventItem>;
@@ -122,6 +138,34 @@ function parseErrorPayload(payload: unknown, status: number): ApiErrorDetail {
   };
 }
 
+function cataloguePath(filters?: EventSearchParams, page?: PageOptions) {
+  const params = filters ?? {};
+  const search = new URLSearchParams();
+  if (params.name) search.set('name', params.name);
+  if (params.venue) search.set('venue', params.venue);
+  if (params.category) search.set('category', params.category);
+  if (params.startsFrom) search.set('startsFrom', params.startsFrom);
+  if (params.startsBefore) search.set('startsBefore', params.startsBefore);
+  if (params.minPriceMinor !== undefined) {
+    search.set('minPriceMinor', String(params.minPriceMinor));
+  }
+  if (params.maxPriceMinor !== undefined) {
+    search.set('maxPriceMinor', String(params.maxPriceMinor));
+  }
+
+  if (page) {
+    search.set('limit', '48');
+    if (page.cursor) search.set('cursor', page.cursor);
+    if (page.availableOnly) search.set('available', 'true');
+    if (page.nearby) {
+      search.set('lat', String(page.nearby.lat));
+      search.set('lng', String(page.nearby.lng));
+    }
+  }
+  const suffix = search.toString();
+  return (filters ? '/events/search' : '/events') + (suffix ? '?' + suffix : '');
+}
+
 export function createApiClient(options: ApiClientOptions = {}): ApiClient {
   const baseUrl = resolveBaseUrl(options.baseUrl);
   const fetchImpl = options.fetchFn ?? ((input: RequestInfo | URL, init?: RequestInit) => globalThis.fetch(input, init));
@@ -132,11 +176,13 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
     init: {
       method?: string;
       body?: unknown;
+      requestKey?: string;
       requiresAuth: boolean;
       signal?: AbortSignal;
     }
   ): Promise<T> {
     const headers = new Headers();
+    if (init.requestKey) headers.set('Idempotency-Key', init.requestKey);
     if (init.body !== undefined) {
       headers.set('Content-Type', 'application/json');
     }
@@ -230,6 +276,38 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
     return parsedBody as T;
   }
 
+  // Only unresolved attempts survive reload. Store an opaque key, never a token or receipt.
+  const attempts = new Map<string, string>();
+  async function mutate<T>(operation: string, submit: (key: string) => Promise<T>) {
+    const userId = options.getUserId?.();
+    const slot = `seatcue:${userId}:${operation}`;
+    let key = attempts.get(slot);
+    try {
+      if (userId) key ??= sessionStorage.getItem(slot) ?? undefined;
+    } catch { /* Storage may be disabled. */ }
+    key ??= crypto.randomUUID();
+    attempts.set(slot, key);
+    try {
+      if (userId) sessionStorage.setItem(slot, key);
+    } catch { /* In-memory retry still works. */ }
+    let resolved = false;
+    try {
+      const response = await submit(key);
+      resolved = true;
+      return response;
+    } catch (error) {
+      resolved = error instanceof ApiError && error.status < 500 && error.status !== 401;
+      throw error;
+    } finally {
+      if (resolved && attempts.get(slot) === key) {
+        attempts.delete(slot);
+        try {
+          if (userId && sessionStorage.getItem(slot) === key) sessionStorage.removeItem(slot);
+        } catch { /* Storage may be disabled. */ }
+      }
+    }
+  }
+
   return {
     async register(email, password) {
       const data = await request<{ user: User }>('/auth/register', {
@@ -250,6 +328,8 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
 
     async getPublicEvents(location, reqOptions) {
       const search = new URLSearchParams();
+      if (reqOptions?.page) search.set('limit', '24');
+      if (reqOptions?.cursor) search.set('cursor', reqOptions.cursor);
       if (location) {
         search.set('lat', String(location.lat));
         search.set('lng', String(location.lng));
@@ -263,6 +343,12 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
       });
     },
 
+    async catalogue(params, page) {
+      return request<{ events: EventItem[]; nextCursor?: string }>(cataloguePath(params, page), {
+        requiresAuth: true, signal: page.signal
+      });
+    },
+
     async listEvents(reqOptions) {
       const data = await request<{ events: EventItem[] }>('/events', {
         method: 'GET',
@@ -273,21 +359,7 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
     },
 
     async searchEvents(params, reqOptions) {
-      const search = new URLSearchParams();
-      if (params.name) search.set('name', params.name);
-      if (params.venue) search.set('venue', params.venue);
-      if (params.category) search.set('category', params.category);
-      if (params.startsFrom) search.set('startsFrom', params.startsFrom);
-      if (params.startsBefore) search.set('startsBefore', params.startsBefore);
-      if (params.minPriceMinor !== undefined) {
-        search.set('minPriceMinor', String(params.minPriceMinor));
-      }
-      if (params.maxPriceMinor !== undefined) {
-        search.set('maxPriceMinor', String(params.maxPriceMinor));
-      }
-
-      const qs = search.toString();
-      const path = qs ? `/events/search?${qs}` : '/events/search';
+      const path = cataloguePath(params);
       const data = await request<{ events: EventItem[] }>(path, {
         method: 'GET',
         requiresAuth: true,
@@ -322,34 +394,51 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
     },
 
     async addSeats(eventId, seats) {
-      const data = await request<{ event: EventItem }>(
-        `/events/${encodeURIComponent(eventId)}/add-seats`,
-        {
-          method: 'POST',
-          body: { seats },
-          requiresAuth: true
+      return mutate(`add:${eventId}:${seats}`, async requestKey => {
+        const data = await request<{ event: EventItem }>(
+          `/events/${encodeURIComponent(eventId)}/add-seats`,
+          {
+            method: 'POST',
+            requestKey,
+            body: { seats },
+            requiresAuth: true
+          }
+        );
+        if (data.event?.id !== eventId || !Number.isSafeInteger(data.event.seatsAvailable) ||
+            !Number.isSafeInteger(data.event.capacity)) {
+          throw new UnknownOutcomeError('Unable to confirm the inventory change. Refresh before retrying.');
         }
-      );
-      return data.event;
+        return data.event;
+      });
     },
 
     async bookEvent(eventId, tickets) {
-      const result = await request<BookEventResponse>(`/events/${encodeURIComponent(eventId)}/book`, {
-        method: 'POST',
-        body: { tickets },
-        requiresAuth: true
+      return mutate(`book:${eventId}:${tickets}`, async requestKey => {
+        const result = await request<BookEventResponse>(`/events/${encodeURIComponent(eventId)}/book`, {
+          method: 'POST',
+          requestKey,
+          body: { tickets },
+          requiresAuth: true
+        });
+        const { booking } = result;
+        if (
+          !booking?.id || !booking.event || booking.status !== 'confirmed' ||
+          booking.eventId !== eventId || booking.tickets !== tickets ||
+          !Number.isSafeInteger(booking.totalPriceMinor) ||
+          !Number.isSafeInteger(booking.unitPriceMinor) ||
+          !Number.isSafeInteger(result.seatsAvailable)
+        ) {
+          throw new UnknownOutcomeError('The server returned an incomplete booking receipt.');
+        }
+        return result;
       });
-      const { booking } = result;
-      if (
-        !booking?.id || !booking.event || booking.status !== 'confirmed' ||
-        booking.eventId !== eventId || booking.tickets !== tickets ||
-        !Number.isSafeInteger(booking.totalPriceMinor) ||
-        !Number.isSafeInteger(booking.unitPriceMinor) ||
-        !Number.isSafeInteger(result.seatsAvailable)
-      ) {
-        throw new UnknownOutcomeError('The server returned an incomplete booking receipt.');
-      }
-      return result;
+    },
+
+    async getRefunds(reqOptions) {
+      const data = await request<{ refunds: RefundItem[] }>('/admin/refunds', {
+        requiresAuth: true, signal: reqOptions?.signal
+      });
+      return data.refunds;
     },
 
     async getMyBookings(reqOptions) {

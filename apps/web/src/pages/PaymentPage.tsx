@@ -167,7 +167,7 @@ export function PaymentPage() {
     if (!events) return;
 
     if (selectedEventId && events.some((evt) => evt.id === selectedEventId)) {
-      setMissingEventNotice(null);
+      if (requestedEventId === selectedEventId) setMissingEventNotice(null);
       return;
     }
 
@@ -253,6 +253,12 @@ export function PaymentPage() {
 
   const handleBookingApiError = useCallback(
     (err: unknown) => {
+      if (err instanceof ApiError && ['PAYMENT_REFUND_REQUIRED', 'PAYMENT_PENDING', 'PAYMENT_REFUNDED'].includes(err.code)) {
+        setCachedBookings(null);
+        setUnknownOutcome(err.message);
+        announce(err.message);
+        return;
+      }
       if (isRazorpayUnconfiguredError(err)) {
         setRazorpayConfig({ enabled: false, keyId: null });
         const msg =
@@ -582,6 +588,9 @@ export function PaymentPage() {
             </FeedbackBanner>
           ) : null}
 
+          {selectedEvent && !isFreeEvent && razorpayConfig?.enabled && (
+            <p className="text-sm text-muted">Complete checkout within 15 minutes. Seats are allocated after payment verification.</p>
+          )}
           {reservationOnly && selectedEvent ? (
             <FeedbackBanner variant="info">Reservation only. No online payment will be taken.</FeedbackBanner>
           ) : null}
@@ -651,6 +660,7 @@ export function PaymentPage() {
                   disabled={isBusy}
                   value={selectedEventId}
                   onChange={(e) => {
+                    setMissingEventNotice(null);
                     setSelectedEventId(e.currentTarget.value);
                     setFieldError(null);
                     setPaymentError(null);

@@ -72,6 +72,7 @@ describe('M4 Booking Cancellation & Cancelled-History Guards (C02-C07, E06, E10)
 
   function buildApp() {
     return createApp({
+      reservationOnly: true, razorpayKeyId: null, razorpayKeySecret: null,
       pool,
       jwtSecret: TEST_JWT_SECRET,
       jwtIssuer: 'seatcue-api',

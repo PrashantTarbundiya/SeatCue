@@ -36,6 +36,7 @@ export interface GeoCoordinates {
 }
 
 export interface PublicEventsResponse {
+  nextCursor?: string;
   events: EventItem[];
   userLocation: GeoCoordinates | null;
 }
@@ -51,6 +52,7 @@ export interface BookingEventSummary {
 export type BookingStatus = 'confirmed' | 'cancelled';
 
 export interface BookingItem {
+  refundStatus?: 'refund_required' | 'refunded';
   id: string;
   userId: string;
   eventId: string;

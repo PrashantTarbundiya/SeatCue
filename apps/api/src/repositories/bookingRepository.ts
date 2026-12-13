@@ -13,6 +13,7 @@ export interface BookingEventSummaryDto {
 }
 
 export interface BookingDto {
+  refundStatus?: 'refund_required' | 'refunded';
   id: string;
   userId: string;
   eventId: string;
@@ -35,6 +36,7 @@ export interface AdminBookingsFilters {
 }
 
 interface BookingRow {
+  refund_status?: BookingDto['refundStatus'];
   id: string;
   user_id: string;
   event_id: string;
@@ -83,6 +85,7 @@ function mapBookingRow(
     bookedAt: row.booked_at.toISOString(),
     status: row.status,
     cancelledAt: row.cancelled_at ? row.cancelled_at.toISOString() : null,
+    ...(row.refund_status ? { refundStatus: row.refund_status } : {}),
     event: eventSummary
   };
 }
@@ -219,8 +222,10 @@ export async function listUserBookings(
        e.code AS event_code,
        e.name AS event_name,
        e.venue AS event_venue,
-       e.starts_at AS event_starts_at
+       e.starts_at AS event_starts_at,
+       p.status AS refund_status
      FROM bookings b
+     LEFT JOIN payment_orders p ON p.booking_id=b.id AND p.status IN ('refund_required','refunded')
      JOIN events e ON e.id = b.event_id
      WHERE b.user_id = $1
      ORDER BY b.booked_at DESC, b.id DESC`,
@@ -263,8 +268,10 @@ export async function listAdminBookings(
        e.code AS event_code,
        e.name AS event_name,
        e.venue AS event_venue,
-       e.starts_at AS event_starts_at
+       e.starts_at AS event_starts_at,
+       p.status AS refund_status
      FROM bookings b
+     LEFT JOIN payment_orders p ON p.booking_id=b.id AND p.status IN ('refund_required','refunded')
      JOIN users u ON u.id = b.user_id
      JOIN events e ON e.id = b.event_id
      ${whereClause}

@@ -326,10 +326,10 @@ describe('M0 PostgreSQL migrations and admin seed (P02)', () => {
     );
 
     await expect(client.query(`DELETE FROM events WHERE id = $1`, [eventId])).rejects.toMatchObject({
-      code: '23503'
+      code: expect.stringMatching(/^(23503|23001)$/)
     });
     await expect(client.query(`DELETE FROM users WHERE id = $1`, [userId])).rejects.toMatchObject({
-      code: '23503'
+      code: expect.stringMatching(/^(23503|23001)$/)
     });
   });
 

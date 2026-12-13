@@ -94,6 +94,17 @@ describe('PaymentPage and Razorpay Checkout integration', () => {
     vi.restoreAllMocks();
   });
 
+  it('keeps the missing-event notice when falling back to another event', async () => {
+    renderPaymentRoute({
+      initialEntry: '/payment?eventId=missing',
+      fetchFn: async input => String(input).endsWith('/config')
+        ? Response.json({ enabled: false, keyId: null })
+        : Response.json({ events: [makeEvent({ ticketPriceMinor: 0 })] })
+    });
+    await screen.findByRole('button', { name: /confirm free booking/i });
+    expect(screen.getByText(/requested event is no longer/i)).toBeVisible();
+  });
+
   it.each(['/payment', '/events'])('books priced tickets on %s when the API explicitly offers reservations', async (route) => {
     const user = userEvent.setup();
     const event = makeEvent();
@@ -102,7 +113,7 @@ describe('PaymentPage and Razorpay Checkout integration', () => {
       initialEntry: route,
       fetchFn: async (input, init) => {
         const url = String(input);
-        if (url.endsWith('/events')) return Response.json({ events: [event] });
+        if (url.split('?')[0]!.endsWith('/events')) return Response.json({ events: [event] });
         if (url.endsWith('/razorpay/config')) {
           return Response.json({ enabled: false, keyId: null, reservationOnly: true });
         }
@@ -139,7 +150,7 @@ describe('PaymentPage and Razorpay Checkout integration', () => {
     let orderCalls = 0;
     const fetchMock = vi.fn<typeof fetch>((input) => {
       const url = String(input);
-      if (url.endsWith('/events')) {
+      if (url.split('?')[0]!.endsWith('/events')) {
         return Promise.resolve(Response.json({ events: [paidEvent] }));
       }
       if (url.endsWith('/payments/razorpay/config')) {
@@ -198,7 +209,7 @@ describe('PaymentPage and Razorpay Checkout integration', () => {
 
     const fetch503Mock = vi.fn<typeof fetch>((input) => {
       const url = String(input);
-      if (url.endsWith('/events')) {
+      if (url.split('?')[0]!.endsWith('/events')) {
         return Promise.resolve(Response.json({ events: [paidEvent] }));
       }
       if (url.endsWith('/payments/razorpay/config')) {
@@ -255,7 +266,7 @@ describe('PaymentPage and Razorpay Checkout integration', () => {
 
     const fetchMock = vi.fn<typeof fetch>((input) => {
       const url = String(input);
-      if (url.endsWith('/events')) {
+      if (url.split('?')[0]!.endsWith('/events')) {
         return Promise.resolve(Response.json({ events: [freeEvent] }));
       }
       if (url.endsWith('/payments/razorpay/config')) {
@@ -312,7 +323,7 @@ describe('PaymentPage and Razorpay Checkout integration', () => {
 
     const fetchMock = vi.fn<typeof fetch>((input) => {
       const url = String(input);
-      if (url.endsWith('/events')) {
+      if (url.split('?')[0]!.endsWith('/events')) {
         return Promise.resolve(Response.json({ events: [paidEvent] }));
       }
       if (url.endsWith('/payments/razorpay/config')) {
@@ -413,7 +424,7 @@ describe('PaymentPage and Razorpay Checkout integration', () => {
 
     const fetchMock = vi.fn<typeof fetch>((input) => {
       const url = String(input);
-      if (url.endsWith('/events')) {
+      if (url.split('?')[0]!.endsWith('/events')) {
         return Promise.resolve(Response.json({ events: [paidEvent] }));
       }
       if (url.endsWith('/payments/razorpay/config')) {
@@ -461,11 +472,18 @@ describe('PaymentPage and Razorpay Checkout integration', () => {
     });
     expect(payButton).toBeEnabled();
 
+    const dismissed = capturedOptions!;
     await user.click(payButton);
     await waitFor(() => {
+      expect(capturedOptions).not.toBe(dismissed);
       expect(failedCallback).not.toBeNull();
     });
 
+    await act(async () => {
+      await dismissed.handler({ razorpay_order_id: 'order_dismiss_1',
+        razorpay_payment_id: 'pay_stale', razorpay_signature: 'stale' });
+    });
+    expect(payButton).toBeDisabled();
     act(() => {
       failedCallback!({
         error: { description: 'Card authorization declined by issuer.' }
@@ -497,7 +515,7 @@ describe('PaymentPage and Razorpay Checkout integration', () => {
 
     const fetchMock = vi.fn<typeof fetch>((input) => {
       const url = String(input);
-      if (url.endsWith('/events')) {
+      if (url.split('?')[0]!.endsWith('/events')) {
         return Promise.resolve(Response.json({ events: [paidEvent] }));
       }
       if (url.endsWith('/payments/razorpay/config')) {
@@ -628,7 +646,7 @@ describe('PaymentPage and Razorpay Checkout integration', () => {
 
     const fetchMock = vi.fn<typeof fetch>((input) => {
       const url = String(input);
-      if (url.endsWith('/events')) {
+      if (url.split('?')[0]!.endsWith('/events')) {
         return Promise.resolve(Response.json({ events: [paidEvent, freeEvent] }));
       }
       if (url.endsWith('/payments/razorpay/config')) {

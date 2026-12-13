@@ -12,6 +12,25 @@ describe('API client', () => {
     vi.useRealTimers();
   });
 
+  it('reuses an unresolved write key across reloads and rotates it after a receipt', async () => {
+    const headers: (string | null)[] = [];
+    const options = {
+      getUserId: () => 'admin',
+      getAccessToken: () => 'token',
+      fetchFn: vi.fn<typeof fetch>(async (_, init) => {
+        headers.push(new Headers(init?.headers).get('Idempotency-Key'));
+        if (headers.length === 1) throw new Error('Lost response');
+        return Response.json({ event: { id: 'concert', capacity: 12, seatsAvailable: 11 } });
+      })
+    };
+    await expect(createApiClient(options).addSeats('concert', 2)).rejects.toThrow();
+    await createApiClient(options).addSeats('concert', 2);
+    await createApiClient(options).addSeats('concert', 2);
+    expect(headers[0]).toBeTruthy();
+    expect(headers[0]).toEqual(headers[1]);
+    expect(headers[1]).not.toEqual(headers[2]);
+  });
+
   it('keeps the deadline active while a booking receipt is still downloading', async () => {
     vi.useFakeTimers();
     const client = createApiClient({

@@ -76,6 +76,7 @@ describe('M3 Ticket Booking, Private History & Event Booking Guards (B01-B08, C0
 
   function buildApp(customPool: Pool = pool) {
     return createApp({
+      reservationOnly: true, razorpayKeyId: null, razorpayKeySecret: null,
       pool: customPool,
       jwtSecret: TEST_JWT_SECRET,
       jwtIssuer: 'seatcue-api',

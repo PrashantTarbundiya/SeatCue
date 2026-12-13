@@ -1,3 +1,4 @@
+import { runMutation } from '../db/mutation.js';
 import type { Pool } from 'pg';
 import { sampleDbClock, type ClockFn } from '../db/clock.js';
 import { withTransaction } from '../db/pool.js';
@@ -28,11 +29,14 @@ export async function bookEventTickets(
     userId: string;
     eventId: string;
     tickets: number;
+    allowReservation?: boolean;
+    requestKey?: string;
     clock?: ClockFn;
     testHooks?: TestHooks;
   }
 ): Promise<{ booking: BookingDto; seatsAvailable: number }> {
-  return withTransaction(pool, async (client) => {
+  const identity = { userId: params.userId, key: params.requestKey };
+  return runMutation(pool, identity, `book:${params.eventId}:${params.tickets}`, async (client) => {
     const locked = await findEventByIdForUpdate(client, params.eventId);
     if (!locked) {
       throw new AppError(404, 'EVENT_NOT_FOUND', 'Event not found.');
@@ -47,6 +51,9 @@ export async function bookEventTickets(
       );
     }
 
+    if (locked.dto.ticketPriceMinor > 0 && !params.allowReservation) {
+      throw new AppError(409, 'PAYMENT_REQUIRED', 'This event requires verified payment. Refresh checkout.');
+    }
     const totalPriceMinor = calculateBookingTotalMinor(
       locked.dto.ticketPriceMinor,
       params.tickets
@@ -227,6 +234,12 @@ export async function cancelOwnBooking(
     if (params.testHooks?.beforeSecondWrite) {
       await params.testHooks.beforeSecondWrite('cancel', client);
     }
+
+    const refund = await client.query(
+      "UPDATE payment_orders SET status='refund_required' WHERE booking_id=$1 AND status='paid'",
+      [params.bookingId]
+    );
+    if (refund.rowCount) booking.refundStatus = 'refund_required';
 
     const seatsAvailable = await restoreEventSeatsForCancellation(
       client,

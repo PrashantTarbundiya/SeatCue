@@ -41,6 +41,7 @@ export function LandingPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const [focusNonce, setFocusNonce] = useState(0);
+  const [nextCursor, setNextCursor] = useState<string>();
   const [refreshNonce, setRefreshNonce] = useState(0);
 
   const requestSeqRef = useRef(0);
@@ -50,7 +51,8 @@ export function LandingPage() {
   const deadlines = useMemo(() => (events ?? []).map((e) => e.startsAt), [events]);
   const nowMs = useNow(deadlines);
 
-  const fetchPublicCatalogue = useCallback(async () => {
+  const fetchPublicCatalogue = useCallback(async (cursor?: string) => {
+    if (!cursor) setNextCursor(undefined);
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
@@ -63,12 +65,13 @@ export function LandingPage() {
 
     try {
       const response = await api.getPublicEvents(userLocation ?? undefined, {
-        signal: controller.signal
+        page: true, cursor, signal: controller.signal
       });
       if (controller.signal.aborted || seq !== requestSeqRef.current) {
         return;
       }
-      setEvents(response.events);
+      setEvents(previous => cursor ? [...(previous ?? []), ...response.events] : response.events);
+      setNextCursor(response.nextCursor);
     } catch (err) {
       if (
         controller.signal.aborted ||
@@ -341,6 +344,12 @@ export function LandingPage() {
                 </article>
               );
             })}
+            {nextCursor && (
+              <button type="button" disabled={isLoading} className={`${ui.secondary} w-full`}
+                onClick={() => void fetchPublicCatalogue(nextCursor)}>
+                {isLoading ? 'Loading…' : 'Load more events'}
+              </button>
+            )}
           </div>
 
           <div ref={mapRegionRef} id="venue-map" tabIndex={-1} className="min-w-0 scroll-my-4 self-start rounded-card focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus lg:sticky lg:top-4">

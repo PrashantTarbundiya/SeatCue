@@ -214,6 +214,12 @@ export function BookingDialog({
   })();
 
   const handleBookingApiError = (err: unknown) => {
+    if (err instanceof ApiError && ['PAYMENT_REFUND_REQUIRED', 'PAYMENT_PENDING', 'PAYMENT_REFUNDED'].includes(err.code)) {
+      setCachedBookings(null);
+      setUnknownOutcome(err.message);
+      announce(err.message);
+      return;
+    }
     if (isRazorpayUnconfiguredError(err)) {
       setRazorpayConfig({ enabled: false, keyId: null });
       setConflictError(null);
@@ -473,6 +479,9 @@ export function BookingDialog({
             </div>
           </div>
 
+          {isPaidEvent && razorpayConfig?.enabled && (
+            <p className="text-sm text-muted">Complete checkout within 15 minutes. Seats are allocated after payment verification.</p>
+          )}
           {reservationOnly ? (
             <p className="text-sm text-muted">Reservation only. No online payment will be taken.</p>
           ) : null}

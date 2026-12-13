@@ -24,5 +24,15 @@ export function createAdminRouter(deps: AdminRouterDeps): Router {
     })
   );
 
+  // Includes captures without a booking, which are absent from ticket sales.
+  router.get('/refunds', deps.requireAuth, deps.requireAdmin, asyncHandler(async (_req, res) => {
+    const queue = await deps.pool.query(
+      `SELECT razorpay_payment_id AS "paymentId", booking_id AS "bookingId",
+              amount_minor::text AS "amountMinor", currency, created_at AS "createdAt"
+       FROM payment_orders WHERE status='refund_required' ORDER BY created_at, id LIMIT 100`
+    );
+    res.status(200).json({ refunds: queue.rows });
+  }));
+
   return router;
 }

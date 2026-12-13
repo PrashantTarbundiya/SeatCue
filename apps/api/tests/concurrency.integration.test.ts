@@ -116,6 +116,7 @@ describe('M4 Concurrency Races, Rollbacks & Lock-Held-Past-Cutoff (X01-X07)', ()
     await pool.query('TRUNCATE TABLE bookings, events, users RESTART IDENTITY CASCADE');
 
     const app = createApp({
+      reservationOnly: true, razorpayKeyId: null, razorpayKeySecret: null,
       pool,
       jwtSecret: TEST_JWT_SECRET,
       jwtIssuer: 'seatcue-api',
@@ -165,6 +166,7 @@ describe('M4 Concurrency Races, Rollbacks & Lock-Held-Past-Cutoff (X01-X07)', ()
     fn: (baseUrl: string) => Promise<T>
   ): Promise<T> {
     const app = createApp({
+      reservationOnly: true, razorpayKeyId: null, razorpayKeySecret: null,
       pool,
       jwtSecret: TEST_JWT_SECRET,
       jwtIssuer: 'seatcue-api',

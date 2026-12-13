@@ -1,3 +1,6 @@
+import type { CataloguePage } from '../domain/cataloguePage.js';
+import { hasActiveCheckout } from '../repositories/paymentRepository.js';
+import { runMutation, type MutationKey } from '../db/mutation.js';
 import type { Pool } from 'pg';
 import { sampleDbClock, type ClockFn } from '../db/clock.js';
 import { withTransaction } from '../db/pool.js';
@@ -47,13 +50,8 @@ export async function createEvent(
   });
 }
 
-export async function listUpcomingCatalogue(
-  pool: Pool,
-  clock?: ClockFn
-): Promise<{ events: EventDto[] }> {
-  const sampledNow = await sampleDbClock(pool, clock);
-  const events = await searchUpcomingEvents(pool, sampledNow, {});
-  return { events };
+export async function listUpcomingCatalogue(pool: Pool, clock?: ClockFn, page?: CataloguePage) {
+  return searchUpcomingCatalogue(pool, {}, clock, page);
 }
 
 export interface PublicEventDto extends EventDto {
@@ -63,17 +61,13 @@ export interface PublicEventDto extends EventDto {
 export async function listPublicUpcomingEvents(
   pool: Pool,
   userLocation: GeoCoordinates | null,
-  clock?: ClockFn
-): Promise<{ events: PublicEventDto[]; userLocation: GeoCoordinates | null }> {
-  const sampledNow = await sampleDbClock(pool, clock);
-  const upcoming = await searchUpcomingEvents(pool, sampledNow, {});
-
-  if (!userLocation) {
-    return {
-      events: upcoming,
-      userLocation: null
-    };
+  clock?: ClockFn,
+  page?: CataloguePage
+): Promise<{ events: PublicEventDto[]; userLocation: GeoCoordinates | null; nextCursor?: string }> {
+  if (!userLocation || page) {
+    return { ...await listUpcomingCatalogue(pool, clock, page), userLocation };
   }
+  const { events: upcoming } = await listUpcomingCatalogue(pool, clock);
 
   const withDistances: PublicEventDto[] = upcoming.map((event) => {
     if (event.latitude !== undefined && event.longitude !== undefined) {
@@ -113,11 +107,15 @@ export async function listPublicUpcomingEvents(
 export async function searchUpcomingCatalogue(
   pool: Pool,
   filters: EventSearchFilters,
-  clock?: ClockFn
-): Promise<{ events: EventDto[] }> {
-  const sampledNow = await sampleDbClock(pool, clock);
-  const events = await searchUpcomingEvents(pool, sampledNow, filters);
-  return { events };
+  clock?: ClockFn,
+  page?: CataloguePage
+): Promise<{ events: EventDto[]; nextCursor?: string }> {
+  const events = await searchUpcomingEvents(pool, clock ? await sampleDbClock(pool, clock) : null, filters, page);
+  if (!page || events.length <= page.limit) return { events };
+  events.pop();
+  const last: PublicEventDto = events[events.length - 1]!;
+  const suffix = page.nearby ? `|${last.distanceKm ?? 21000}` : '';
+  return { events, nextCursor: `${last.startsAt}|${last.id}${suffix}` };
 }
 
 export async function updateEventDetails(
@@ -145,6 +143,9 @@ export async function updateEventDetails(
     }
 
     if (input.startsAt.getTime() !== existing.startsAtDate.getTime()) {
+      if (await hasActiveCheckout(client, eventId, sampledNow)) {
+        throw new AppError(409, 'EVENT_CHECKOUT_ACTIVE', 'An active checkout prevents rescheduling for up to 15 minutes.');
+      }
       const hasBookings = await hasAnyEventBookings(client, eventId);
       if (hasBookings) {
         throw new AppError(
@@ -164,7 +165,7 @@ export async function updateEventDetails(
   });
 }
 
-export async function deleteEventById(pool: Pool, eventId: string): Promise<void> {
+export async function deleteEventById(pool: Pool, eventId: string, clock?: ClockFn): Promise<void> {
   await withTransaction(pool, async (client) => {
     const existing = await findEventByIdForUpdate(client, eventId);
     if (!existing) {
@@ -180,6 +181,9 @@ export async function deleteEventById(pool: Pool, eventId: string): Promise<void
       );
     }
 
+    if (await hasActiveCheckout(client, eventId, await sampleDbClock(client, clock))) {
+      throw new AppError(409, 'EVENT_CHECKOUT_ACTIVE', 'An active checkout prevents deletion for up to 15 minutes.');
+    }
     const deleted = await deleteUnusedEvent(client, eventId);
     if (!deleted) {
       throw new AppError(404, 'EVENT_NOT_FOUND', 'Event not found.');
@@ -191,9 +195,10 @@ export async function addSeatsToEvent(
   pool: Pool,
   eventId: string,
   input: AddSeatsInput,
-  clock?: ClockFn
+  clock?: ClockFn,
+  mutation?: MutationKey
 ): Promise<{ event: EventDto }> {
-  return withTransaction(pool, async (client) => {
+  return runMutation(pool, mutation, `add:${eventId}:${input.seats}`, async (client) => {
     const existing = await findEventByIdForUpdate(client, eventId);
     if (!existing) {
       throw new AppError(404, 'EVENT_NOT_FOUND', 'Event not found.');

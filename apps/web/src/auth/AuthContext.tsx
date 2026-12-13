@@ -58,6 +58,8 @@ export function AuthProvider({
   const [cachedEvents, setCachedEvents] = useState<EventItem[] | null>(null);
   const [cachedBookings, setCachedBookings] = useState<BookingItem[] | null>(null);
 
+  const userIdRef = useRef(session?.user.id);
+  userIdRef.current = session?.user.id;
   const tokenRef = useRef<string | null>(initialSession?.accessToken ?? null);
   tokenRef.current = session?.accessToken ?? null;
 
@@ -116,6 +118,7 @@ export function AuthProvider({
         baseUrl,
         fetchFn,
         timeoutMs,
+        getUserId: () => userIdRef.current,
         getAccessToken: () => tokenRef.current,
         onUnauthorized: handleUnauthorized
       }),

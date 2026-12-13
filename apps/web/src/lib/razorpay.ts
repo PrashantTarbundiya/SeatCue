@@ -44,6 +44,7 @@ export interface RazorpayCheckoutOptions {
   theme?: {
     color?: string;
   };
+  retry?: { enabled: boolean };
   modal?: {
     ondismiss?: () => void;
     escape?: boolean;
@@ -94,6 +95,7 @@ export function loadRazorpayCheckout(): Promise<RazorpayConstructor> {
     let settled = false;
 
     const cleanup = () => {
+      clearTimeout(timer);
       script.removeEventListener('load', onLoad);
       script.removeEventListener('error', onError);
     };
@@ -125,6 +127,7 @@ export function loadRazorpayCheckout(): Promise<RazorpayConstructor> {
       fail('Unable to load Razorpay Checkout. Check your network connection or content blocker and try again.');
     };
 
+    const timer = setTimeout(() => fail('Checkout took too long to load. Please retry.'), 15000);
     script.addEventListener('load', onLoad);
     script.addEventListener('error', onError);
 
@@ -205,7 +208,12 @@ export async function runRazorpayCheckout({
       return;
     }
 
-    let settledByHandlerOrFailure = false;
+    let settled = false;
+    const claimOutcome = () => {
+      if (settled || !isActive()) return false;
+      settled = true;
+      return true;
+    };
     const themeColor = getRazorpayThemeColor();
 
     onStepChange?.('checkout_open');
@@ -222,20 +230,16 @@ export async function runRazorpayCheckout({
         email: order.prefill?.email || userEmail || ''
       },
       ...(themeColor ? { theme: { color: themeColor } } : {}),
+      retry: { enabled: false },
       modal: {
         ondismiss: () => {
-          if (settledByHandlerOrFailure || !isActive()) {
-            return;
-          }
+          if (!claimOutcome()) return;
           onStepChange?.('idle');
           onDismiss();
         }
       },
       handler: async (res) => {
-        settledByHandlerOrFailure = true;
-        if (!isActive()) {
-          return;
-        }
+        if (!claimOutcome()) return;
         onStepChange?.('verifying');
         onAnnounce?.('Verifying payment signature with SeatCue.');
 
@@ -263,10 +267,7 @@ export async function runRazorpayCheckout({
     });
 
     rzp.on('payment.failed', (failure) => {
-      settledByHandlerOrFailure = true;
-      if (!isActive()) {
-        return;
-      }
+      if (!claimOutcome()) return;
       onStepChange?.('idle');
       const reason =
         failure?.error?.description ||

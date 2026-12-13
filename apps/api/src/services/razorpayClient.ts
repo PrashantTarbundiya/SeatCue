@@ -16,7 +16,18 @@ export interface RazorpayOrderCreateResult {
   status: string;
 }
 
+export interface GatewayPayment {
+  id: string;
+  order_id: string;
+  status: string;
+  amount: number;
+  currency: string;
+  amount_refunded: number;
+  captured: boolean;
+}
+
 export interface RazorpayClient {
+  fetchPayment(paymentId: string): Promise<GatewayPayment>;
   createOrder(params: RazorpayOrderCreateParams): Promise<RazorpayOrderCreateResult>;
 }
 
@@ -76,10 +87,26 @@ export function createHttpRazorpayClient(
   );
 
   return {
+    async fetchPayment(paymentId) {
+      try {
+        const res = await fetchImpl(`${baseUrl}/payments/${encodeURIComponent(paymentId)}`, {
+          headers: { Authorization: `Basic ${authToken}` },
+          signal: AbortSignal.timeout(timeoutMs)
+        });
+        if (!res.ok) throw new Error();
+        const data = await res.json() as GatewayPayment;
+        if (data.id !== paymentId || typeof data.order_id !== 'string' ||
+            typeof data.captured !== 'boolean' || typeof data.status !== 'string' ||
+            typeof data.currency !== 'string' ||
+            !Number.isSafeInteger(data.amount) || !Number.isSafeInteger(data.amount_refunded)) {
+          throw new Error();
+        }
+        return data;
+      } catch {
+        throw new AppError(502, 'PAYMENT_GATEWAY_ERROR', 'Could not check the payment. Check My Bookings before retrying.');
+      }
+    },
     async createOrder(params: RazorpayOrderCreateParams): Promise<RazorpayOrderCreateResult> {
-      const controller = new AbortController();
-      const timeoutHandle = setTimeout(() => controller.abort(), timeoutMs);
-
       let response: Response;
       try {
         response = await fetchImpl(`${baseUrl}/orders`, {
@@ -94,7 +121,7 @@ export function createHttpRazorpayClient(
             receipt: params.receipt,
             ...(params.notes ? { notes: params.notes } : {})
           }),
-          signal: controller.signal
+          signal: AbortSignal.timeout(timeoutMs)
         });
       } catch {
         throw new AppError(
@@ -102,8 +129,6 @@ export function createHttpRazorpayClient(
           'PAYMENT_GATEWAY_ERROR',
           'Unable to reach the payment gateway. Please try again.'
         );
-      } finally {
-        clearTimeout(timeoutHandle);
       }
 
       if (!response.ok) {
@@ -146,10 +171,13 @@ export function createHttpRazorpayClient(
         status?: unknown;
       };
 
+      if (typeof data.amount !== 'number' || typeof data.currency !== 'string') {
+        throw new AppError(502, 'PAYMENT_GATEWAY_ERROR', 'Incomplete payment order details.');
+      }
       return {
         id: data.id,
-        amount: typeof data.amount === 'number' ? data.amount : params.amountMinor,
-        currency: typeof data.currency === 'string' ? data.currency : params.currency,
+        amount: data.amount,
+        currency: data.currency,
         receipt: typeof data.receipt === 'string' ? data.receipt : params.receipt,
         status: typeof data.status === 'string' ? data.status : 'created'
       };

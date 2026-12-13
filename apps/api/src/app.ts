@@ -1,3 +1,4 @@
+import { paymentWebhook } from './routes/paymentWebhook.js';
 import cors from 'cors';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
@@ -52,6 +53,7 @@ export interface CreateAppOptions {
   razorpayKeyId?: string | null;
   razorpayKeySecret?: string | null;
   razorpayClient?: RazorpayClient;
+  razorpayWebhookSecret?: string;
 }
 
 /**
@@ -92,9 +94,23 @@ export function createApp(options: CreateAppOptions = {}): Express {
   app.use(
     cors({
       origin: allowedOrigins,
-      allowedHeaders: ['Content-Type', 'Authorization'],
+      allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key'],
       methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS']
     })
+  );
+  const razorpayClient =
+    options.razorpayClient ??
+    (config.razorpayKeyId && config.razorpayKeySecret
+      ? createHttpRazorpayClient({
+          keyId: config.razorpayKeyId,
+          keySecret: config.razorpayKeySecret
+        })
+      : undefined);
+
+  app.post('/api/payments/razorpay/webhook',
+    express.raw({ type: 'application/json', limit: '64kb' }),
+    paymentWebhook(pool, options.razorpayWebhookSecret ?? process.env.RAZORPAY_WEBHOOK_SECRET,
+      razorpayClient, options.clock)
   );
   app.use(express.json({ limit: '64kb' }));
 
@@ -167,6 +183,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
       clock: options.clock,
       testHooks: options.testHooks,
       bookHandler: createBookEventHandler({
+        allowReservation: config.reservationOnly && !config.razorpayKeyId && !config.razorpayKeySecret,
         pool,
         clock: options.clock,
         testHooks: options.testHooks
@@ -183,15 +200,6 @@ export function createApp(options: CreateAppOptions = {}): Express {
       testHooks: options.testHooks
     })
   );
-
-  const razorpayClient =
-    options.razorpayClient ??
-    (config.razorpayKeyId && config.razorpayKeySecret
-      ? createHttpRazorpayClient({
-          keyId: config.razorpayKeyId,
-          keySecret: config.razorpayKeySecret
-        })
-      : undefined);
 
   app.use(
     '/api/payments',

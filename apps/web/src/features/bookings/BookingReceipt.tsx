@@ -56,6 +56,11 @@ export function BookingReceipt(props: ReceiptProps) {
               {confirmed && <CheckCircleIcon className="size-3.5" />}
               {confirmed ? 'Confirmed' : 'Cancelled'}
             </span>
+            {booking.refundStatus && (
+              <span className={`${ui.tag} bg-warning-soft text-warning-soft-ink`}>
+                {booking.refundStatus === 'refunded' ? 'Refunded' : 'Refund pending'}
+              </span>
+            )}
             <span className="font-outlier text-xs text-muted">{event.code}</span>
             {!sales && !props.upcoming && <span className="text-xs text-muted">Past event</span>}
           </div>

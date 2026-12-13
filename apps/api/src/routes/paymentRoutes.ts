@@ -64,6 +64,7 @@ export function createPaymentRouter(deps: PaymentRouterDeps): Router {
         deps.pool,
         {
           gateway: deps.gateway,
+          razorpayClient: deps.razorpayClient,
           clock: deps.clock,
           testHooks: deps.testHooks
         },

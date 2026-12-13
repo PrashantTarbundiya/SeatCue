@@ -68,6 +68,8 @@ export function EventsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [rangeErrors, setRangeErrors] = useState<FilterRangeErrors | undefined>(undefined);
+  const [nextCursor, setNextCursor] = useState<string>();
+  const [paged, setPaged] = useState(false);
   const [refreshNonce, setRefreshNonce] = useState(0);
   const [selectedEvent, setSelectedEvent] = useState<EventItem | null>(null);
   const [availableOnly, setAvailableOnly] = useState(false);
@@ -139,7 +141,12 @@ export function EventsPage() {
   );
   const nowMs = useNow(deadlines);
 
-  const fetchCatalogue = useCallback(async () => {
+  // Small complete catalogues can filter and sort locally. For partial results
+  // the server must apply these controls before taking the next page.
+  const nearby = paged && sortNearby ? userLocation ?? undefined : undefined;
+  const onlyAvailable = paged && availableOnly;
+  const fetchCatalogue = useCallback(async (cursor?: string) => {
+    if (!cursor) setNextCursor(undefined);
     const validatedRange = validateFilterRange({
       fromDate: appliedFilters.fromDate,
       toDate: appliedFilters.toDate,
@@ -167,26 +174,26 @@ export function EventsPage() {
     setLoadError(null);
 
     try {
-      const nextEvents = filtersActive
-        ? await api.searchEvents(
-            {
-              name: appliedFilters.name || undefined,
-              venue: appliedFilters.venue || undefined,
-              category: appliedFilters.category || undefined,
-              startsFrom: validatedRange.startsFrom,
-              startsBefore: validatedRange.startsBefore,
-              minPriceMinor: validatedRange.minPriceMinor,
-              maxPriceMinor: validatedRange.maxPriceMinor
-            },
-            { signal: controller.signal }
-          )
-        : await api.listEvents({ signal: controller.signal });
+      const result = await api.catalogue(filtersActive ? {
+        name: appliedFilters.name || undefined,
+        venue: appliedFilters.venue || undefined,
+        category: appliedFilters.category || undefined,
+        startsFrom: validatedRange.startsFrom,
+        startsBefore: validatedRange.startsBefore,
+        minPriceMinor: validatedRange.minPriceMinor,
+        maxPriceMinor: validatedRange.maxPriceMinor
+      } : undefined, { signal: controller.signal, cursor, nearby, availableOnly: onlyAvailable });
 
       if (controller.signal.aborted || seq !== requestSeqRef.current) {
         return;
       }
 
-      setEvents(nextEvents);
+      setNextCursor(result.nextCursor);
+      if (result.nextCursor) setPaged(true);
+      setEvents(previous => cursor ? [...(previous ?? []), ...result.events] : result.events);
+      if (!cursor && !filtersActive && !onlyAvailable && !nearby && !result.nextCursor) {
+        setCachedEvents(result.events);
+      }
     } catch (err) {
       if (
         controller.signal.aborted ||
@@ -207,13 +214,7 @@ export function EventsPage() {
         setIsLoading(false);
       }
     }
-  }, [api, appliedFilters, filtersActive]);
-
-  useEffect(() => {
-    if (events !== null && !filtersActive) {
-      setCachedEvents(events);
-    }
-  }, [events, filtersActive, setCachedEvents]);
+  }, [api, appliedFilters, filtersActive, nearby, onlyAvailable, setCachedEvents]);
 
   useEffect(() => {
     void fetchCatalogue();
@@ -241,6 +242,7 @@ export function EventsPage() {
   };
 
   const handleBooked = (response: BookEventResponse) => {
+    setCachedEvents(null);
     setEvents((prev) =>
       prev
         ? prev.map((item) =>
@@ -582,7 +584,7 @@ export function EventsPage() {
             </FeedbackBanner>
           ) : null}
 
-          {!isLoading && !loadError && availableOnly && sortedEvents?.length && displayedEvents?.length === 0 ? (
+          {!isLoading && !loadError && availableOnly && displayedEvents?.length === 0 ? (
             <section className={ui.empty}>
               <h2 className="font-bold">No tickets available</h2>
               <button type="button" className={`${ui.secondary} mt-4`} onClick={() => setAvailableOnly(false)}>
@@ -629,6 +631,12 @@ export function EventsPage() {
               ))}
             </div>
           ) : null}
+          {nextCursor && (
+            <button type="button" className={`${ui.secondary} w-full`} disabled={isLoading}
+              onClick={() => void fetchCatalogue(nextCursor)}>
+              {isLoading ? 'Loading…' : 'Load more events'}
+            </button>
+          )}
         </div>
       </div>
 

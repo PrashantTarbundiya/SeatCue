@@ -84,6 +84,11 @@ describe('Razorpay Payment Gateway Integration (/api/payments/razorpay/*)', () =
 
   function createMockRazorpayClient(): RazorpayClient {
     return {
+      fetchPayment: vi.fn(async (id: string) => {
+        const row = (await pool.query('SELECT * FROM payment_orders ORDER BY created_at, razorpay_order_id LIMIT 1')).rows[0];
+        return { id, status: 'captured', captured: true, order_id: row.razorpay_order_id,
+          amount: Number(row.amount_minor), currency: row.currency, amount_refunded: 0 };
+      }),
       createOrder: vi.fn(async (params) => {
         orderCounter += 1;
         return {
@@ -111,6 +116,7 @@ describe('Razorpay Payment Gateway Integration (/api/payments/razorpay/*)', () =
       corsOrigin: 'http://localhost:5173',
       clock: () => new Date(currentTime.getTime()),
       reservationOnly: false,
+      razorpayWebhookSecret: 'hook-test',
       razorpayKeyId: configured ? TEST_RZP_KEY_ID : null,
       razorpayKeySecret: configured ? TEST_RZP_KEY_SECRET : null,
       razorpayClient: options.razorpayClient ?? createMockRazorpayClient()
@@ -154,6 +160,45 @@ describe('Razorpay Payment Gateway Integration (/api/payments/razorpay/*)', () =
       seatsAvailable: number;
     };
   }
+
+  it('enforces the paid route and deduplicates concurrent free bookings and seat increments', async () => {
+    const app = buildApp();
+    const paid = await createUpcomingEvent(app);
+    const free = await createUpcomingEvent(app, { code: 'FREE', ticketPriceMinor: 0 });
+    const book = (id: string, tickets = 1) => request(app).post(`/api/events/${id}/book`)
+      .set('Authorization', `Bearer ${ashaToken}`).set('Idempotency-Key', 'book-123').send({ tickets });
+    expect((await book(paid.id)).body.error?.code).toBe('PAYMENT_REQUIRED');
+    const [first, second] = await Promise.all([book(free.id), book(free.id)]);
+    expect(first.status).toBe(201);
+    expect(second.body).toEqual(first.body);
+    expect((await book(free.id, 2)).status).toBe(409);
+    const add = () => request(app).post(`/api/events/${free.id}/add-seats`)
+      .set('Authorization', `Bearer ${adminToken}`).set('Idempotency-Key', 'add-123').send({ seats: 2 });
+    const updates = await Promise.all([add(), add()]);
+    expect(updates.map(r => r.body.event.capacity)).toEqual([7, 7]);
+    expect(updates[0]!.body.event.seatsAvailable).toBe(6);
+  });
+
+  it('pages the catalogue without skipping events at the same start time', async () => {
+    const app = buildApp();
+    await createUpcomingEvent(app);
+    await createUpcomingEvent(app, { code: 'NEXT' });
+    const page = (cursor?: string) => request(app).get('/api/events')
+      .set('Authorization', `Bearer ${ashaToken}`).query({ limit: 1, cursor });
+    const first = await page();
+    expect(first.body.events).toHaveLength(1);
+    expect(first.body.nextCursor).toBeTruthy();
+    const second = await page(first.body.nextCursor);
+    expect(second.body.events[0].id).not.toBe(first.body.events[0].id);
+    expect(second.body.nextCursor).toBeFalsy();
+    expect((await page('bad')).status).toBe(400);
+    await pool.query("UPDATE events SET latitude=19, longitude=72 WHERE code='NEXT'");
+    const nearby = (cursor?: string) => request(app).get('/api/public/events')
+      .query({ limit: 1, lat: 19, lng: 72, cursor });
+    const pinned = await nearby();
+    expect(pinned.body.events[0]).toMatchObject({ code: 'NEXT', distanceKm: 0 });
+    expect((await nearby(pinned.body.nextCursor)).body.events[0].code).toBe('RZP-001');
+  });
 
   it('requires authentication and returns config without leaking secret', async () => {
     const unauth = await request(buildApp()).get('/api/payments/razorpay/config');
@@ -393,15 +438,14 @@ describe('Razorpay Payment Gateway Integration (/api/payments/razorpay/*)', () =
     expect(orderRes.status).toBe(201);
     const orderId = orderRes.body.orderId as string;
 
-    // Meanwhile Dev books 1 ticket via direct booking, leaving only 1 seat
-    const directBook = await request(app)
-      .post(`/api/events/${evt.id}/book`)
-      .set('Authorization', `Bearer ${devToken}`)
-      .send({ tickets: 1 });
-    expect(directBook.status).toBe(201);
-    expect(directBook.body.seatsAvailable).toBe(1);
+    // A concurrent reservation already allocated one seat.
+    await pool.query('UPDATE events SET seats_available=1 WHERE id=$1', [evt.id]);
+    await pool.query(
+      `INSERT INTO bookings(user_id,event_id,tickets,unit_price_minor,total_price_minor)
+       SELECT id,$1,1,50000,50000 FROM users WHERE email='dev@seatcue.local'`, [evt.id]
+    );
 
-    // Asha completes payment capture and calls verify -> 409 INSUFFICIENT_SEATS + refund_required recorded
+    // Asha completes payment capture and calls verify -> 409 PAYMENT_REFUND_REQUIRED
     const paymentId = 'pay_oversell_99';
     const sig = signRazorpay(orderId, paymentId);
     const verifyRes = await request(app)
@@ -414,7 +458,7 @@ describe('Razorpay Payment Gateway Integration (/api/payments/razorpay/*)', () =
       });
 
     expect(verifyRes.status).toBe(409);
-    expect(verifyRes.body.error.code).toBe('INSUFFICIENT_SEATS');
+    expect(verifyRes.body.error.code).toBe('PAYMENT_REFUND_REQUIRED');
     expect(verifyRes.body.error.message).toContain(paymentId);
 
     const poRes = await pool.query<{
@@ -453,6 +497,62 @@ describe('Razorpay Payment Gateway Integration (/api/payments/razorpay/*)', () =
     });
   });
 
+  it('recovers a missed browser callback, then tracks cancellation through full refund', async () => {
+    const gateway = createMockRazorpayClient();
+    const app = buildApp({ razorpayClient: gateway });
+    const event = await createUpcomingEvent(app);
+    const user = `Bearer ${ashaToken}`;
+    const order = await request(app).post('/api/payments/razorpay/order').set('Authorization', user)
+      .send({ eventId: event.id, tickets: 1 });
+    const orderId = order.body.orderId;
+    const id = 'pay_recovery';
+    const payment = await gateway.fetchPayment(id);
+    const verify = () => request(app).post('/api/payments/razorpay/verify').set('Authorization', user)
+      .send({ razorpay_order_id: orderId, razorpay_payment_id: id, razorpay_signature: signRazorpay(orderId, id) });
+    vi.mocked(gateway.fetchPayment).mockResolvedValueOnce({ ...payment, captured: false, status: 'authorized' });
+    expect((await verify()).body.error.code).toBe('PAYMENT_PENDING');
+    vi.mocked(gateway.fetchPayment).mockResolvedValueOnce({ ...payment, amount: 1 });
+    expect((await verify()).body.error.code).toBe('PAYMENT_ORDER_CONFLICT');
+    expect((await pool.query('SELECT * FROM bookings')).rowCount).toBe(0);
+    const hook = (event: string, key = 'hook-test') => {
+      const body = JSON.stringify({ event, payload: { payment: { entity: { id } }, refund: { entity: { payment_id: id } } } });
+      return request(app).post('/api/payments/razorpay/webhook').type('json')
+        .set('X-Razorpay-Signature', crypto.createHmac('sha256', key).update(body).digest('hex')).send(body);
+    };
+    expect((await hook('payment.captured', 'wrong')).status).toBe(400);
+    const deliveries = await Promise.all([hook('payment.captured'), hook('payment.captured')]);
+    expect(deliveries.map(r => r.status)).toEqual([204,204]);
+    const bookings = await pool.query('SELECT id FROM bookings');
+    expect(bookings.rowCount).toBe(1);
+    const cancel = await request(app).post(`/api/bookings/${bookings.rows[0].id}/cancel`).set('Authorization', user);
+    expect(cancel.body.booking.refundStatus).toBe('refund_required');
+    expect((await verify()).body.error.code).toBe('PAYMENT_REFUND_REQUIRED');
+    const queue = await request(app).get('/api/admin/refunds').set('Authorization', `Bearer ${adminToken}`);
+    expect(queue.body.refunds[0].paymentId).toBe(id);
+    vi.mocked(gateway.fetchPayment).mockResolvedValue({ ...payment, status: 'refunded', amount_refunded: payment.amount });
+    expect((await hook('payment.captured')).status).toBe(204);
+    expect((await pool.query('SELECT status FROM payment_orders')).rows[0].status).toBe('refund_required');
+    expect((await hook('refund.processed')).status).toBe(204);
+    expect((await hook('payment.captured')).status).toBe(204);
+    expect((await request(app).get('/api/bookings/me').set('Authorization', user)).body.bookings[0].refundStatus).toBe('refunded');
+    expect((await pool.query('SELECT seats_available FROM events')).rows[0].seats_available).toBe(5);
+  });
+
+  it('protects active orders but allows deletion after expiry and accounts for late captures', async () => {
+    const app = buildApp();
+    const evt = await createUpcomingEvent(app);
+    const order = await request(app).post('/api/payments/razorpay/order').set('Authorization', `Bearer ${ashaToken}`)
+      .send({ eventId: evt.id, tickets: 1 });
+    const remove = () => request(app).delete(`/api/events/${evt.id}`).set('Authorization', `Bearer ${adminToken}`);
+    expect((await remove()).body.error.code).toBe('EVENT_CHECKOUT_ACTIVE');
+    currentTime = new Date(currentTime.getTime() + 16 * 60000);
+    expect((await remove()).status).toBe(204);
+    const orderId = order.body.orderId;
+    const verify = await request(app).post('/api/payments/razorpay/verify').set('Authorization', `Bearer ${ashaToken}`)
+      .send({ razorpay_order_id: orderId, razorpay_payment_id: 'pay_late', razorpay_signature: signRazorpay(orderId, 'pay_late') });
+    expect(verify.body.error.code).toBe('PAYMENT_REFUND_REQUIRED');
+  });
+
   it('marks payment_orders as refund_required when event starts between order creation and verify', async () => {
     const app = buildApp();
     const evt = await createUpcomingEvent(app, { capacity: 3, ticketPriceMinor: 50000 });
@@ -478,7 +578,7 @@ describe('Razorpay Payment Gateway Integration (/api/payments/razorpay/*)', () =
       });
 
     expect(verifyRes.status).toBe(409);
-    expect(verifyRes.body.error.code).toBe('EVENT_STARTED');
+    expect(verifyRes.body.error.code).toBe('PAYMENT_REFUND_REQUIRED');
     expect(verifyRes.body.error.message).toContain(paymentId);
 
     const poRes = await pool.query<{
